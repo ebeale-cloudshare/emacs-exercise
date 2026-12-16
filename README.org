@@ -226,13 +226,19 @@ The sandbox is disposable.  Delete it whenever you like.
 * Changing the Info tutorial
 
 =info-nav-exercise.info= is generated.  Edit the source,
-=build/info-nav-exercise.src=, then rebuild:
+=build/info-nav-exercise.src=, then rebuild with either of these.  They
+produce the same file, byte for byte:
 
+: emacs --batch -Q -l build/build-info.el
 : python3 build/build-info.py
 
-The script adds the node separators and tag table, and stops with an
-error if any menu entry, cross reference, pointer or index entry names
-a node that does not exist.  The comment at the top of the script
+Inside Emacs you can instead load =build/build-info.el= and run
+=M-x build-info=.
+
+Both add the node separators and tag table, and check that every menu
+entry, cross reference, pointer and index entry names a node that
+exists.  The Elisp builder lists every problem and writes nothing; the
+Python one stops at the first.  The comment at the top of each
 describes the source format.
 
 * Checking the exercises after a change
@@ -251,7 +257,7 @@ and exit non-zero on failure.
 
 | Check                 | What it checks                                                                                    |
 |-----------------------+---------------------------------------------------------------------------------------------------|
-| Info build            | =build-info.py= still produces the committed =.info= file                                         |
+| Info build            | the builder still produces the committed =.info= file                                             |
 | Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves            |
 | Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                      |
 | Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                              |
@@ -279,8 +285,8 @@ then =M-x verify-all= (=C-u M-x verify-all= skips the terminal test) or
 is busy until the run ends (about 40 seconds for everything).
 
 The Emacs being tested is the one running =run.el=.  Set =EMACS= to
-test a different one.  The Info build check runs =build-info.py=, so it
-is skipped if =python3= is not installed.
+test a different one.  The Info build check uses =build-info.el=; the
+Python port's uses =build-info.py=.
 
 ** Python port: =build/verify/python/=
 

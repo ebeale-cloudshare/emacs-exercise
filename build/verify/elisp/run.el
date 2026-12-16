@@ -28,27 +28,25 @@
 
 (defun verify-info-build (&optional _only)
   "Rebuild the Info file from source in a temp dir and compare bytes.
-build-info.py is Python: without python3 on PATH this check is skipped."
-  (let ((python (executable-find "python3")))
-    (if (not python)
-        (progn (verify-out "SKIP python3 not found, so build-info.py can't be run\n") t)
-      (let* ((dir (make-temp-file "emacs-exercise-verify-" t))
-             (out (expand-file-name "out.info" dir)))
-        (unwind-protect
-            (with-temp-buffer
-              (let* ((code (call-process python nil t nil
-                                         (verify-project-file "build/build-info.py")
-                                         (verify-project-file "build/info-nav-exercise.src")
-                                         out))
-                     (same (and (eql code 0)
+Runs build/build-info.el in its own batch Emacs, the way you would."
+  (let* ((dir (make-temp-file "emacs-exercise-verify-" t))
+         (out (expand-file-name "out.info" dir)))
+    (unwind-protect
+        (pcase-let* ((`(,exit ,stdout ,stderr)
+                      (verify-run-emacs
+                       (list "-l" (verify-project-file "build/build-info.el")
+                             (verify-project-file "build/info-nav-exercise.src")
+                             out)))
+                     (same (and (eql exit 0)
                                 (equal (verify--bytes out)
                                        (verify--bytes
                                         (verify-project-file "info-nav-exercise.info"))))))
-                (verify-out "%s" (buffer-string))
-                (verify-out "%s build-info.py output is byte-identical to info-nav-exercise.info%s\n"
-                            (if same "OK " "BAD") (if same "" ": rerun build/build-info.py"))
-                same))
-          (delete-directory dir t))))))
+          (verify-out "%s" stdout)
+          (unless (eql exit 0) (verify-out "%s" (verify-tail stderr 800)))
+          (verify-out "%s build-info.el output is byte-identical to info-nav-exercise.info%s\n"
+                      (if same "OK " "BAD") (if same "" ": rerun build/build-info.el"))
+          same)
+      (delete-directory dir t))))
 
 (defun verify--bytes (file)
   (with-temp-buffer
