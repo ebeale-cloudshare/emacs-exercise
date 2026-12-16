@@ -1,0 +1,236 @@
+#+TITLE: Emacs Exercises
+#+STARTUP: content
+
+Hands-on exercises for learning to get around Emacs quickly.  There are
+three kinds:
+
+- *Navigation tutorials* (the =*-nav-*= files) are treasure hunts.  Each
+  lesson hides a code word that you can only reach with the commands it
+  teaches.  The first letters of the code words spell a final answer.
+- *Live regexp exercises* (=emacs-regexp-exercise.txt=): you run real
+  regexp commands on data inside the file and check the result.
+- *Golf* (=emacs-golf.txt=, =dired-golf.txt=): reach a target in as few
+  keystrokes as possible.  A harness counts your keys and scores you
+  against par.
+
+Every file is self-contained, and every file has its answers or
+solutions at the end, after a spoiler warning (or in a folded =Answers=
+heading in the Org files).
+
+* The files
+
+| File                         | Kind        | Teaches                                          |
+|------------------------------+-------------+--------------------------------------------------|
+| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                       |
+| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                       |
+| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks |
+| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                   |
+| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands          |
+| =emacs-golf.txt=             | Golf        | Fast text editing                                |
+| =dired-golf.txt=             | Golf        | Fast file management in Dired                    |
+
+A suggested order: Info first (it teaches you to read the Emacs manuals),
+then Org, Org Babel, Dired navigation, the regexp exercises, and finally
+the two golf files.
+
+* Requirements
+
+- Emacs 30 (everything was tested with Emacs 30.2 and its bundled Org
+  9.7, starting from =emacs -Q=).  Recent earlier versions will mostly
+  work, but some key bindings and scores may differ.
+- For the Dired files: GNU =ls=, =find= and =gzip=, as on any Linux
+  system.
+
+Your own configuration is fine.  Where a setting could change the
+outcome, the exercise says so.
+
+* Loading a harness or helper
+
+Four of the text files contain Emacs Lisp near the end that adds the
+commands for that exercise.  You load it the same way in each file:
+press =M->= to go to the end, search backward for the marker line, and
+evaluate the code just above it with =C-x C-e=.
+
+| File                        | Keys to load it                      |
+|-----------------------------+--------------------------------------|
+| =emacs-regexp-exercise.txt= | =M-> C-r END-OF-HELPERS RET C-x C-e= |
+| =emacs-golf.txt=            | =M-> C-r END-OF-HARNESS RET C-x C-e= |
+| =dired-golf.txt=            | =M-> C-r END-OF-HARNESS RET C-x C-e= |
+| =dired-nav-exercise.txt=    | =M-> C-r END-OF-HELPER RET C-x C-e=  |
+
+The search goes backward on purpose.  The marker's name also appears in
+the instructions at the top of each file, so a forward search would stop
+there first.
+
+The code only defines commands for the current Emacs session.  It does
+not change your configuration.
+
+* Navigation tutorials
+
+** Info: =info-nav-exercise.info=
+
+Open it as an Info manual, not as a text file:
+
+- =C-u C-h i=, then type the path to the file and press =RET=, or
+- in Dired, put the cursor on the file and press =I=.
+
+Start at the Top node and follow the menu.  The ten lessons cover
+scrolling within a node, =n p u t=, menus, =]= and =[=, cross
+references, history (=l r L=), =g=, searching (=s=), the index (=i= and
+=,=) and more.  The code words spell the name of a secret node, which
+you open with =g=.  A =Cheat Sheet= node lists every key.
+
+** Org: =org-mode-nav-exercise.org=
+
+Open it normally (=C-x C-f=).  It starts folded.  Read =Briefing=,
+then work through Missions 1 to 9.  The places you explore are the Deck
+headings further down:
+
+- cycling (=TAB=, =S-TAB=)
+- moving between headings (=C-c C-n/p/f/b/u=) and =C-c C-j=
+- sparse trees (=C-c /=), narrowing (=C-x n s=)
+- links and the mark ring (=C-c C-o=, =C-c &=), blocks (=C-c M-f=)
+- =M-g i=, and tables
+
+Mission 10 is a bonus on speed keys.  The final code word reveals a
+secret heading.
+
+** Org Babel: =org-babel-nav-exercise.org=
+
+Open it normally.  Read =Read Me First=, then do Lessons 1 to 7.  Every
+source block is harmless Emacs Lisp.  Some code words only appear when
+you *run* or *expand* a block.
+
+Org asks "Evaluate this code block?" before running anything.  Type
+=yes=, or turn the question off for this buffer only with:
+
+: M-: (setq-local org-confirm-babel-evaluate nil) RET
+
+The lessons cover =C-c C-v n/p/u/g/r=, running blocks and their results,
+=C-c '=, =:var= and =C-c C-v v=, noweb references, and =#+CALL= lines.
+In the final lesson you type your answer into a =#+CALL= line, and the
+block tells you whether it is right.
+
+The file may be modified as you run blocks (results are added).  Use
+=M-x revert-buffer= before saving if you want to keep it pristine.
+
+** Dired: =dired-nav-exercise.txt=
+
+1. Load the helper (see the table above).
+2. =M-x dnav-start= builds a sandbox folder, =dired-sandbox/nav/=, next
+   to the exercise files and opens it in Dired.  Run it again at any
+   time to rebuild the sandbox from scratch.
+3. Keep the exercise file open in another window and follow Lessons 1
+   to 10:
+   - basics and jumping by name (=j=, =<=, =>=)
+   - =o= and =C-o=, and several folders in one buffer (=i=, =$=, =C-M-n=)
+   - sorting (=s=) and hidden files (=C-u s=)
+   - searching contents (=% g=, =M-}=, =A=) and =find-name-dired=
+   - =C-x C-j=, and marking and opening several files (=% m=, =F=)
+4. Check the final phrase with =M-x dnav-answer=.
+
+This tutorial uses your own Dired settings.  The lessons do not depend
+on exact line positions.
+
+* Live regexp exercises: =emacs-regexp-exercise.txt=
+
+1. Load the helper (see the table above).
+2. =M-x regex-ex RET 4 RET= goes to exercise 4 and *narrows* the buffer
+   to its DATA block.  The EXPECTED result opens in another window.
+3. Transform the data with the command the exercise asks for:
+   =replace-regexp=, =C-M-%=, =keep-lines=, =align-regexp= and so on.
+4. =M-x regex-check= compares your result with the expected one.
+5. =M-x regex-reset= puts the data back if you want another try.
+   =C-x n w= widens the buffer to show the instructions again.
+
+Narrowing matters: commands like =replace-regexp= work from the cursor
+to the end of the buffer.  Without narrowing, they would also change
+the exercises further down.
+
+The top of the file has a cheat sheet of Emacs regexp syntax.  Note
+that in Emacs, =( ) | { }= are literal characters and =\( \) \| \{ \}=
+are the special ones.
+
+Exercises 1, 2, 3 and 18 ask you to find or count something rather than
+transform data.  Their answers are in the solutions.
+
+If you make a mess, =M-x revert-buffer= restores the file, as long as
+you have not saved it.
+
+* Golf
+
+Both golf files work the same way.  Each hole has a START, a TARGET and
+a PAR.  Every key press counts as 1 (=C-x= is 1, =C-x C-t= is 2, typed
+text counts per character).  The harness counts keys from Emacs's own
+record of your input (=C-h l=).  It works in graphical and terminal
+Emacs, and keys replayed by a keyboard macro do not count.
+
+** Text golf: =emacs-golf.txt=
+
+1. Load the harness (see the table above).
+2. =M-x golf-hole RET 1 RET= opens a buffer with the START text.  The
+   TARGET is shown beside it.  The cursor starts at the beginning of
+   the buffer.
+3. Edit until the buffer matches, then press =C-c C-c= for your score.
+   If it does not match yet, keep going.  The count continues.
+4. =M-x golf-hole= again restarts the hole.
+
+There are 20 holes, from transposing two characters to keyboard macros
+with counters.  Scores assume stock bindings.  A completion package
+(Vertico, Ivy and so on) can change the score of hole 20.  If your
+desktop takes =M-SPC= (GNOME does), press =ESC SPC= instead.
+
+** Dired golf: =dired-golf.txt=
+
+1. Load the harness (see the table above).
+2. =M-x dgolf-hole RET 1 RET= creates =dired-sandbox/hole-01/= with the
+   START files and opens it in Dired.  The TARGET file list is shown
+   beside it.
+3. Change the files until they match, then press =C-c C-x= for your
+   score.  (Not =C-c C-c=: wdired uses that to apply your edits.)
+4. =M-x dgolf-hole= again rebuilds the hole from scratch.
+
+How to read a hole:
+
+| Line                   | Meaning                               |
+|------------------------+---------------------------------------|
+| =name.txt=             | a file (it contains its own name)     |
+| =folder/=              | a folder                              |
+| =run.sh [x]=           | an executable file                    |
+| =link.txt -> real.txt= | a symbolic link to =real.txt=         |
+| =name.txt :: hello=    | a file whose contents must be =hello= |
+
+So that everyone plays the same game, the hole's Dired buffer (and only
+that buffer) uses:
+- =ls -l=, sorted by name in the C locale
+- real deletes instead of the trash
+- full =yes= / =no= answers
+- =dired-dwim-target= and =dired-omit-mode= off
+
+The harness also loads =dired-x=.
+
+* The Dired sandbox
+
+Both Dired files work inside =dired-sandbox/=, created next to the
+exercise files the first time you need it.  It contains a marker file,
+=.dired-exercise-sandbox=.
+
+- The helpers only ever delete folders directly inside the sandbox.
+- If a =dired-sandbox= folder exists *without* the marker, they refuse
+  to touch it.
+- =M-x dgolf-clean= or =M-x dnav-clean= deletes the whole sandbox,
+  after asking first.
+
+The sandbox is disposable.  Delete it whenever you like.
+
+* Changing the Info tutorial
+
+=info-nav-exercise.info= is generated.  Edit the source,
+=build/info-nav-exercise.src=, then rebuild:
+
+: python3 build/build-info.py
+
+The script adds the node separators and tag table, and stops with an
+error if any menu entry, cross reference, pointer or index entry names
+a node that does not exist.  The comment at the top of the script
+describes the source format.

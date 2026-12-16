@@ -1,0 +1,505 @@
+#+TITLE: Org Mode Navigation: The Starship Treasure Hunt
+#+STARTUP: overview
+#+TODO: TODO NEXT | DONE
+
+* Briefing (read me first)
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Welcome aboard.  This file is a starship, and it teaches you how to get
+around an Org file quickly.
+
+Right now everything is folded.  Each line that starts with stars is a
+*heading*.  Its body and sub-headings are hidden until you open it.
+
+- Put the cursor on a heading and press =TAB= to open it.
+- Press =TAB= again to cycle: folded, then its sub-headings, then
+  everything under it.
+- Press =S-TAB= (Shift-TAB) anywhere to cycle the whole file: overview,
+  then all headings, then everything.
+
+*How the hunt works.*  Each Mission heading teaches one set of commands.
+Its exercise leads to a CODE WORD hidden somewhere on the ship (the
+Deck headings).  Write the code words down.  In the Final Mission, the
+first letters of all nine code words spell the name of a secret
+heading.
+
+Useful the whole time:
+- =C-x n w= :: widen, if you narrowed and got lost
+- =S-TAB= (press it until the message says OVERVIEW) :: fold everything
+- =C-u C-u TAB= :: go back to the startup folding of this file
+- =C-c C-c= :: clear the highlighting a sparse-tree search leaves behind
+
+Now press =S-TAB= until you see only the top-level headings.  Then open
+Mission 1.
+
+* Mission 1: Cycling Visibility
+Commands: =TAB=, =S-TAB=, =C-u C-u TAB=, =C-u C-u C-u TAB=
+
+| Key               | What it does                                                |
+|-------------------+-------------------------------------------------------------|
+| =TAB=             | On a heading: cycle FOLDED, CHILDREN, SUBTREE               |
+| =S-TAB=           | Anywhere: cycle the whole file OVERVIEW, CONTENTS, SHOW ALL |
+| =C-u TAB=         | Same as =S-TAB=                                             |
+| =C-u C-u TAB=     | Go back to the startup folding                              |
+| =C-u C-u C-u TAB= | Show absolutely everything                                  |
+| =C-c C-r=         | Reveal the context around the cursor (org-fold-reveal)      |
+
+*Exercise 1.*  A code word is packed in the cargo hold, inside nested
+crates.  Open =Deck 4: Cargo=, then keep pressing =TAB= on the next level
+down until you find the smallest box.  Then fold everything again with
+=S-TAB=.
+
+Bonus: press =S-TAB= three times and watch the echo area.  It says
+OVERVIEW, CONTENTS, SHOW ALL.
+
+* Mission 2: Moving Between Headings
+Commands: =C-c C-n=, =C-c C-p=, =C-c C-f=, =C-c C-b=, =C-c C-u=
+
+| Key       | Moves to                                              |
+|-----------+-------------------------------------------------------|
+| =C-c C-n= | next *visible* heading, at any level                  |
+| =C-c C-p= | previous visible heading                              |
+| =C-c C-f= | next heading at the *same level* (skips sub-headings) |
+| =C-c C-b= | previous heading at the same level                    |
+| =C-c C-u= | up to the parent heading                              |
+
+*Exercise 2.*  Open =Deck 1: Command=, then =Corridor A=, and press
+=C-u C-u C-u TAB= so that everything is visible.
+
+1. Put the cursor on the first room under Corridor A.
+2. Press =C-c C-f= over and over.  Each room has one letter.  The
+   letters, in order, spell the code word.
+3. Go back to the first room and try =C-c C-n= instead.  It also stops
+   in the closets, and the closets only have decoys.
+4. From any room, press =C-c C-u= to jump up to Corridor A.
+
+Then fold everything again with =S-TAB=.
+
+* Mission 3: Jumping with org-goto
+Commands: =C-c C-j= (org-goto)
+
+=C-c C-j= opens a temporary copy of the outline so that you can look
+around without losing your place.  Inside it:
+
+- =TAB= opens and closes headings, as usual
+- the arrow keys or =C-n= / =C-p= move between headings
+- start typing to isearch for a heading's text
+- =RET= picks the location, and you jump there
+- =q= or =C-g= cancels
+
+Prefer completion?  Run =M-: (setq org-goto-interface 'outline-path-completion)=.
+After that, =C-c C-j= asks for a path such as =Deck 2: Engineering/...=,
+and =TAB= completes it.
+
+*Exercise 3.*  The code word is in the heart of the ship's propulsion
+system, on Deck 2.  The heading's name is two words.  The first word
+is W-a-r-p (type it without the dashes).  Use =C-c C-j= to get there
+without unfolding anything by hand.
+
+* Mission 4: Sparse Trees
+Commands: =C-c /= and its sub-commands, =M-g n=, =M-g p=, =C-c C-c=
+
+A sparse tree folds the whole file except for the matches and the
+headings above them.
+
+| Key               | Shows                                        |
+|-------------------+----------------------------------------------|
+| =C-c / r=         | lines matching a regexp (org-occur)          |
+| =C-c / t=         | every TODO item                              |
+| =C-c / m=         | headings that match a tag or property search |
+| =C-c / p=         | headings with a given property value         |
+| =M-g n= / =M-g p= | the next / previous match after =C-c / r=    |
+| =C-c C-c=         | removes the match highlighting               |
+
+*Exercise 4.*
+1. Press =C-c / m=, type =clue=, press =RET=.  Only the headings tagged
+   =:clue:= are shown.  Read their letters from top to bottom.  They
+   spell the code word.
+2. Press =C-c / t=.  How many TODO items does the ship have?  (Check
+   your count in the Answers.)
+3. Press =C-c / p=, choose the property =ROLE=, then the value
+   =Pilot=.  Who is the pilot?
+4. Press =C-c / r=, type =coffee=, then step through the matches with
+   =M-g n=.  Press =C-c C-c= to clear the highlights.
+
+* Mission 5: Narrowing
+Commands: =C-x n s=, =C-x n w=, =C-x n b=
+
+Narrowing hides everything except one part of the buffer.  Inside a
+narrowed region, =M-<=, =M->=, searches and replacements stay within it.
+
+| Key       | What it does                                    |
+|-----------+-------------------------------------------------|
+| =C-x n s= | narrow to the current subtree                   |
+| =C-x n b= | narrow to the current block (#+begin ... #+end) |
+| =C-x n w= | widen: show the whole buffer again              |
+
+*Exercise 5.*  The Captain's Log is on Deck 1.
+1. Put the cursor on the =Captain's Log= heading and press =C-x n s=.
+2. Press =C-u C-u C-u TAB= to show everything (only the log is there).
+3. Press =M->=.  You land at the end of the log, not at the end of the
+   file.  The last entry has the code word.
+4. Press =C-x n w= to widen.  Then =S-TAB= to fold everything again.
+
+* Mission 6: Links and the Mark Ring
+Commands: =C-c C-o=, =C-c &=, =C-c %=, =C-c C-x C-n=, =C-c C-x C-p=, =C-c C-c= on footnotes
+
+| Key           | What it does                                                    |
+|---------------+-----------------------------------------------------------------|
+| =C-c C-o=     | open the link at the cursor                                     |
+| =C-c &=       | jump back to where you were before following a link             |
+| =C-c %=       | save the current position so =C-c &= can return here            |
+| =C-c C-x C-n= | move to the next link                                           |
+| =C-c C-x C-p= | move to the previous link                                       |
+| =C-c C-c=     | on a footnote reference: jump to its definition, and back again |
+
+Tip: if you set =org-return-follows-link= to =t=, =RET= also opens links.
+
+*Exercise 6.*  Open =Deck 3: Science=, then =Library=.  Follow the chain
+of links with =C-c C-o=.  Each link leads to the next.  At the end of
+the chain you will find the code word.  Then press =C-c &= several
+times to jump back along the chain, one step at a time.
+
+* Mission 7: Blocks and Elements
+Commands: =C-c M-f=, =C-c M-b=, =M-}=, =M-{=, =M-h=
+
+| Key       | Moves to                                                  |
+|-----------+-----------------------------------------------------------|
+| =C-c M-f= | the next block (=#+begin_...=)                            |
+| =C-c M-b= | the previous block                                        |
+| =M-}=     | the next element (paragraph, list, table, block...)       |
+| =M-{=     | the previous element                                      |
+| =M-h=     | mark the element at the cursor (press it again to extend) |
+
+*Exercise 7.*  Open =Deck 2: Engineering=, then =Hangar=, and show its
+contents with =TAB TAB=.  Put the cursor on the =Hangar= heading and
+press =C-c M-f= over and over.  Each block has one letter.  The letters
+spell the code word.
+
+* Mission 8: Imenu and Refile Jumps
+Commands: =M-g i= (imenu), =C-u C-c C-w= (refile goto)
+
+- =M-g i= lists headings with completion.  Pick one and you jump to it.
+  Nested headings appear under their parents.  By default it shows two
+  levels (the variable =org-imenu-depth=).
+- =C-u C-c C-w= uses the refile interface to jump somewhere instead
+  of moving anything.  It completes heading paths too.  Add a second
+  =C-u= (=C-u C-u C-c C-w=) to jump to the last place you refiled to.
+
+*Exercise 8.*  Use =M-g i= to jump to the =Observatory=.  It is on the
+science deck.  The code word is in its body.  Then try =C-u C-c C-w=
+and complete your way to =Deck 1: Command/Bridge=.
+
+* Mission 9: Tables
+Commands: =TAB=, =S-TAB=, =RET= inside a table
+
+Inside an Org table:
+- =TAB= :: go to the next cell.  (In the last cell, it adds a new row.)
+- =S-TAB= :: go to the previous cell
+- =RET= :: go to the cell below.  (In the last row, it adds a new row.)
+- =M-a= / =M-e= :: go to the beginning / end of the cell
+
+*Exercise 9.*  Open =Deck 2: Engineering=, then =Galley=.  The table there
+is a letter grid.  Start with the cursor in the top-left cell (the one
+with Q).  Then:
+
+1. =TAB=                  read letter 1
+2. =S-TAB=, =RET=          read letter 2
+3. =TAB TAB TAB=          read letter 3
+4. =S-TAB S-TAB=, =RET=    read letter 4
+5. =S-TAB=, =RET=          read letter 5
+
+The five letters spell the code word.
+
+* Mission 10 (bonus): Speed Keys
+Org has single-key commands that work when the cursor is at the very
+beginning of a heading line.  Turn them on for this session:
+
+: M-: (setq org-use-speed-commands t) RET
+
+Now put the cursor at the start of any heading line and try:
+
+| Key | Action                             |
+|-----+------------------------------------|
+| =n= | next visible heading               |
+| =p= | previous visible heading           |
+| =f= | next heading at the same level     |
+| =b= | previous heading at the same level |
+| =u= | up to the parent                   |
+| =j= | org-goto                           |
+| =c= | cycle visibility, like TAB         |
+| =C= | cycle the whole file, like S-TAB   |
+| =s= | narrow to this subtree (toggle)    |
+| =?= | list all speed keys                |
+
+Redo Exercise 2 using only =f= and =u=.
+
+* Final Mission
+You should have nine code words, from Missions 1 to 9.
+
+Take the first letter of each code word, in order.  Together they spell
+one nine-letter word.  Press =C-c / r=, type that word in CAPITAL
+letters, and press =RET=.  It reveals the secret heading.
+
+If you get stuck, see the Answers (but try first!).
+
+* Deck 1: Command
+** Bridge
+The captain's chair faces a wide window full of stars.
+*** TODO Recalibrate the navigation console
+*** Navigation console
+Everything is working perfectly.  No code word here.
+** Corridor A
+Long and humming.  Each room off this corridor has one letter.
+*** Room R
+Letter: *R*
+**** Closet R-1
+Decoy letter: X.  (Only C-c C-n stops here.  C-c C-f skips this.)
+*** Room O
+Letter: *O*
+**** Closet O-1
+Decoy letter: Q.
+**** Closet O-2
+Decoy letter: J.
+*** Room C
+Letter: *C*
+*** Room K
+Letter: *K*
+**** Closet K-1
+Decoy letter: Z.
+*** Room E
+Letter: *E*
+**** Closet E-1
+Decoy letter: W.
+*** Room T
+Letter: *T*
+
+That is the last room.  C-c C-f will not move any further, because
+there is no next sibling.
+**** Closet T-1
+Decoy letter: V.
+** Captain's Log
+*** Stardate 1001.1
+Left spacedock.  The crew is in good spirits.  The coffee machine
+works.
+*** Stardate 1001.4
+Passed the outer moons.  A small leak on Deck 4 has been fixed.
+*** Stardate 1002.0
+Encountered a curious comet.  The science officer is ecstatic.
+*** Stardate 1002.7
+The coffee machine has started making tea.  Nobody knows why.
+*** Stardate 1003.3
+Long stretch of empty space.  Crew started a chess tournament.
+*** Stardate 1004.9
+Chess tournament won by the ship's cat.  Investigation pending.
+*** Stardate 1005.2
+Sensors detected a glowing cloud of gas ahead.  We are heading in to
+take a closer look.
+*** Stardate 1005.8
+We are inside the cloud now.  It is beautiful.  The science officer
+named it, and that name is today's password:
+
+   >>> CODE WORD: NEBULA <<<
+
+(If you narrowed with C-x n s and pressed M->, this is where you
+landed.  Widen with C-x n w.)
+** Crew Quarters
+*** Lt. Vega
+:PROPERTIES:
+:ROLE:     Pilot
+:END:
+Flies the ship.  Never spills coffee.
+*** Dr. Okonkwo
+:PROPERTIES:
+:ROLE:     Science Officer
+:END:
+Loves comets.
+*** Chief Ramirez
+:PROPERTIES:
+:ROLE:     Engineer
+:END:
+Talks to the engines.
+*** Loose floor panel, letter A                                       :clue:
+*** TODO Restock the coffee
+*** Bunk under the window, letter S                                   :clue:
+
+* Deck 2: Engineering
+** Propulsion
+*** Ion Thrusters
+Steady blue glow.  No code word here.
+*** Fuel Lines
+**** TODO Inspect fuel line 3
+**** Fuel line valve, letter T                                       :clue:
+*** Warp Core
+A column of light pulses at the heart of the ship.  A plaque reads:
+
+   >>> CODE WORD: GALAXY <<<
+
+You got here with C-c C-j.  Press C-c & or use C-c C-j again to go
+back.
+** Hangar
+The shuttle bay.  Every crate here is a block.  Use C-c M-f to jump
+from block to block.
+
+#+begin_quote
+Crate one is stamped with the letter Z.
+#+end_quote
+
+Some loose bolts on the floor.  This paragraph is not a block.
+
+#+begin_example
+Crate two:   E
+#+end_example
+
+#+begin_center
+Crate three: N
+#+end_center
+
+#+begin_src emacs-lisp
+;; Crate four: I
+(message "hangar")
+#+end_src
+
+A shuttle, parked.  This paragraph is not a block either.
+
+#+begin_verse
+Crate five, a poem:
+    the letter is T
+#+end_verse
+
+#+begin_comment
+Crate six: H.  (Comment blocks are not exported, but C-c M-f still
+finds them.)
+#+end_comment
+
+That was the last block.  You should have six letters.
+*** Shuttle maintenance hatch, letter E                               :clue:
+** Galley
+The ship's kitchen.  On the wall is a letter grid:
+
+| Q | D | X | M |
+| W | P | L | A |
+| B | R | Z | K |
+| F | J | N | V |
+
+(Follow the TAB / S-TAB / RET path from Mission 9.)
+*** TODO Descale the coffee machine
+*** Spice rack behind the fridge, letter R                            :clue:
+
+* Deck 3: Science
+** Laboratory
+*** Sample freezer, letter O                                          :clue:
+*** Microscope
+A drop of comet water.  No code word here.
+** Library
+Welcome to the library.  Use C-c C-o on a link to follow it, and C-c &
+to come back.
+
+Start here: [[*Shelf of Secrets][the shelf of secrets]].
+
+Here is a footnote reference[fn:1].  Put the cursor on it and press
+C-c C-c to jump to the definition.  Press C-c C-c on the definition to
+come back.
+
+*** Reading room
+Comfortable chairs.  Nothing to find here.
+*** Shelf of Secrets
+You followed a link to a heading.  Among the dusty books, one has a
+bookmark that points to [[#hidden-annex][the hidden annex]].
+*** Archive
+:PROPERTIES:
+:CUSTOM_ID: hidden-annex
+:END:
+This heading was found by its CUSTOM_ID property.  On a shelf, a note
+says: look for the [[glowing card]].
+
+Old star charts, maps and manuals fill the shelves.  Somewhere among
+them is a card that glows.
+
+- Chart of the inner moons
+- Manual for the coffee machine (well thumbed)
+- A card that glows: <<glowing card>> it reads
+
+     >>> CODE WORD: ION <<<
+
+Now press C-c & three times to go back along the chain: from here to
+the annex link, then to the shelf, then to the Library.
+*** Index card, letter I                                              :clue:
+** Observatory
+A telescope points at a distant star.  It is slowly being covered by
+a moon.  The astronomer has written the event on the whiteboard:
+
+   >>> CODE WORD: ECLIPSE <<<
+
+You got here with M-g i (imenu).
+*** Star chart drawer, letter D                                       :clue:
+
+* Deck 4: Cargo
+** Cargo Hold
+Stacks of crates, as far as you can see.  Keep pressing TAB.
+*** Crate Stack 6
+Empty.
+*** Crate Stack 7
+**** Crate 7-A
+Packing peanuts.
+**** Crate 7-B
+More packing peanuts.
+**** Crate 7-C
+***** Small Box
+Inside the smallest box is a small, rubbery, eight-armed toy:
+
+   >>> CODE WORD: OCTOPUS <<<
+
+Now press S-TAB until the message says OVERVIEW, to fold the whole
+ship again.
+*** Crate Stack 8
+Empty.
+** Airlock
+*** NEXT Check the airlock seals
+*** ORGANIZED
+:PROPERTIES:
+:VISIBILITY: folded
+:END:
+Congratulations, Commander.  You found the secret heading.
+
+You can now get around Org with:
+- TAB, S-TAB and C-u C-u TAB for visibility
+- C-c C-n / C-c C-p / C-c C-f / C-c C-b / C-c C-u for heading motion
+- C-c C-j for org-goto
+- C-c / for sparse trees, with M-g n / M-g p to step through matches
+- C-x n s / C-x n w for narrowing
+- C-c C-o, C-c & and C-c C-x C-n for links
+- C-c M-f / C-c M-b and M-} / M-{ for blocks and elements
+- M-g i and C-u C-c C-w for jumping by name
+- TAB, S-TAB and RET inside tables
+
+Next: open org-babel-nav-exercise.org for navigating source blocks.
+
+* Answers                                                          :noexport:
+:PROPERTIES:
+:VISIBILITY: folded
+:END:
+SPOILERS.  Fold this again with TAB if you opened it by accident.
+
+| Mission | Code word | How                                                         |
+|---------+-----------+-------------------------------------------------------------|
+|       1 | OCTOPUS   | Deck 4 > Cargo Hold > Crate Stack 7 > Crate 7-C > Small Box |
+|       2 | ROCKET    | C-c C-f through Rooms R O C K E T                           |
+|       3 | GALAXY    | C-c C-j to Deck 2 > Propulsion > Warp Core                  |
+|       4 | ASTEROID  | C-c / m clue: A S T E R O I D                               |
+|       5 | NEBULA    | C-x n s on Captain's Log, then M->                          |
+|       6 | ION       | Library > Shelf of Secrets > Archive > glowing card         |
+|       7 | ZENITH    | C-c M-f through the Hangar blocks                           |
+|       8 | ECLIPSE   | M-g i Deck 3: Science > Observatory                         |
+|       9 | DWARF     | Galley table: D W A R F                                     |
+
+First letters: O R G A N I Z E D.  Then =C-c / r ORGANIZED RET=.
+
+Mission 4 extras: there are 5 TODO keyword items (4 TODO and 1 NEXT;
+C-c / t shows every not-done item).  The pilot is Lt. Vega.
+
+* Footnotes
+[fn:1] This is the footnote definition.  Press C-c C-c here to jump
+back to the reference in the Library.

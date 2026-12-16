@@ -1,0 +1,320 @@
+#+TITLE: Org Babel Navigation: The Alchemist's Notebook
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :results value :exports both
+
+* Read Me First
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+This notebook teaches you to move around, run and inspect Org Babel
+source blocks.  Every block is Emacs Lisp, because Org can run Emacs
+Lisp without any setup.  No block changes your files or settings.
+
+*How the hunt works.*  Each Lesson leads to a CODE WORD.  Some code
+words only appear when you *run* a block or *expand* it.  The first
+letters of the seven code words spell the answer to the Final Lesson.
+
+*About the "Evaluate this code block?" question.*  Org asks before it
+runs any block.  Type =yes=.  Every block in this file is harmless.
+To stop the questions for this buffer only, run:
+
+: M-: (setq-local org-confirm-babel-evaluate nil) RET
+
+*The Babel prefix is =C-c C-v=.*  Press =C-c C-v h= at any time to see
+every Babel key.
+
+| Key             | What it does                                      |
+|-----------------+---------------------------------------------------|
+| =C-c C-v n=     | go to the next source block                       |
+| =C-c C-v p=     | go to the previous source block                   |
+| =C-c C-v u=     | go to the head (=#+begin_src= line) of this block |
+| =C-c C-v g=     | go to a named source block (with completion)      |
+| =C-c C-v r=     | go to a named result                              |
+| =C-c C-c=       | run the block at the cursor (=C-c C-v e= too)     |
+| =C-c C-v o=     | open the block's result in a separate buffer      |
+| =C-c C-v k=     | remove the block's result                         |
+| =C-c '=         | edit the block in its own language buffer         |
+| =C-c C-v v=     | show the expanded body (variables and noweb)      |
+| =C-c C-v I=     | show info about the block (header arguments)      |
+| =C-c C-v s=     | run every block in the current subtree            |
+| =C-c C-v b=     | run every block in the buffer                     |
+| =C-c C-v d=     | split the block at the cursor (demarcate)         |
+| =C-c C-v C-M-h= | mark (select) the whole block                     |
+
+Press =S-TAB= until you see only the top-level headings.  Then open
+Lesson 1 with =TAB=.
+
+* Lesson 1: Hopping Between Blocks
+Commands: =C-c C-v n=, =C-c C-v p=, =C-c C-v u=
+
+=C-c C-v n= jumps to the next =#+begin_src= line from anywhere: from
+prose, from a heading, from inside another block.  =C-c C-v p= goes
+backward.  If you are in the middle of a block, =C-c C-v u= goes up
+to its head.
+
+*Exercise 1.*  Open the Stepping Stones subtree below with =TAB TAB=
+(press =TAB= until all of its contents are visible).  Put the cursor on its
+heading.  Press =C-c C-v n= five times.  Each block has one letter in a
+comment.  In order, the letters spell the code word.  Then press
+=C-c C-v p= to hop back.  Finally, put the cursor inside any block's
+body and press =C-c C-v u=.
+
+** The Stepping Stones
+The first stone is just below.
+
+#+begin_src emacs-lisp
+;; letter: A
+(+ 1 1)
+#+end_src
+
+A paragraph of moss between stones.  =C-c C-v n= skips over it.
+
+#+begin_src emacs-lisp
+;; letter: M
+(* 2 3)
+#+end_src
+
+- A list item floating in the stream.
+- Another one.
+
+#+begin_src emacs-lisp
+;; letter: B
+(list 'stone 3)
+#+end_src
+
+#+begin_example
+This is an example block, not a source block.
+C-c C-v n does NOT stop here.
+letter: Z  (a decoy!)
+#+end_example
+
+#+begin_src emacs-lisp
+;; letter: E
+(concat "stone " "four")
+#+end_src
+
+| a table | is not a stone |
+|---------+----------------|
+| skip    | me             |
+
+#+begin_src emacs-lisp
+;; letter: R
+(format "stone %d" 5)
+#+end_src
+
+The last stone.  Write down your five letters.
+
+* Lesson 2: Running a Block and Its Results
+Commands: =C-c C-c=, =C-c C-v o=, =C-c C-v k=
+
+Put the cursor anywhere in a block (the head line, the body or the end
+line) and press =C-c C-c=.  Org runs it and inserts a =#+RESULTS:=
+section below it.  Run it again and the results are replaced.
+
+- =C-c C-v o= opens the result in its own buffer.  This is handy when
+  the result is long.
+- =C-c C-v k= removes the result again.
+
+*Exercise 2.*  This block hides a magnetic code word.  Run it to read
+it.  Then open the result with =C-c C-v o=, and remove it with
+=C-c C-v k=.
+
+#+begin_src emacs-lisp
+(upcase (concat (reverse (string-to-list "enotsedol"))))
+#+end_src
+
+* Lesson 3: Named Blocks and Named Results
+Commands: =C-c C-v g=, =C-c C-v r=
+
+A block can have a name, given by a =#+NAME:= line just above it.  You
+can jump to a named block from anywhere in the file:
+
+- =C-c C-v g= asks for a block name, with completion, and jumps to
+  that block.
+- =C-c C-v r= does the same for a named result.
+
+Jumping pushes a mark, so =C-u C-SPC= (or =C-c &=) takes you back.
+
+*Exercise 3.*
+1. Press =C-c C-v g=, then =TAB= to see every block name.  Choose
+   =red-mineral-vault=.
+2. Run that block with =C-c C-c=.  Its result is the code word.
+3. Come back here with =C-u C-SPC=.
+4. Press =C-c C-v r= and choose =red-mineral-vault= to jump straight
+   to its result.
+
+* Lesson 4: Editing a Block in Its Own Buffer
+Commands: =C-c '=, then inside the edit buffer =C-c '=, =C-c C-k=, =C-x C-s=
+
+=C-c '= opens the block in a separate buffer that uses the block's
+language mode.  For Emacs Lisp that means real indentation,
+completion, =C-M-x= and so on.
+
+Inside the edit buffer:
+- =C-c '= saves your changes into the Org file and closes the buffer
+- =C-c C-k= throws away your changes and closes the buffer
+- =C-x C-s= saves your changes into the Org file and keeps editing
+
+*Exercise 4.*  The block below has a typo.  Run it with =C-c C-c=, and
+you get an error about a void function.  Fix it like this:
+1. Put the cursor in the block and press =C-c '=.
+2. Fix the typo.  (The function's name should be =upcase=.)
+3. Press =C-c '= to go back.  Run the block again.
+
+#+begin_src emacs-lisp
+(upcse (concat "hema" "tite"))
+#+end_src
+
+* Lesson 5: Variables, Expansion and Block Info
+Commands: =C-c C-v v=, =C-c C-v I=, =C-c C-c=
+
+A =:var= header argument passes data into a block.  The data can come
+from a named table, an example block or another block's result.
+
+- =C-c C-v I= shows the block's header arguments, so you can see what
+  goes into it.
+- =C-c C-v v= shows the code that will actually run, with every
+  variable filled in.  Press =q= to close it.
+
+*Exercise 5.*  The block below reads a secret from a table called
+=cipher-table=.  The table is somewhere else in this file.
+1. Put the cursor in the block and press =C-c C-v I=.  Find the =:var=
+   line.
+2. Press =C-c C-v v=.  Look at the numbers: they are character codes.
+3. Run the block with =C-c C-c= to turn them into the code word.
+
+Bonus: jump to the table to see where the data lives.  Tables are not
+source blocks, so =C-c C-v g= cannot find them.  Use =C-s cipher-table=,
+or Org's link search: =M-: (org-link-search "cipher-table")=.
+
+#+begin_src emacs-lisp :var codes=cipher-table
+(apply #'string (car codes))
+#+end_src
+
+* Lesson 6: Noweb References
+Commands: =C-c C-v v=, =C-c C-v g=
+
+With the header argument =:noweb yes=, a line such as =<<piece-one>>=
+is replaced by the body of the block named =piece-one=.  This is how
+literate programs are put together from small named pieces.
+
+*Exercise 6.*
+1. Put the cursor in the block below and press =C-c C-v v= to see it
+   expanded.  The pieces are filled in.
+2. Visit each piece with =C-c C-v g piece-one RET= (then =piece-two=
+   and =piece-three=).  Use =C-u C-SPC= to come back.
+3. Run the block.  The result is the code word.
+
+#+begin_src emacs-lisp :noweb yes
+(concat
+ <<piece-one>>
+ <<piece-two>>
+ <<piece-three>>)
+#+end_src
+
+* Lesson 7: #+CALL Lines and Inline Calls
+Commands: =C-c C-c= on a =#+CALL:= line or on an inline =call_...()=
+
+A named block works like a function.  A =#+CALL:= line runs it with
+the arguments you give, and the result appears below the line.
+
+*Exercise 7.*  The =transmute= block turns one metal into another.
+Put the cursor on the =#+CALL:= line below and press =C-c C-c=.
+
+#+CALL: transmute(metal="iron")
+
+Try other metals.  Edit the argument and run it again: ="lead"=,
+="tin"=, ="copper"=.
+
+The same block can be called inside a paragraph, like this:
+call_transmute(metal="lead").  Put the cursor on it and press
+=C-c C-c=.  The result appears right after it in the text.
+
+Bonus: press =C-c C-v g transmute RET= to read the block's code.
+
+* Final Lesson: The Great Work
+Take the first letter of each of the seven code words, in order.  They
+spell one word.  Replace the question marks below with that word, in
+CAPITAL letters.  Then press =C-c C-c= on the line.
+
+#+CALL: great-work(answer="???????")
+
+Extra practice:
+- =C-c C-v b= runs every block in the buffer, and =C-c C-v s= runs
+  every block in the current subtree.  Afterwards, use
+  =C-c C-v n= and =C-c C-v o= to look through the results.
+- Put the cursor in the middle of a block's body and press
+  =C-c C-v d=.  The block splits in two.  Undo with =C-/=.
+
+* The Laboratory (where the named things live)
+Everything below is used by the lessons.  You can read it, but it is
+more fun to jump here with =C-c C-v g=.
+
+** Shelf A
+Dusty jars and a brass scale.
+
+#+NAME: piece-two
+#+begin_src emacs-lisp
+"CU"
+#+end_src
+
+#+NAME: transmute
+#+begin_src emacs-lisp :var metal="lead"
+(pcase metal
+  ("lead"   "Gold!  (But that is not the code word.)")
+  ("iron"   "YTTRIUM")
+  ("tin"    "Silver?  Close, but no.")
+  ("copper" "Bronze, if you add some tin.")
+  (_        "The furnace sputters.  Unknown metal."))
+#+end_src
+
+** Shelf B
+*** Locked cabinet
+#+NAME: red-mineral-vault
+#+begin_src emacs-lisp
+;; Shift every letter back by one: D -> C, J -> I, ...
+(mapconcat (lambda (c) (string (- c 1))) "DJOOBCBS" "")
+#+end_src
+
+*** Ledger
+The alchemist kept a cipher in this table:
+
+#+NAME: cipher-table
+| 69 | 77 | 69 | 82 | 65 | 76 | 68 |
+
+#+NAME: piece-one
+#+begin_src emacs-lisp
+"MER"
+#+end_src
+
+** Shelf C
+#+NAME: piece-three
+#+begin_src emacs-lisp
+"RY"
+#+end_src
+
+#+NAME: great-work
+#+begin_src emacs-lisp :var answer=""
+(if (string= answer (concat "ALC" "HEMY"))
+    "THE GREAT WORK IS COMPLETE.  You can now navigate, run, inspect and edit Org Babel blocks."
+  (format "The flask fizzles.  \"%s\" is not the word.  Check your seven code words." answer))
+#+end_src
+
+* Answers                                                          :noexport:
+:PROPERTIES:
+:VISIBILITY: folded
+:END:
+SPOILERS.
+
+| Lesson | Code word | How                                           |
+|--------+-----------+-----------------------------------------------|
+|      1 | AMBER     | =C-c C-v n= through the five stepping stones  |
+|      2 | LODESTONE | =C-c C-c= on the block                        |
+|      3 | CINNABAR  | =C-c C-v g red-mineral-vault=, then =C-c C-c= |
+|      4 | HEMATITE  | =C-c '=, change upcse to upcase, run it       |
+|      5 | EMERALD   | =:var codes=cipher-table=, run it             |
+|      6 | MERCURY   | noweb pieces MER + CU + RY                    |
+|      7 | YTTRIUM   | =#+CALL: transmute(metal="iron")=             |
+
+First letters: A L C H E M Y.  Final: =#+CALL: great-work(answer="ALCHEMY")=

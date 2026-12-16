@@ -1,0 +1,461 @@
+                D I R E D   N A V I G A T I O N
+                ===============================
+
+  A treasure hunt through a folder tree, to learn how to get around in
+  Dired, the Emacs file manager.
+
+  Each lesson hides a CODE WORD somewhere in a sandbox folder.  You
+  can only find it with the commands that lesson teaches.  The first
+  letters of the ten code words spell a phrase.  Type it into
+  M-x dnav-answer at the end.
+
+  ----------------------------------------------------------------------
+  SETUP
+  ----------------------------------------------------------------------
+    1. Load the helper:   M-> C-r END-OF-HELPER RET C-x C-e
+    2. Build the sandbox: M-x dnav-start
+       This creates dired-sandbox/nav next to this file and opens it
+       in Dired.  Run it again at any time to rebuild the sandbox
+       from scratch.
+    3. Keep this file open in another window while you play:
+       C-x 4 b dired-nav-exercise.txt RET  (or switch with C-x b).
+
+  Nothing in this tutorial changes or deletes your own files.  The
+  helper only ever deletes folders inside dired-sandbox, and only if
+  dired-sandbox contains its marker file.
+
+  Your own Dired settings apply (sorting, hidden details and so on).
+  If something looks different from the description, that is
+  probably why.  The lessons do not depend on exact line positions.
+
+  ----------------------------------------------------------------------
+  THE KEYS IN THIS TUTORIAL
+  ----------------------------------------------------------------------
+    n / p        next / previous line        SPC also moves down
+    < / >        previous / next directory line
+    j            jump to a file by name (with completion)
+    RET / e / f  open the file or folder at the cursor
+    o            open it in the other window and go there
+    C-o          show it in the other window, but stay in Dired
+    v            view the file read-only (q to come back)
+    ^            go up to the parent folder
+    q            close the Dired window (the buffer stays)
+    i            insert a subfolder's listing into this buffer
+    $            hide / show the subfolder listing at the cursor
+    C-M-n/C-M-p  next / previous subfolder listing in the buffer
+    C-M-u        up to the parent's listing in the buffer
+    s            toggle sorting by name / by date
+    C-u s        edit the ls switches for this buffer
+    m / u / U    mark / unmark / unmark everything
+    % m          mark files whose NAMES match a regexp
+    % g          mark files whose CONTENTS match a regexp
+    M-} / M-{    next / previous marked file
+    F            open every marked file
+    A            search the contents of marked files (xref)
+    C-x C-j      from any file, jump to its Dired listing
+    w            copy the file name at the cursor
+    M-x find-name-dired    find files by name, recursively
+
+
+==== LESSON 01: The Basics ====
+Keys: n, p, RET, ^, v, q
+
+Start in the sandbox (M-x dnav-start).  Each line is one file or
+folder.  Move with n and p.  RET opens the item at the cursor; on a
+folder, that opens a Dired listing of the folder.  ^ goes back up.
+
+EXERCISE: open garden/, then shed/.  Put the cursor on toolbox.txt
+and press v to view it.  In view mode, SPC scrolls and q quits back to
+Dired.  Then press ^ twice to return to the top folder.
+
+
+==== LESSON 02: Jumping by Name ====
+Keys: j, > and <
+
+Big folders are slow to walk with n and p.
+
+  j    jumps to a file by name.  TAB completes.
+  >    jumps to the next line that is a folder.  < goes back.
+
+EXERCISE: open crowded/.  It holds 80 haystack files, plus one
+needle.  Press j, type needle and press TAB, then RET.  View the
+file with v.
+
+Then press M-< to go to the top and press > a few times.  The cursor
+skips over all the files and stops only on folders.  There are three
+folders hidden among the haystack.  (If your listing shows the . and
+.. lines, > stops on those too: they are folders.)
+
+
+==== LESSON 03: Two Windows ====
+Keys: o, C-o, C-x o
+
+  o     opens the file in the other window and moves you there.
+  C-o   shows the file in the other window, but the cursor STAYS in
+        Dired.  Great for flipping through files quickly.
+
+EXERCISE: open twins/.  Press C-o on left.txt and read it in the
+other window.  Then move to right.txt and press C-o again.  Each file
+holds half of the code word.  You never had to leave Dired.
+
+Also try o, then come back with C-x o.
+
+
+==== LESSON 04: Many Folders in One Buffer ====
+Keys: i, $, C-M-n, C-M-p, C-M-u
+
+Dired can show several folders in one buffer.
+
+  i       on a folder line: insert that folder's listing at the end of
+          this buffer.
+  C-M-n   jump to the next folder listing in the buffer.
+  C-M-p   jump to the previous one.
+  C-M-u   jump up to the parent folder's listing.
+  $       hide or show the listing at the cursor.
+
+EXERCISE: open library/.  It has four shelves.  Put the cursor on
+each shelf line and press i.  (After each i, the cursor jumps to the
+new listing.  Press C-M-u to get back to library's listing.)
+
+Now press M-< and walk through the listings with C-M-n.  Each shelf
+holds exactly one book, named book-X.txt, where X is a letter.  Read
+the four letters, from shelf-1 to shelf-4.  They spell the code word.
+
+Finally, press $ on a listing to fold it away, and $ again to show it.
+
+
+==== LESSON 05: Newest First ====
+Keys: s
+
+  s    toggles between sorting by name and sorting by date (newest
+       first).  The mode line shows "by date" when date sorting is on.
+
+EXERCISE: open clocktower/.  One of the six bells was rung most
+recently.  Press s to sort by date.  The newest file comes first.
+View it with v.  Press s again to go back to sorting by name.
+
+
+==== LESSON 06: Hidden Files ====
+Keys: C-u s
+
+Files whose names start with a dot are hidden unless ls is given the
+-a switch.  C-u s lets you edit the switches for this buffer only.
+
+EXERCISE: open cellar/.  It looks like there are only two files.
+Press C-u s.  The minibuffer shows the current switches, for example
+-al or -l.  Make sure there is an "a" in them (-al), then press RET.
+A hidden file appears.  View it.
+
+(If you could already see the hidden file, your dired-listing-switches
+include -a.  Try removing the a with C-u s to see it disappear.)
+
+
+==== LESSON 07: Searching Inside Files ====
+Keys: % g, M-}, U, A
+
+  % g REGEXP RET   mark every file whose CONTENTS match the regexp.
+  M-}              jump to the next marked file.  M-{ goes back.
+  U                unmark everything.
+  A REGEXP RET     search the marked files (or the file at the
+                   cursor) and list the matches in an xref buffer.
+
+EXERCISE: open archive/.  Twelve letters are stored there.  Exactly
+one of them mentions a platypus.
+  1. Press % g, type platypus, press RET.  One file gets a * mark.
+  2. Press M-< and then M-} to jump to it.  View it.
+  3. Press U to clear the mark.
+
+Bonus: mark all the files with t (toggle), then press A, type
+platypus and press RET.  The *xref* buffer shows the matching line.
+Press RET on it to jump there.
+
+
+==== LESSON 08: Finding Files Anywhere Below ====
+Keys: M-x find-name-dired
+
+The maze/ folder is deeply nested.  Something with the extension .key
+is lost in it.  Walking every folder would take ages.
+
+  M-x find-name-dired   asks for a folder and a file name pattern.
+                        It searches every folder below and shows the
+                        results in a Dired buffer.  You can use all
+                        the usual Dired keys there.
+
+EXERCISE: put the cursor on maze/ in the top folder of the sandbox.
+Run M-x find-name-dired.  At the first prompt, give the maze folder
+(type maze/ after the path that is already there).  At the second
+prompt, type *.key and press RET.  When the search finishes, put the
+cursor on the result and press v.
+
+(Related: M-x find-grep-dired finds files by CONTENTS, recursively.)
+
+
+==== LESSON 09: Back to Dired from a File ====
+Keys: C-x C-j, w
+
+When you are editing a file, C-x C-j (dired-jump) opens the Dired
+listing for its folder and puts the cursor on that file.
+
+EXERCISE: from the top folder of the sandbox, open a file directly:
+
+    C-x C-f attic/trunk/diary.txt RET
+
+Read the diary.  Then press C-x C-j.  The diary tells you where the
+code word is.
+
+Bonus: press w on a file to copy its name.  Paste it anywhere with
+C-y.
+
+
+==== LESSON 10: Marks and Opening Many Files ====
+Keys: m, u, % m, F, U
+
+  m      mark the file at the cursor (and move down).
+  u      unmark it.
+  % m    mark files whose NAMES match a regexp.
+  F      open every marked file, each in its own window.
+
+EXERCISE: open workshop/.  Five machine parts are scattered among the
+junk.  Their names start with "part-".
+  1. Press % m, type ^part- and press RET.  Five files get marked.
+  2. Press F.  Five windows open, one per part.  Each holds one letter,
+     in order part-1 to part-5.
+  3. Press C-x 1 to go back to one window, and U in Dired to unmark.
+
+
+==== FINAL ====
+Take the first letter of each of the ten code words, in order.
+Split them into a group of five and a group of five.  You get two
+words.  Then:
+
+    M-x dnav-answer RET <the two words> RET
+
+Done with the sandbox?  M-x dnav-clean deletes it.
+
+
+======================================================================
+  THE HELPER
+  To load it:  M-> C-r END-OF-HELPER RET C-x C-e
+======================================================================
+
+(progn
+  (require 'dired)
+  (require 'dired-aux)
+  (require 'dired-x)
+  (defvar dnav-file nil)
+  (setq dnav-file (or buffer-file-name dnav-file))
+  (defvar dnav-root nil)
+  (setq dnav-root (expand-file-name "dired-sandbox/" (file-name-directory dnav-file)))
+  (defvar dnav-dir nil)
+  (setq dnav-dir (expand-file-name "nav/" dnav-root))
+  (defvar dnav-marker ".dired-exercise-sandbox")
+  (defun dnav--ensure-root ()
+    (if (file-directory-p dnav-root)
+        (unless (file-exists-p (expand-file-name dnav-marker dnav-root))
+          (user-error "%s exists but has no %s marker.  Refusing to touch it"
+                      dnav-root dnav-marker))
+      (make-directory dnav-root t)
+      (write-region "Created by the Emacs dired exercises.  Safe to delete.\n"
+                    nil (expand-file-name dnav-marker dnav-root))))
+  (defun dnav--kill-buffers-under (dir)
+    (dolist (b (buffer-list))
+      (with-current-buffer b
+        (when (and default-directory
+                   (string-prefix-p (file-name-as-directory dir)
+                                    (file-name-as-directory
+                                     (expand-file-name default-directory)))
+                   (or (derived-mode-p 'dired-mode) buffer-file-name))
+          (kill-buffer b)))))
+  (defun dnav--tree ()
+    (append
+     (list
+      (list "START-HERE.txt" "Welcome to the sandbox.  Open garden/ to begin (Lesson 1)." 30)
+      (list "garden/" nil 30)
+      (list "garden/flowerbed.txt" "Tulips and weeds.  No code word here." 30)
+      (list "garden/pond/" nil 30)
+      (list "garden/pond/frog.txt" "Ribbit.  Wrong place.  The toolbox is in the shed." 30)
+      (list "garden/shed/" nil 30)
+      (list "garden/shed/rake.txt" "Just a rake." 30)
+      (list "garden/shed/toolbox.txt"
+            "Under the hammer is a pressed flower.\n\n   >>> CODE WORD: DAISY <<<\n\nPress q to leave view mode, then ^ ^ to go back up." 30)
+      (list "crowded/" nil 30)
+      (list "crowded/needle.txt"
+            "You found the needle in the haystack.\n\n   >>> CODE WORD: IGLOO <<<" 30)
+      (list "crowded/haystack-030-room/" nil 30)
+      (list "crowded/haystack-055-room/" nil 30)
+      (list "crowded/haystack-077-room/" nil 30)
+      (list "twins/" nil 30)
+      (list "twins/left.txt" "First half of the code word:   R I" 30)
+      (list "twins/right.txt" "Second half of the code word:  V E R" 30)
+      (list "library/" nil 30)
+      (list "library/catalogue.txt" "Four shelves.  Insert each one with i." 30)
+      (list "library/shelf-1/" nil 30)
+      (list "library/shelf-1/book-E.txt" "A book about the letter E." 30)
+      (list "library/shelf-1/dust.txt" "Dust." 30)
+      (list "library/shelf-2/" nil 30)
+      (list "library/shelf-2/book-C.txt" "A book about the letter C." 30)
+      (list "library/shelf-2/cobweb.txt" "A cobweb." 30)
+      (list "library/shelf-3/" nil 30)
+      (list "library/shelf-3/book-H.txt" "A book about the letter H." 30)
+      (list "library/shelf-4/" nil 30)
+      (list "library/shelf-4/book-O.txt" "A book about the letter O." 30)
+      (list "library/shelf-4/bookend.txt" "A heavy bookend." 30)
+      (list "clocktower/" nil 30)
+      (list "clocktower/bell-alpha.txt" "Rung long ago." 20)
+      (list "clocktower/bell-bravo.txt" "Rung last month." 9)
+      (list "clocktower/bell-charlie.txt" "Rung last week." 5)
+      (list "clocktower/bell-delta.txt"
+            "This bell rang most recently, as the sun went down.\n\n   >>> CODE WORD: DUSK <<<" 1)
+      (list "clocktower/bell-echo.txt" "Rung yesterday?  No, the day before." 2)
+      (list "clocktower/bell-foxtrot.txt" "Cracked.  Never rung." 25)
+      (list "cellar/" nil 30)
+      (list "cellar/barrel.txt" "Empty barrel." 30)
+      (list "cellar/crate.txt" "Empty crate." 30)
+      (list "cellar/.secret.txt"
+            "A small bird is nesting behind the barrels.\n\n   >>> CODE WORD: ROBIN <<<" 30)
+      (list "archive/" nil 30)
+      (list "maze/" nil 30)
+      (list "maze/left/" nil 30)
+      (list "maze/left/dead-end.txt" "Dead end." 30)
+      (list "maze/right/" nil 30)
+      (list "maze/right/up/" nil 30)
+      (list "maze/right/up/dead-end.txt" "Dead end." 30)
+      (list "maze/right/down/" nil 30)
+      (list "maze/right/down/left/" nil 30)
+      (list "maze/right/down/left/dead-end.txt" "Dead end." 30)
+      (list "maze/right/down/right/" nil 30)
+      (list "maze/right/down/right/again/" nil 30)
+      (list "maze/right/down/right/again/vault/" nil 30)
+      (list "maze/right/down/right/again/vault/treasure.key"
+            "A heavy iron key, found deep underground.\n\n   >>> CODE WORD: CRYPT <<<" 30)
+      (list "attic/" nil 30)
+      (list "attic/trunk/" nil 30)
+      (list "attic/trunk/diary.txt"
+            "Dear diary,\n\nNow press C-x C-j.  Dired will open with the cursor on me.\nThe code word is the name (without .txt) of the file just\nbelow me in the listing." 30)
+      (list "attic/trunk/kite.txt" "A paper kite.  Yes, KITE is the code word." 30)
+      (list "attic/trunk/zipper.txt" "A broken zipper." 30)
+      (list "workshop/" nil 30)
+      (list "workshop/bolt.txt" "junk" 30)
+      (list "workshop/gear.txt" "junk" 30)
+      (list "workshop/part-1.txt" "Letter 1:  S" 30)
+      (list "workshop/part-2.txt" "Letter 2:  P" 30)
+      (list "workshop/part-3.txt" "Letter 3:  A" 30)
+      (list "workshop/part-4.txt" "Letter 4:  R" 30)
+      (list "workshop/part-5.txt" "Letter 5:  K" 30)
+      (list "workshop/spring.txt" "junk" 30)
+      (list "workshop/washer.txt" "junk" 30))
+     (let (l)
+       (dotimes (i 80)
+         (push (list (format "crowded/haystack-%03d.txt" (1+ i)) "Hay." 30) l))
+       (nreverse l))
+     (let ((letters (list "Dear Ada, the weather is fine."
+                          "Dear Bo, the boat is fixed."
+                          "Dear Cy, the cat is asleep."
+                          "Dear Di, the duck is loud."
+                          "Dear Ed, the eel escaped."
+                          "Dear Flo, the fox is clever."
+                          "Dear Gus, the goat ate the map."
+                          "Dear Hal, the hen laid two eggs."
+                          (concat "Dear Ivy, I saw a platypus today!  It was holding a "
+                                  "shiny stone.\n\n   >>> CODE WORD: OPAL <<<")
+                          "Dear Jo, the jam is ready."
+                          "Dear Kit, the kite flew away."
+                          "Dear Lu, the lamp is broken."))
+           (i 0) l)
+       (dolist (text letters)
+         (setq i (1+ i))
+         (push (list (format "archive/letter-%02d.txt" i) text 30) l))
+       (nreverse l))))
+  (defun dnav-start ()
+    "Build (or rebuild) the Dired navigation sandbox and open it."
+    (interactive)
+    (dnav--ensure-root)
+    (dnav--kill-buffers-under (directory-file-name dnav-dir))
+    (when (file-exists-p dnav-dir) (delete-directory dnav-dir t))
+    (let ((base (float-time (encode-time (list 0 0 12 1 6 2024 nil nil t)))))
+      (dolist (e (dnav--tree))
+        (let ((abs (expand-file-name (nth 0 e) dnav-dir))
+              (time (seconds-to-time (- base (* 86400 (nth 2 e))))))
+          (if (null (nth 1 e))
+              (make-directory abs t)
+            (make-directory (file-name-directory abs) t)
+            (write-region (concat (nth 1 e) "\n") nil abs nil 0)
+            (set-file-times abs time)))))
+    (dired dnav-dir)
+    (message "Sandbox ready.  Start with Lesson 1: open garden/."))
+  (defun dnav-answer (phrase)
+    "Check the final phrase of the Dired navigation hunt."
+    (interactive "sThe phrase: ")
+    (if (string= (upcase (string-trim phrase)) (concat "DIRED" " " "ROCKS"))
+        (message "CORRECT!  You can now find your way around anything in Dired.")
+      (message "Not quite.  Check the first letters of your ten code words.")))
+  (defun dnav-clean ()
+    "Delete the whole Dired exercise sandbox."
+    (interactive)
+    (when (file-directory-p dnav-root)
+      (dnav--ensure-root)
+      (when (yes-or-no-p (format "Delete %s and everything in it? " dnav-root))
+        (dnav--kill-buffers-under (directory-file-name dnav-root))
+        (delete-directory dnav-root t)
+        (message "Sandbox deleted."))))
+  (message "Dired navigation helper loaded.  M-x dnav-start to build the sandbox."))
+END-OF-HELPER
+
+
+SPOILERS BELOW.  Scroll down only when you want to see the answers.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+ANSWERS
+=======
+  Lesson 01  DAISY   garden/shed/toolbox.txt
+  Lesson 02  IGLOO   j needle TAB RET in crowded/
+  Lesson 03  RIVER   twins/left.txt "RI" + twins/right.txt "VER"
+  Lesson 04  ECHO    books E, C, H, O on shelves 1 to 4
+  Lesson 05  DUSK    s in clocktower/: bell-delta.txt is the newest
+  Lesson 06  ROBIN   C-u s -al RET in cellar/ shows .secret.txt
+  Lesson 07  OPAL    % g platypus RET marks archive/letter-09.txt
+  Lesson 08  CRYPT   find-name-dired *.key in maze/ finds
+                     maze/right/down/right/again/vault/treasure.key
+  Lesson 09  KITE    C-x C-j from diary.txt; kite.txt is just below
+  Lesson 10  SPARK   % m ^part- RET then F: S P A R K
+
+  First letters: D I R E D  R O C K S
+  M-x dnav-answer RET DIRED ROCKS RET

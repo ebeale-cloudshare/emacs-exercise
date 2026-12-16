@@ -1,0 +1,773 @@
+                  L I V E   E M A C S   R E G E X P
+                  =================================
+
+  Hands-on exercises for Emacs regular expressions.  You edit the data
+  in this file, inside Emacs, and check your result against the
+  expected output.
+
+  ----------------------------------------------------------------------
+  SETUP (once per session)
+  ----------------------------------------------------------------------
+  This file contains a small helper.  To load it:
+
+      M-> C-r END-OF-HELPERS RET C-x C-e
+
+  (That searches backward from the end of the file to the marker just
+  after the helper code.  C-x C-e then evaluates that code.)
+
+  The helper gives you four commands:
+
+      M-x regex-ex RET 4 RET   Go to exercise 4 and narrow the buffer
+                               to its DATA block.  If the exercise has
+                               an EXPECTED result, it opens in another
+                               window.
+      M-x regex-check          Compare the narrowed DATA with the
+                               EXPECTED result.
+      M-x regex-reset          Put the DATA back the way it was.
+      C-x n w                  Widen, to see the whole file again.
+
+  Why narrowing matters: replace-regexp, keep-lines and flush-lines
+  work from the cursor to the end of the buffer.  Without narrowing,
+  they would also change every exercise below the current one.
+
+  No helper?  Narrow by hand.  Put the cursor on the first line of the
+  data, press C-SPC, move to the last line of the data, press C-e, then
+  press C-x n n.
+
+  Made a mess?  Use C-/ (undo), M-x regex-reset, or M-x revert-buffer
+  (as long as you have not saved).
+
+  ----------------------------------------------------------------------
+  EMACS REGEXP CHEAT SHEET  (as typed into a prompt, not in Lisp code)
+  ----------------------------------------------------------------------
+    .            any character except newline
+    *  +  ?      0 or more, 1 or more, 0 or 1   (add ? for non-greedy:
+                                                  *?  +?  ??)
+    \{3\}        exactly 3        \{2,5\}   from 2 to 5
+    [abc] [^abc] character set / negated set
+    [[:digit:]] [[:alpha:]] [[:upper:]] [[:space:]]  character classes
+    ^  $         beginning / end of line
+    \`  \'       beginning / end of buffer (or narrowed region)
+    \b           word boundary      \< \>   start / end of word
+    \_< \_>      start / end of symbol (foo_bar is one symbol)
+    \w  \W       word / non-word character
+    \s-          whitespace character (by syntax)
+    \( \)        capture group      \(?: \)   group, no capture
+    \|           alternation (OR)
+    \1 \2        back-reference to group 1, 2 (in the pattern itself)
+
+  In the REPLACEMENT of replace-regexp:
+    \&           the whole match
+    \1 ... \9    capture groups
+    \#           replacement counter: 0, 1, 2, ...
+    \,(EXPR)     result of a Lisp expression.  Inside EXPR:
+                 \1 is the group text and \#1 is the group as a number.
+    C-q C-j      type a literal newline (\n does NOT mean newline)
+
+  Note: in Emacs, ( ) | { } are LITERAL characters.  The backslashed
+  forms \( \) \| \{ \} are the special ones.  This is the opposite
+  of most other regex engines.
+
+  Commands you will use:
+    C-M-s / C-M-r            isearch-forward-regexp / backward
+    M-s o                    occur
+    M-x how-many             count matches (also: count-matches)
+    C-M-%                    query-replace-regexp  (y n ! q)
+    M-x replace-regexp       replace without asking
+    M-x keep-lines / flush-lines
+    M-x re-builder           build a regexp live, with highlighting
+    M-x align-regexp         line things up
+    M-x sort-regexp-fields   sort by part of a line
+
+  Solutions are at the bottom of the file, after the SPOILERS line.
+
+
+==== EXERCISE 01: Occur Warm-up ====
+Commands: M-s o (occur), RET, n / p in the *Occur* buffer, M-g n
+
+Widen first (C-x n w).  Then list every exercise in this file:
+
+    M-s o ^==== EXERCISE RET
+
+An *Occur* buffer opens with one line for each exercise.  In it:
+  * n / p moves to the next / previous match.
+  * RET jumps to the match in this file.
+  * From this file, M-g n and M-g p (next-error / previous-error)
+    step through the matches without switching windows.
+
+Try it: use *Occur* to jump to EXERCISE 13, then come back up here
+with M-g p a few times.
+
+No data block in this exercise.  Move on to 02 when you are ready.
+
+
+==== EXERCISE 02: Counting Years ====
+Commands: C-M-s, M-x how-many
+
+How many four-digit years are in the DATA?  A year here means a group
+of exactly four digits that is not part of a longer number.
+
+  1. Try C-M-s [0-9]\{4\} and keep pressing C-M-s.  Notice that it
+     also matches inside longer numbers such as 123456 and 20240.
+  2. Fix that with word boundaries: \b[0-9]\{4\}\b
+  3. Count the matches with M-x how-many RET <your regexp> RET.
+
+Write down the number and check it in the solutions.
+--- BEGIN DATA 02 ---
+The bridge opened in 1937 and was repainted in 1965, 1987 and 2019.
+Order number 123456 shipped on 2024-03-15.
+Call extension 55501 for details.
+Population: 840 in the year 1850; 12000 by 1900.
+Room 101.  Code 7.  Batch 20240.  Warranty ends 2031.
+--- END DATA 02 ---
+
+
+==== EXERCISE 03: Case Folding ====
+Commands: M-x how-many, M-x toggle-case-fold-search, M-c in isearch
+
+Part A.  Count the words written entirely in CAPITAL letters, two or
+more letters long:
+
+    M-x how-many RET \b[[:upper:]]\{2,\}\b RET
+
+Searches normally ignore case (case-fold-search is on).  So how did
+that work?  Emacs sees an upper case letter or a [:class:] in your
+pattern and switches to case-sensitive matching for that search.  The
+variable that controls this is search-upper-case.
+
+Part B.  Now count the words written entirely in lower case, two or
+more letters long:
+
+    M-x how-many RET \b[a-z]\{2,\}\b RET
+
+The count is too high.  This pattern has no upper case letters, so
+case folding stays on and [a-z] also matches NASA, The and so on.
+
+  1. M-x toggle-case-fold-search turns case folding off for this
+     buffer only.  Run the same how-many again.
+  2. Run M-x toggle-case-fold-search again to turn folding back on.
+  3. In isearch, M-c toggles case sensitivity for the current search.
+     Try  C-M-s \b[a-z]\{2,\}\b  and then press M-c.
+--- BEGIN DATA 03 ---
+NASA and the ESA signed a deal with JAXA.
+The CEO said the API would ship via HTTP and JSON.
+I am OK with it, said Al.  A memo was sent.
+--- END DATA 03 ---
+
+
+==== EXERCISE 04: Name Swap ====
+Commands: M-x replace-regexp, capture groups \( \), \1 \2
+
+Turn "Last, First" into "First Last".  Some names contain spaces or
+apostrophes, so [[:alpha:]]+ is not enough.
+
+Hint: anchor the pattern with ^ and $, and use [^,]+ for "anything
+except a comma".
+--- BEGIN DATA 04 ---
+Lovelace, Ada
+Hopper, Grace
+O'Neil, Cathy
+van Rossum, Guido
+Ritchie, Dennis M.
+--- END DATA 04 ---
+--- BEGIN EXPECTED 04 ---
+Ada Lovelace
+Grace Hopper
+Cathy O'Neil
+Guido van Rossum
+Dennis M. Ritchie
+--- END EXPECTED 04 ---
+
+
+==== EXERCISE 05: Doubled Doubled Words ====
+Commands: C-M-%, back-references inside the pattern
+
+Writers often repeat a word by accident, sometimes across a line
+break.  Remove the duplicates with query-replace-regexp (C-M-%), and
+press y or n at each match.
+
+Hint: \(\w+\) captures a word.  \1 inside the pattern matches the same
+text again.  \s-+ matches whitespace, including a newline.  Do not
+forget \b, or "the theory" will become "theory".
+--- BEGIN DATA 05 ---
+Paris in the
+the spring is lovely.
+This is is a test of the theory.
+We went to to the shop and and bought bread.
+That was a very very long day.
+--- END DATA 05 ---
+--- BEGIN EXPECTED 05 ---
+Paris in the spring is lovely.
+This is a test of the theory.
+We went to the shop and bought bread.
+That was a very long day.
+--- END EXPECTED 05 ---
+
+
+==== EXERCISE 06: Inflation ====
+Commands: M-x replace-regexp with \,(...) and \#1
+
+Every price goes up by 10%.  Let Lisp do the arithmetic.  In the
+replacement, \#1 is group 1 converted to a number.
+
+Hint: the replacement can be  $\,(/ (* \#1 11) 10)
+--- BEGIN DATA 06 ---
+Coffee      $40
+Sandwich    $100
+Lunch box   $250
+Bicycle     $1200
+--- END DATA 06 ---
+--- BEGIN EXPECTED 06 ---
+Coffee      $44
+Sandwich    $110
+Lunch box   $275
+Bicycle     $1320
+--- END EXPECTED 06 ---
+
+
+==== EXERCISE 07: Number the List ====
+Commands: M-x replace-regexp with \# (the replacement counter)
+
+Turn the bullet points into a numbered list.  \# counts replacements
+and starts at 0.  You want the list to start at 1.
+--- BEGIN DATA 07 ---
+- Preheat the oven
+- Mix the flour and sugar
+- Add the eggs
+- Bake for 30 minutes
+- Let it cool
+--- END DATA 07 ---
+--- BEGIN EXPECTED 07 ---
+1. Preheat the oven
+2. Mix the flour and sugar
+3. Add the eggs
+4. Bake for 30 minutes
+5. Let it cool
+--- END EXPECTED 07 ---
+
+
+==== EXERCISE 08: snake_case to camelCase ====
+Commands: M-x replace-regexp with \,(upcase ...)
+
+Emacs replacements have no \U (upper case) operator, but \,(upcase \1)
+does the same job.
+--- BEGIN DATA 08 ---
+user_name = get_user_name(user_id)
+total_item_count = count_items(shopping_cart)
+is_valid = check_input(raw_value)
+--- END DATA 08 ---
+--- BEGIN EXPECTED 08 ---
+userName = getUserName(userId)
+totalItemCount = countItems(shoppingCart)
+isValid = checkInput(rawValue)
+--- END EXPECTED 08 ---
+
+
+==== EXERCISE 09: Log Triage ====
+Commands: M-x flush-lines, M-x keep-lines
+
+Two steps:
+  a) Delete the blank lines.  Use flush-lines with  ^$
+  b) Keep only the ERROR and WARN lines.  Use keep-lines with an
+     alternation:  \(ERROR\|WARN\)
+
+Note: because these patterns contain upper case letters, the match is
+case-sensitive.  Emacs does this automatically (see the variable
+search-upper-case).
+--- BEGIN DATA 09 ---
+09:00:01 INFO  server started
+
+09:00:05 INFO  listening on port 8080
+09:01:17 WARN  disk usage at 85%
+
+09:02:44 ERROR connection refused: db01
+09:02:45 INFO  retrying
+09:02:50 ERROR connection refused: db01
+
+09:03:00 INFO  connected
+09:15:12 WARN  slow query (2.3s)
+--- END DATA 09 ---
+--- BEGIN EXPECTED 09 ---
+09:01:17 WARN  disk usage at 85%
+09:02:44 ERROR connection refused: db01
+09:02:50 ERROR connection refused: db01
+09:15:12 WARN  slow query (2.3s)
+--- END EXPECTED 09 ---
+
+
+==== EXERCISE 10: Rename a Variable Safely ====
+Commands: M-x replace-regexp with \_< \_>
+
+Rename the variable  count  to  total.  Do NOT change counter,
+recount, count_items or account.
+
+  1. First try replacing  count  with  total  using plain
+     M-x replace-string.  Look at the damage, then undo with C-/.
+  2. Try \bcount\b.  Better, but count_items still breaks.  The
+     underscore is not a word character, so \b matches before it.
+  3. Use symbol boundaries:  \_<count\_>
+--- BEGIN DATA 10 ---
+count = 0
+for item in items:
+    count += 1
+    counter.tick()
+    recount(account, count_items(item))
+print(count)
+--- END DATA 10 ---
+--- BEGIN EXPECTED 10 ---
+total = 0
+for item in items:
+    total += 1
+    counter.tick()
+    recount(account, count_items(item))
+print(total)
+--- END EXPECTED 10 ---
+
+
+==== EXERCISE 11: Colour Me Consistent ====
+Commands: M-x replace-regexp, optional ?, case conversion
+
+Replace every "color" or "colour" word (singular or plural) with
+"shade".  Leave "colorful" alone.  Type the replacement in lower
+case.  Emacs copies the case of each match onto the replacement:
+Colour becomes Shade and COLORS becomes SHADES.
+
+Hint: \bcolou?r\(s?\)\b
+--- BEGIN DATA 11 ---
+The colour of the sky changes.
+Color theory says COLORS mix.
+Pick two colours, not three colors.
+A colorful parade.
+--- END DATA 11 ---
+--- BEGIN EXPECTED 11 ---
+The shade of the sky changes.
+Shade theory says SHADES mix.
+Pick two shades, not three shades.
+A colorful parade.
+--- END EXPECTED 11 ---
+
+
+==== EXERCISE 12: Dates with re-builder ====
+Commands: M-x re-builder, then M-x replace-regexp
+
+Convert MM/DD/YYYY to YYYY-MM-DD.  Leave the single-digit dates
+alone; they are ambiguous.
+
+  1. M-x re-builder opens a small window where you can type a regexp.
+     Matches in the data are highlighted as you type, and each capture
+     group gets its own colour.
+  2. By default re-builder uses Lisp string syntax, so every backslash
+     is doubled:  "\\([0-9]\\{2\\}\\)".  Press C-c TAB and choose
+     "string" to type it as you would at a prompt instead.
+  3. When the highlighting looks right, press C-c C-w to copy the
+     regexp, and C-c C-q to close re-builder.  Then run
+     M-x replace-regexp and paste the regexp with C-y.
+--- BEGIN DATA 12 ---
+Invoice 12/25/2023 paid 01/05/2024.
+Meeting moved from 03/14/2024 to 11/02/2024.
+Old note: 1/2/2024 (leave me alone).
+--- END DATA 12 ---
+--- BEGIN EXPECTED 12 ---
+Invoice 2023-12-25 paid 2024-01-05.
+Meeting moved from 2024-03-14 to 2024-11-02.
+Old note: 1/2/2024 (leave me alone).
+--- END EXPECTED 12 ---
+
+
+==== EXERCISE 13: Strip the Tags ====
+Commands: M-x replace-regexp, greedy vs. non-greedy
+
+Remove every HTML tag.
+
+  1. Try  <.*>  with an empty replacement, and look at what happens.
+     The * is greedy, so it eats everything from the first < to the
+     last > on the line.  Undo with C-/.
+  2. Use the non-greedy  <.*?>  or the set  <[^>]*>  instead.
+--- BEGIN DATA 13 ---
+<p>Hello <b>world</b>!</p>
+<li><a href="/home">Home</a></li>
+<h1 class="title">Big <em>news</em></h1>
+--- END DATA 13 ---
+--- BEGIN EXPECTED 13 ---
+Hello world!
+Home
+Big news
+--- END EXPECTED 13 ---
+
+
+==== EXERCISE 14: Across the Line ====
+Commands: M-x replace-regexp with C-q C-j
+
+Each key ends with a colon, and its value is indented on the next
+line.  Join each pair into one line.
+
+In a minibuffer prompt you cannot type \n for a newline.  Press
+C-q C-j instead.  It shows up as ^J.  The pattern you want is:
+
+    : C-q C-j SPC *          meaning  ":", a newline, then any spaces
+
+(Type it without the spaces around C-q C-j.)
+--- BEGIN DATA 14 ---
+name:
+    Ada Lovelace
+born:
+    1815
+known for:
+    the first published algorithm
+--- END DATA 14 ---
+--- BEGIN EXPECTED 14 ---
+name: Ada Lovelace
+born: 1815
+known for: the first published algorithm
+--- END EXPECTED 14 ---
+
+
+==== EXERCISE 15: Line Them Up ====
+Commands: M-x align-regexp
+
+Line up the = signs.  Run M-x align-regexp RET = RET.
+
+Note: when indent-tabs-mode is on (the default in text buffers),
+align-regexp lines things up on tab stops, so the = signs would land
+in column 24.  The helper turns indent-tabs-mode off in this buffer,
+so you get the tight alignment shown below.  Without the helper, run
+M-x set-variable RET indent-tabs-mode RET nil RET first.
+
+With C-u in front, align-regexp asks for more options.  Try it after
+the simple version.
+--- BEGIN DATA 15 ---
+x = 1
+longer_name = 2
+mid = 3
+a_much_longer_name = 4
+--- END DATA 15 ---
+--- BEGIN EXPECTED 15 ---
+x                  = 1
+longer_name        = 2
+mid                = 3
+a_much_longer_name = 4
+--- END EXPECTED 15 ---
+
+
+==== EXERCISE 16: Edit Through Occur ====
+Commands: M-s o, e (occur-edit-mode), C-c C-c
+
+Mark only the URGENT tasks as DONE.  Make the change inside the
+*Occur* buffer.
+
+  1. M-s o ^TODO.*URGENT RET
+  2. In *Occur*, press e.  The buffer becomes editable.
+  3. Change TODO to DONE on those lines.  You could even run
+     replace-string inside *Occur*.
+  4. Press C-c C-c.  Your changes are copied back to this file.
+
+Note: occur searches the whole buffer.  With the helper, the buffer
+is narrowed to the DATA, so only the DATA is searched.
+--- BEGIN DATA 16 ---
+TODO water the plants
+TODO fix the leak URGENT
+DONE buy milk
+TODO renew passport URGENT
+TODO call grandma
+--- END DATA 16 ---
+--- BEGIN EXPECTED 16 ---
+TODO water the plants
+DONE fix the leak URGENT
+DONE buy milk
+DONE renew passport URGENT
+TODO call grandma
+--- END EXPECTED 16 ---
+
+
+==== EXERCISE 17: Sort by a Field ====
+Commands: M-x sort-regexp-fields
+
+Sort the people by city.  sort-regexp-fields asks for two things:
+  RECORD regexp:  what one record looks like.  Use groups to mark the
+                  parts you need.
+  KEY:            which part to sort by.  \1 means group 1.
+
+Hint:  record  ^.*city=\(.*\)$   key  \1
+--- BEGIN DATA 17 ---
+name=Ada    city=London
+name=Grace  city=Arlington
+name=Linus  city=Helsinki
+name=Guido  city=Amsterdam
+--- END DATA 17 ---
+--- BEGIN EXPECTED 17 ---
+name=Guido  city=Amsterdam
+name=Grace  city=Arlington
+name=Linus  city=Helsinki
+name=Ada    city=London
+--- END EXPECTED 17 ---
+
+
+==== EXERCISE 18: Let rx Write It ====
+Commands: M-: (eval-expression), the rx macro, M-x how-many
+
+Typing all those backslashes gets tiring.  The rx macro builds a
+regexp from readable Lisp.
+
+  1. Press M-: and evaluate this.  The resulting regexp appears in the
+     echo area:
+
+         (rx bow (= 3 digit) "-" (= 4 digit) eow)
+
+     It is shown as a Lisp string, so every backslash is doubled.
+
+  2. Count the phone numbers in the DATA by passing that rx form
+     straight to how-many:
+
+         M-: (how-many (rx bow (= 3 digit) "-" (= 4 digit) eow) (point-min) (point-max) t)
+
+How many phone numbers are there?
+--- BEGIN DATA 18 ---
+Office 555-0199, fax 555-0198.
+Not a phone: 5555-01990 or 55-0199.
+Home 555-2368.  Ext 12-3456.
+--- END DATA 18 ---
+
+
+==== EXERCISE 19: Final Boss ====
+Commands: everything
+
+Turn the CSV into receipt lines.  Each row is date,item,qty,price.
+Compute the total for each line with \,(format ...).
+
+Hint: use four capture groups and \,(format "%.2f" (* \#3
+(string-to-number \4))).  Why string-to-number for the price?
+Because \#4 only works for integers.
+--- BEGIN DATA 19 ---
+2024-03-15,Widget,3,4.50
+2024-03-15,Gadget,1,19.99
+2024-03-16,Sprocket,12,0.25
+--- END DATA 19 ---
+--- BEGIN EXPECTED 19 ---
+Widget: 3 x $4.50 = $13.50
+Gadget: 1 x $19.99 = $19.99
+Sprocket: 12 x $0.25 = $3.00
+--- END EXPECTED 19 ---
+
+
+======================================================================
+  THE HELPER
+  To load it:  M-> C-r END-OF-HELPERS RET C-x C-e
+======================================================================
+
+(progn
+  (defvar regex-ex-data nil)
+  (defvar-local regex-ex-current nil)
+  (defun regex-ex--block (kind n)
+    (save-restriction
+      (widen)
+      (save-excursion
+        (goto-char (point-min))
+        (when (re-search-forward (format "^--- BEGIN %s %02d ---\n" kind n) nil t)
+          (let ((beg (point)))
+            (when (re-search-forward (format "^--- END %s %02d ---$" kind n) nil t)
+              (cons beg (match-beginning 0))))))))
+  (defun regex-ex--text (kind n)
+    (let ((b (regex-ex--block kind n)))
+      (and b (save-restriction
+               (widen)
+               (buffer-substring-no-properties (car b) (cdr b))))))
+  (setq-local indent-tabs-mode nil)
+  (setq regex-ex-data nil)
+  (dotimes (i 40)
+    (let ((d (regex-ex--text "DATA" i)))
+      (when d
+        (push (list i d (regex-ex--text "EXPECTED" i)) regex-ex-data))))
+  (defun regex-ex (n)
+    "Go to regexp exercise N and narrow to its DATA block."
+    (interactive "nExercise number: ")
+    (widen)
+    (let ((b (regex-ex--block "DATA" n))
+          (entry (assq n regex-ex-data)))
+      (goto-char (point-min))
+      (unless (re-search-forward (format "^==== EXERCISE %02d:" n) nil t)
+        (user-error "No exercise %d" n))
+      (beginning-of-line)
+      (recenter 0)
+      (if (not b)
+          (message "Exercise %d has no DATA block.  Just follow the instructions." n)
+        (narrow-to-region (car b) (cdr b))
+        (goto-char (point-min))
+        (setq regex-ex-current n)
+        (when (nth 2 entry)
+          (let ((buf (get-buffer-create (format "*regex-expected-%02d*" n))))
+            (with-current-buffer buf
+              (let ((inhibit-read-only t))
+                (erase-buffer)
+                (insert (nth 2 entry))
+                (goto-char (point-min))
+                (setq buffer-read-only t
+                      header-line-format (format " EXPECTED result, exercise %d" n))))
+            (display-buffer buf (quote (display-buffer-pop-up-window
+                                        (inhibit-same-window . t))))))
+        (message "Exercise %d: buffer narrowed to the DATA.  C-x n w to see the instructions."
+                 n))))
+  (defun regex-ex--normalize (s)
+    (with-temp-buffer
+      (insert s)
+      (untabify (point-min) (point-max))
+      (goto-char (point-min))
+      (while (re-search-forward "[ \t]+$" nil t) (replace-match ""))
+      (buffer-string)))
+  (defun regex-check ()
+    "Compare the narrowed DATA with the EXPECTED result."
+    (interactive)
+    (let* ((n (or regex-ex-current (user-error "Run M-x regex-ex first")))
+           (entry (assq n regex-ex-data))
+           (b (regex-ex--block "DATA" n)))
+      (unless (nth 2 entry)
+        (user-error "Exercise %d has no EXPECTED block.  Check the solutions instead" n))
+      (if (string= (regex-ex--normalize
+                    (save-restriction
+                      (widen)
+                      (buffer-substring-no-properties (car b) (cdr b))))
+                   (regex-ex--normalize (nth 2 entry)))
+          (message "Exercise %d: CORRECT!  Next: M-x regex-ex RET %d RET" n (1+ n))
+        (message "Exercise %d: not yet.  Compare with the EXPECTED window, or M-x regex-reset." n))))
+  (defun regex-reset ()
+    "Restore the DATA of the current exercise."
+    (interactive)
+    (let* ((n (or regex-ex-current (user-error "Run M-x regex-ex first")))
+           (b (regex-ex--block "DATA" n)))
+      (save-restriction
+        (widen)
+        (goto-char (car b))
+        (delete-region (car b) (cdr b))
+        (insert (nth 1 (assq n regex-ex-data))))
+      (regex-ex n)
+      (message "Exercise %d: DATA restored." n)))
+  (message "Regexp helper loaded: %d exercises with data.  Try M-x regex-ex RET 2 RET"
+           (length regex-ex-data)))
+END-OF-HELPERS
+
+
+SPOILERS BELOW.  Scroll down only when you want to see the solutions.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+SOLUTIONS
+=========
+Each solution below was tested in Emacs 30 on the narrowed DATA.  In
+the key sequences, a space separates keys; type the pattern text
+itself exactly as shown.
+
+SOLUTION 02   Answer: 8 years
+    M-x how-many RET \b[0-9]\{4\}\b RET
+  The years: 1937 1965 1987 2019 2024 1850 1900 2031.
+  Without \b, the pattern also matches inside 123456, 55501, 12000 and
+  20240.
+
+SOLUTION 03   Answers: Part A 8 acronyms.  Part B 18 lower case words
+              (28 with case folding on).
+    M-x how-many RET \b[[:upper:]]\{2,\}\b RET     => 8
+    M-x how-many RET \b[a-z]\{2,\}\b RET          => 28
+    M-x toggle-case-fold-search
+    M-x how-many RET \b[a-z]\{2,\}\b RET          => 18
+
+SOLUTION 04
+    M-x replace-regexp RET ^\([^,]+\), \(.+\)$ RET \2 \1 RET
+
+SOLUTION 05
+    M-x replace-regexp RET \b\(\w+\)\s-+\1\b RET \1 RET
+  (Use C-M-% for the same thing with a y/n question at each match.)
+  \s-+ also matches the newline between "the" and "the".  That is why
+  the first two lines join into one.
+
+SOLUTION 06
+    M-x replace-regexp RET \$\([0-9]+\) RET $\,(/ (* \#1 11) 10) RET
+  $ in the pattern means end of line, so the literal dollar sign is
+  written \$.  In the replacement, $ has no special meaning.
+
+SOLUTION 07
+    M-x replace-regexp RET ^- RET \,(1+ \#). RET
+
+SOLUTION 08
+    M-x replace-regexp RET _\([a-z]\) RET \,(upcase \1) RET
+
+SOLUTION 09
+    M-x flush-lines RET ^$ RET
+    M-x keep-lines RET \(ERROR\|WARN\) RET
+  (The cursor must be at the start of the narrowed region for each
+  command.  Press M-< first if it is not.)
+
+SOLUTION 10
+    M-x replace-regexp RET \_<count\_> RET total RET
+
+SOLUTION 11
+    M-x replace-regexp RET \bcolou?r\(s?\)\b RET shade\1 RET
+
+SOLUTION 12
+    M-x replace-regexp RET \([0-9]\{2\}\)/\([0-9]\{2\}\)/\([0-9]\{4\}\) RET \3-\1-\2 RET
+  In re-builder's default (read) syntax the same regexp is:
+    "\\([0-9]\\{2\\}\\)/\\([0-9]\\{2\\}\\)/\\([0-9]\\{4\\}\\)"
+
+SOLUTION 13
+    M-x replace-regexp RET <.*?> RET RET
+  Also works:  <[^>]*>
+
+SOLUTION 14
+    M-x replace-regexp RET :C-q C-j * RET :  RET
+  The keys, one at a time:
+    pattern:      :   C-q C-j   SPC   *          (shows as  :^J *)
+    replacement:  :   SPC                         (a colon and a space)
+
+SOLUTION 15
+    M-x align-regexp RET = RET
+
+SOLUTION 16
+    M-s o ^TODO.*URGENT RET    then in *Occur*:  e  (edit TODO to DONE)  C-c C-c
+  The same result in one command:
+    M-x replace-regexp RET ^TODO\(.*URGENT\) RET DONE\1 RET
+
+SOLUTION 17
+    M-x sort-regexp-fields RET ^.*city=\(.*\)$ RET \1 RET
+
+SOLUTION 18   Answer: 3 phone numbers
+  M-: (rx bow (= 3 digit) "-" (= 4 digit) eow) returns
+    "\\<[[:digit:]]\\{3\\}-[[:digit:]]\\{4\\}\\>"
+  At a prompt, that is:  \<[[:digit:]]\{3\}-[[:digit:]]\{4\}\>
+    M-x how-many RET \<[[:digit:]]\{3\}-[[:digit:]]\{4\}\> RET
+
+SOLUTION 19
+    M-x replace-regexp RET ^\([^,]+\),\([^,]+\),\([0-9]+\),\([0-9.]+\)$ RET \2: \3 x $\4 = $\,(format "%.2f" (* \#3 (string-to-number \4))) RET

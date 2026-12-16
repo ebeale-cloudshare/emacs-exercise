@@ -1,0 +1,573 @@
+                     D I R E D   G O L F
+                     ===================
+
+  Turn the START files into the TARGET files using as few keystrokes
+  as you can, working in a Dired buffer.  PAR is a good score.
+
+  Everything happens inside a sandbox folder called dired-sandbox,
+  next to this file.  The harness creates it and puts a marker file
+  in it.  It only ever deletes folders inside a sandbox that has that
+  marker.
+
+  ----------------------------------------------------------------------
+  SCORING RULES
+  ----------------------------------------------------------------------
+  * Each key press counts as 1: C-x is 1, M-x is 1, C-x C-q is 2.
+    Typed text counts one per character.
+  * Stock Emacs bindings, with dired-x loaded (the harness loads it).
+  * The cursor starts on the first file of the listing.
+  * Files are listed with `ls -l', sorted by name in the C locale.
+    That means upper case before lower case, and # before letters.
+
+  ----------------------------------------------------------------------
+  HOW TO PLAY
+  ----------------------------------------------------------------------
+    1. Load the harness:  M-> C-r END-OF-HARNESS RET C-x C-e
+    2. Start a hole:      M-x dgolf-hole RET 1 RET
+       The harness creates dired-sandbox/hole-01 with the START files
+       and opens it in Dired.  The TARGET appears in a second window.
+    3. Change the files until they match the TARGET.
+    4. Press C-c C-x to check your result and see your score.  If it
+       does not match yet, keep going.  The count continues.
+    5. M-x dgolf-hole again restarts a hole from scratch.
+       M-x dgolf-clean deletes the whole sandbox when you are done.
+
+  The harness makes a few settings for the hole's Dired buffer only,
+  so that everyone plays the same game:
+    - deleted files are really deleted, not moved to the trash
+    - yes/no questions need "yes" or "no" (use-short-answers is off)
+    - dired-dwim-target is off, and dired-omit-mode is off
+
+  ----------------------------------------------------------------------
+  HOW TO READ A HOLE
+  ----------------------------------------------------------------------
+  One line per file or folder:
+      name.txt              a file.  Unless a hole says otherwise, it
+                            contains its own name.
+      folder/               a folder
+      run.sh [x]            an executable file
+      link.txt -> real.txt  a symbolic link pointing to real.txt
+      name.txt :: hello     a file whose contents are "hello"
+  Nested paths such as folder/a.txt are files inside folders.
+
+
+==[ HOLE 01: Take Out the Trash ]==  Par: 5
+--- START ---
+junk.txt
+keep.txt
+--- TARGET ---
+keep.txt
+--- END ---
+
+==[ HOLE 02: New Folder ]==  Par: 9
+--- START ---
+notes.txt
+--- TARGET ---
+archive/
+notes.txt
+--- END ---
+
+==[ HOLE 03: Spring Cleaning ]==  Par: 7
+Delete the backup files (ending in ~) and the auto-save file (#...#).
+Dired has a key that flags each kind.
+--- START ---
+#c.md#
+a.txt
+a.txt~
+b.org
+b.org~
+c.md
+--- TARGET ---
+a.txt
+b.org
+c.md
+--- END ---
+
+==[ HOLE 04: Logs Begone ]==  Par: 9
+Hint: the regexp only has to match the files you want, not describe
+them.
+--- START ---
+app.log
+db.log
+readme.md
+web.log
+--- TARGET ---
+readme.md
+--- END ---
+
+==[ HOLE 05: Quiet Please ]==  Par: 4
+--- START ---
+NOTES.TXT
+README.MD
+TODO.ORG
+--- TARGET ---
+notes.txt
+readme.md
+todo.org
+--- END ---
+
+==[ HOLE 06: Move In ]==  Par: 7
+Hint: most Dired commands take a numeric prefix, meaning "this file
+and the next N-1".
+--- START ---
+a.txt
+b.txt
+c.txt
+docs/
+--- TARGET ---
+docs/
+docs/a.txt
+docs/b.txt
+docs/c.txt
+--- END ---
+
+==[ HOLE 07: Make It Run ]==  Par: 5
+--- START ---
+build.sh
+deploy.sh
+notes.txt
+--- TARGET ---
+build.sh [x]
+deploy.sh [x]
+notes.txt
+--- END ---
+
+==[ HOLE 08: Zip It ]==  Par: 2
+--- START ---
+huge.log
+--- TARGET ---
+huge.log.gz
+--- END ---
+
+==[ HOLE 09: Shortcut ]==  Par: 14
+Make latest.txt a *relative* symbolic link to v3.txt.
+--- START ---
+v1.txt
+v2.txt
+v3.txt
+--- TARGET ---
+latest.txt -> v3.txt
+v1.txt
+v2.txt
+v3.txt
+--- END ---
+
+==[ HOLE 10: Backup Copy ]==  Par: 7
+--- START ---
+config.ini :: port=8080
+--- TARGET ---
+config.ini :: port=8080
+config.ini.bak :: port=8080
+--- END ---
+
+==[ HOLE 11: Happy New Year ]==  Par: 7
+--- START ---
+report-2023.txt
+--- TARGET ---
+report-2024.txt
+--- END ---
+
+==[ HOLE 12: Typo ]==  Par: 7
+Hint: C-x C-q makes the listing editable (wdired).  C-c C-c applies
+your edits.
+--- START ---
+recieve.txt
+--- TARGET ---
+receive.txt
+--- END ---
+
+==[ HOLE 13: Date Stamp ]==  Par: 12
+--- START ---
+feb.csv
+jan.csv
+mar.csv
+--- TARGET ---
+2024-feb.csv
+2024-jan.csv
+2024-mar.csv
+--- END ---
+
+==[ HOLE 14: Extension Swap ]==  Par: 9
+--- START ---
+a.jpeg
+b.jpeg
+c.jpeg
+--- TARGET ---
+a.jpg
+b.jpg
+c.jpg
+--- END ---
+
+==[ HOLE 15: Clean Slate ]==  Par: 10
+--- START ---
+keep.txt
+old/
+old/a.txt
+old/b.txt
+--- TARGET ---
+keep.txt
+--- END ---
+
+==[ HOLE 16: Duplicate Folder ]==  Par: 16
+--- START ---
+src/
+src/main.c
+--- TARGET ---
+src/
+src/main.c
+src-backup/
+src-backup/main.c
+--- END ---
+
+==[ HOLE 17: Tidy Up ]==  Par: 12
+--- START ---
+a.png
+b.png
+c.txt
+d.txt
+img/
+txt/
+--- TARGET ---
+img/
+img/a.png
+img/b.png
+txt/
+txt/c.txt
+txt/d.txt
+--- END ---
+
+
+======================================================================
+  THE HARNESS
+  To load it:  M-> C-r END-OF-HARNESS RET C-x C-e
+======================================================================
+
+(progn
+  (require 'dired)
+  (require 'dired-aux)
+  (require 'dired-x)
+  (require 'wdired)
+  (defvar dgolf-file nil)
+  (setq dgolf-file (or buffer-file-name dgolf-file))
+  (defvar dgolf-root nil)
+  (setq dgolf-root (expand-file-name "dired-sandbox/" (file-name-directory dgolf-file)))
+  (defvar dgolf-marker ".dired-exercise-sandbox")
+  (defvar-local dgolf-current nil)
+  (defvar-local dgolf-check-keys 0)
+  (defun dgolf--ensure-root ()
+    (if (file-directory-p dgolf-root)
+        (unless (file-exists-p (expand-file-name dgolf-marker dgolf-root))
+          (user-error "%s exists but has no %s marker.  Refusing to touch it"
+                      dgolf-root dgolf-marker))
+      (make-directory dgolf-root t)
+      (write-region "Created by the Emacs dired exercises.  Safe to delete.\n"
+                    nil (expand-file-name dgolf-marker dgolf-root))))
+  (defun dgolf--kill-buffers-under (dir)
+    (dolist (b (buffer-list))
+      (with-current-buffer b
+        (when (and default-directory
+                   (string-prefix-p (file-name-as-directory dir)
+                                    (file-name-as-directory
+                                     (expand-file-name default-directory)))
+                   (or (derived-mode-p 'dired-mode) buffer-file-name))
+          (kill-buffer b)))))
+  (defun dgolf--wipe (dir)
+    (dgolf--ensure-root)
+    (let ((dir (directory-file-name (expand-file-name dir))))
+      (unless (string= (file-name-directory dir) dgolf-root)
+        (error "Refusing to delete %s: not directly inside the sandbox" dir))
+      (dgolf--kill-buffers-under dir)
+      (when (file-exists-p dir) (delete-directory dir t))))
+  (defun dgolf--parse (text)
+    (let (out)
+      (dolist (line (split-string text "\n" t))
+        (unless (string-match
+                 "^\\([^ ]+\\)\\( \\[x\\]\\)?\\(?: :: \\(.*\\)\\| -> \\(.*\\)\\)?$"
+                 line)
+          (error "Bad line in hole: %S" line))
+        (push (list :path (match-string 1 line)
+                    :exec (and (match-string 2 line) t)
+                    :content (match-string 3 line)
+                    :link (match-string 4 line))
+              out))
+      (nreverse out)))
+  (defun dgolf--build (dir spec)
+    (make-directory dir t)
+    (let ((time (encode-time (list 0 0 12 1 1 2024 nil nil t))))
+      (dolist (e spec)
+        (let* ((rel (plist-get e :path))
+               (abs (expand-file-name rel dir)))
+          (cond
+           ((string-suffix-p "/" rel) (make-directory abs t))
+           ((plist-get e :link)
+            (make-directory (file-name-directory abs) t)
+            (make-symbolic-link (plist-get e :link) abs))
+           (t
+            (make-directory (file-name-directory abs) t)
+            (write-region (concat (or (plist-get e :content) rel) "\n") nil abs nil 0)
+            (set-file-modes abs (if (plist-get e :exec) 493 420))
+            (set-file-times abs time)))))))
+  (defun dgolf--entry-key (rel abs)
+    (cond ((file-symlink-p abs) (format "%s -> %s" rel (file-symlink-p abs)))
+          ((file-directory-p abs) (concat rel "/"))
+          ((file-executable-p abs) (concat rel " [x]"))
+          (t rel)))
+  (defun dgolf--snapshot (dir)
+    (let (out)
+      (dolist (abs (directory-files-recursively dir "" t nil nil))
+        (let ((rel (file-relative-name abs dir))
+              (base (file-name-nondirectory abs)))
+          (unless (or (string-prefix-p ".#" base)
+                      (and (string-prefix-p "#" base) (string-suffix-p "#" base)
+                           (not (member base dgolf--allowed-hash-files))))
+            (push (dgolf--entry-key rel abs) out))))
+      (sort out (function string<))))
+  (defvar dgolf--allowed-hash-files nil)
+  (defun dgolf--expected (spec)
+    (sort (mapcar (lambda (e)
+                    (let ((p (plist-get e :path)))
+                      (cond ((plist-get e :link) (format "%s -> %s" p (plist-get e :link)))
+                            ((plist-get e :exec) (concat p " [x]"))
+                            (t p))))
+                  spec)
+          (function string<)))
+  (defun dgolf--matches-p (dir spec)
+    (let ((dgolf--allowed-hash-files
+           (delq nil (mapcar (lambda (e)
+                               (let ((b (file-name-nondirectory (plist-get e :path))))
+                                 (and (string-prefix-p "#" b) b)))
+                             spec))))
+      (and (equal (dgolf--snapshot dir) (dgolf--expected spec))
+           (let ((ok t))
+             (dolist (e spec ok)
+               (when (plist-get e :content)
+                 (unless (equal (with-temp-buffer
+                                  (insert-file-contents (expand-file-name (plist-get e :path) dir))
+                                  (string-trim-right (buffer-string)))
+                                (plist-get e :content))
+                   (setq ok nil))))))))
+  (defun dgolf--read-hole (n)
+    (with-temp-buffer
+      (insert-file-contents dgolf-file)
+      (goto-char (point-min))
+      (unless (re-search-forward
+               (format "^==\\[ HOLE %02d: \\(.*?\\) \\]== +Par: +\\([0-9]+\\)" n) nil t)
+        (user-error "No hole %d" n))
+      (let ((title (match-string 1)) (par (string-to-number (match-string 2))) beg start)
+        (re-search-forward "^--- START ---\n")
+        (setq beg (point))
+        (re-search-forward "^--- TARGET ---\n")
+        (setq start (buffer-substring-no-properties beg (match-beginning 0)))
+        (setq beg (point))
+        (re-search-forward "^--- END ---$")
+        (list n title par start (buffer-substring-no-properties beg (match-beginning 0))))))
+  (defun dgolf--setup-buffer (dir)
+    (let* ((env (cons "LC_ALL=C" process-environment))
+           (buf (let ((process-environment env)) (dired-noselect dir "-l"))))
+      (with-current-buffer buf
+        (setq-local process-environment env)
+        (setq-local delete-by-moving-to-trash nil)
+        (setq-local use-short-answers nil)
+        (setq-local dired-deletion-confirmer (quote yes-or-no-p))
+        (setq-local dired-dwim-target nil)
+        (setq-local dired-recursive-deletes (quote top))
+        (setq-local dired-recursive-copies (quote top))
+        (when (bound-and-true-p dired-omit-mode) (dired-omit-mode -1))
+        (revert-buffer)
+        (goto-char (point-min))
+        (while (and (not (eobp)) (not (dired-get-filename nil t))) (forward-line 1))
+        (dired-move-to-filename))
+      buf))
+  (define-minor-mode dgolf-mode
+    "Minor mode for a Dired golf hole.  C-c C-x checks the result."
+    :lighter " DGolf"
+    :keymap (list (cons (kbd "C-c C-x") (quote dgolf-check))))
+  (defun dgolf-hole (n)
+    "Start Dired golf hole N."
+    (interactive "nHole number: ")
+    (let* ((hole (dgolf--read-hole n))
+           (dir (expand-file-name (format "hole-%02d/" n) dgolf-root))
+           (tbuf (get-buffer-create (format "*dgolf-%02d-target*" n))))
+      (dgolf--wipe dir)
+      (dgolf--build dir (dgolf--parse (nth 3 hole)))
+      (with-current-buffer tbuf
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (insert (nth 4 hole))
+          (goto-char (point-min))
+          (setq buffer-read-only t
+                header-line-format (format " TARGET  hole %d: %s  (par %d)"
+                                           n (nth 1 hole) (nth 2 hole)))))
+      (delete-other-windows)
+      (switch-to-buffer (dgolf--setup-buffer dir))
+      (display-buffer tbuf (quote (display-buffer-pop-up-window (inhibit-same-window . t))))
+      (dgolf-mode 1)
+      (setq dgolf-current (list hole dir)
+            dgolf-check-keys 0)
+      (clear-this-command-keys)
+      (message "Hole %d: %s.  Par %d.  Go!  (C-c C-x to check)" n (nth 1 hole) (nth 2 hole))))
+  (defun dgolf--count-keys (events)
+    (let ((n 0) (i 0) (len (length events)) (tty (not (display-graphic-p))))
+      (while (< i len)
+        (let ((e (aref events i)))
+          (setq n (1+ n) i (1+ i))
+          (when (and tty (eq e 27) (< i len))
+            (let ((nx (aref events i)))
+              (cond ((eq nx 79) (setq i (min len (+ i 2))))
+                    ((eq nx 91)
+                     (setq i (1+ i))
+                     (while (and (< i len)
+                                 (not (and (integerp (aref events i))
+                                           (<= 64 (aref events i) 126))))
+                       (setq i (1+ i)))
+                     (setq i (1+ i)))
+                    (t (setq i (1+ i))))))))
+      n))
+  (defun dgolf-check ()
+    "Check the current hole against its target and show the score."
+    (interactive)
+    (unless dgolf-current (user-error "Not a golf buffer.  Use M-x dgolf-hole"))
+    (setq dgolf-check-keys (+ dgolf-check-keys (length (this-command-keys-vector))))
+    (when (eq major-mode (quote wdired-mode))
+      (user-error "Finish editing first: C-c C-c applies wdired changes"))
+    (let* ((events (recent-keys))
+           (keys (- (dgolf--count-keys events) dgolf-check-keys))
+           (hole (nth 0 dgolf-current))
+           (n (nth 0 hole))
+           (par (nth 2 hole)))
+      (if (not (dgolf--matches-p (nth 1 dgolf-current) (dgolf--parse (nth 4 hole))))
+          (message "Hole %d: not a match yet (%d keys so far).  Keep going." n keys)
+        (message "Hole %d SOLVED in %d keystrokes.  Par %d.  %s" n keys par
+                 (cond ((< keys par) "Under par!  Brilliant.")
+                       ((= keys par) "Par.  Well played.")
+                       ((<= keys (+ par 2)) "Close.  Try again?")
+                       (t "Solved.  Now find a shorter way."))))
+      (when (>= (length events) lossage-size)
+        (message "More than %d keys: the count is only a minimum." lossage-size))))
+  (defun dgolf-clean ()
+    "Delete the whole Dired exercise sandbox."
+    (interactive)
+    (when (file-directory-p dgolf-root)
+      (dgolf--ensure-root)
+      (when (yes-or-no-p (format "Delete %s and everything in it? " dgolf-root))
+        (dgolf--kill-buffers-under (directory-file-name dgolf-root))
+        (delete-directory dgolf-root t)
+        (message "Sandbox deleted."))))
+  (message "Dired golf harness loaded.  Sandbox: %s.  M-x dgolf-hole to play." dgolf-root))
+END-OF-HARNESS
+
+
+SPOILERS BELOW.  Scroll down only when you want to see the solutions.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+SOLUTIONS
+=========
+Each solution was tested in `emacs -Q' (Emacs 30) with this harness.
+The number in brackets is the keystroke count.
+
+HOLE 01 [5]  D yes RET
+             D deletes the file at the cursor after a yes-or-no question.
+             (d x yes RET also works but costs one more key: d flags,
+             x deletes the flagged files.)
+
+HOLE 02 [9]  + archive RET
+             + is dired-create-directory.
+
+HOLE 03 [7]  ~ # x yes RET
+             ~ flags backup files, # flags auto-save files, and x
+             deletes everything flagged.
+
+HOLE 04 [9]  % d g RET x yes RET
+             % d flags files whose names match a regexp.  "g" appears in
+             every .log name and not in readme.md.  The textbook
+             version, % d \.log$ RET x yes RET, scores 14.
+
+HOLE 05 [4]  t % l !
+             t toggles marks; with nothing marked, it marks everything.
+             % l downcases the marked file names.  It asks before each
+             rename, and ! answers yes for all of them.
+
+HOLE 06 [7]  M-3 R docs RET
+             A numeric prefix on a Dired command means "this file and the
+             next N-1".  Renaming several files into a folder moves them.
+
+HOLE 07 [5]  M-2 M +x RET
+             M is chmod.  It accepts symbolic modes like +x.
+
+HOLE 08 [2]  Z y
+             Z compresses (or uncompresses) after a y-or-n question.
+
+HOLE 09 [14] n n Y latest.txt RET
+             Y makes a relative symbolic link.  S would make an absolute
+             one, which does not match the target.
+
+HOLE 10 [7]  C M-n .bak RET
+             At a Dired prompt, M-n inserts the default: here the full
+             name of the file at the cursor.  Then type ".bak".
+
+HOLE 11 [7]  R M-n M-b C-b DEL 4 RET
+             M-n brings in the current name.  M-b jumps back over "txt",
+             C-b moves past the dot, DEL removes the 3.
+
+HOLE 12 [7]  C-x C-q M-4 C-f C-t C-c C-c
+             wdired: the listing becomes editable.  Move between "i" and
+             "e", transpose them with C-t, and apply with C-c C-c.
+             R M-n M-b M-b M-4 C-f C-t RET is 8.
+
+HOLE 13 [12] t % R ^ RET 2024- RET !
+             % R renames marked files with a regexp.  ^ matches the empty
+             string at the start of each name, so the replacement is a
+             prefix.
+
+HOLE 14 [9]  t % R eg RET g RET !
+             Change "eg" to "g": that turns .jpeg into .jpg.  The obvious
+             % R jpeg RET jpg RET is 4 keys longer.
+
+HOLE 15 [10] n D yes RET yes RET
+             The first yes confirms deleting "old"; the second confirms
+             deleting a non-empty folder (dired-recursive-deletes).
+
+HOLE 16 [16] C src-backup RET yes RET
+             Copying a folder asks first (dired-recursive-copies).
+
+HOLE 17 [12] M-2 R img RET M-2 R txt RET
+             After the first move, the cursor lands on c.txt, ready for
+             the second.

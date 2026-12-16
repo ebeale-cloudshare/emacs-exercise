@@ -1,0 +1,918 @@
+This is info-nav-exercise.info, written by hand in the same format as
+makeinfo version 7.1 output.  It teaches Info navigation through a
+treasure hunt.
+
+If you can read this line, you have opened the file as plain text.
+To read it as a manual, run this in Emacs:
+
+    C-u C-h i   then type the path to this file and press RET
+
+or, in Dired, put point on the file and press I.
+
+INFO-DIR-SECTION Emacs
+START-INFO-DIR-ENTRY
+* Info Nav Exercise: (info-nav-exercise).   A treasure hunt for Info navigation.
+END-INFO-DIR-ENTRY
+
+@@NODE Top|Next: How To Use|Up: (dir)
+Info Navigation Treasure Hunt
+*****************************
+
+Welcome.  This manual teaches you to get around Info, the Emacs
+documentation reader, without the mouse.
+
+Every lesson hides a CODE WORD.  You can only find it by using the
+command that lesson teaches.  Write each code word down.  In the
+Final Challenge the first letters of the ten code words form a
+phrase.  That phrase is the name of a secret node.
+
+Start by reading the first item in the menu below.  To go there, put
+the cursor on the line and press RET, or just press 1.
+
+* Menu:
+
+* How To Use::                  Read this first.
+* Lesson 1 Within a Node::      SPC, DEL, b, e: scrolling.
+* Lesson 2 Next Prev Up::       n, p, u, t: walking the tree.
+* Lesson 3 Menus::              m, 1-9, RET: going down.
+* Lesson 4 Reading Everything:: ], [, SPC: reading in order.
+* Lesson 5 Cross References::   f, TAB, RET: following links.
+* Lesson 6 History::            l, r, L: going back.
+* Lesson 7 Go To Node::         g: jumping by name.
+* Lesson 8 Searching::          s, S, C-s: searching the file.
+* Lesson 9 The Index::          i, comma, I: using the index.
+* Lesson 10 Beyond This File::  d, T, w, M-n, C-h F and more.
+* Final Challenge::             Use your ten code words.
+* Cheat Sheet::                 Every key on one page.
+* Answers::                     Spoilers.  Don't peek.
+* Index::                       All topics.
+
+@@NODE How To Use|Next: Lesson 1 Within a Node|Prev: Top|Up: Top
+How To Use This Tutorial
+========================
+
+You are in a NODE.  A node is one page of an Info manual.  The line
+at the very top of the window is the header line.  It shows the
+nodes next to this one: Next, Prev and Up.
+
+How the hunt works:
+
+  1. Work through the lessons in order.  Each one ends with an
+     EXERCISE.
+
+  2. Each exercise leads to a CODE WORD.  It looks like this:
+
+          >>> CODE WORD: EXAMPLE <<<
+
+  3. Keep your code words in a buffer.  Try `C-x 4 b codes RET'.
+     That opens a buffer in another window, so you can type in it
+     while you keep reading.  Return to the Info window with `C-x o'.
+
+  4. If you get lost, press `t' to go to Top.  Press `l' to go back
+     to the node you were on before.
+
+Two keys you will want right away:
+
+  `q'    Quit Info.  This only hides the buffer.  `C-h i' brings it
+         back, and Info remembers where you were.
+  `?'    Show a summary of all Info commands.
+  `h'    Open the built-in Info tutorial.  It is a separate manual.
+         Press `l' to come back here when you are done.
+
+Ready?  Press `n' to go to the next node, Lesson 1.
+
+@@NODE Lesson 1 Within a Node|Next: Lesson 2 Next Prev Up|Prev: How To Use|Up: Top
+Lesson 1: Moving Within a Node
+==============================
+
+Some nodes are longer than your window.  These keys move around inside
+the current node:
+
+  SPC         Scroll forward one screen.  At the end of a node, SPC
+              goes on to the next node in reading order (Lesson 4).
+  DEL         Scroll backward one screen.  This is the Backspace
+              key.  S-SPC does the same thing.
+  b           Jump to the beginning of the node.
+  e           Jump to the end of the node.
+  C-v / M-v   The usual Emacs scroll commands.  They work here too.
+  M-< / M->   Also jump to the beginning or end of the node.
+  C-n / C-p   Move one line down or up, as in any Emacs buffer.
+
+Info shows one node at a time.  The buffer holds only the current
+node, so `e' takes you to the end of this node, not the end of the
+file.
+
+EXERCISE 1
+----------
+The code word for this lesson is at the very end of this node.
+Press `e' to jump there.  Then press `b' to come back to the top.
+Practise SPC and DEL a few times too.
+
+Below is some filler text, so that there is something to scroll past.
+
+   A long road of text begins here.
+   .
+   .   The first mile is flat and easy.
+   .
+   .
+   .   You pass a field of question marks: ? ? ? ? ? ? ?
+   .
+   .
+   .   A signpost reads: "Not here yet."
+   .
+   .
+   .
+   .   The road climbs.  DEL would take you back down.
+   .
+   .
+   .
+   .   A traveller asks if you know about `e'.  You nod.
+   .
+   .
+   .
+   .
+   .   Halfway.  The air smells of woodsmoke.
+   .
+   .
+   .
+   .
+   .   A campfire still glows beside the road...
+   .
+   .
+   .
+   .
+   .   Almost there.
+   .
+   .
+   .
+   .
+   .   You reach the end of the road and find a glowing coal:
+
+          >>> CODE WORD: EMBER <<<
+
+   Press `b' to return to the top of this node, then `n' to continue.
+
+@@NODE Lesson 2 Next Prev Up|Next: Lesson 3 Menus|Prev: Lesson 1 Within a Node|Up: Top
+Lesson 2: Next, Prev, Up and Top
+================================
+
+Nodes are arranged in a tree.  The header line names the neighbours
+of the current node.  These keys take you to them:
+
+  n     Go to the Next node at the same level.
+  p     Go to the Previous node at the same level.
+  u     Go Up to the parent node.  `^' does the same.
+  t     Go to the Top node of this manual.  `<' does the same.
+  >     Go to the last node of the manual.
+
+Note: `n' and `p' never go down into a sub-tree.  They move sideways
+only.
+
+EXERCISE 2
+----------
+This lesson has a path of six Stepping Stones.  Each stone has one
+letter.  The six letters, in order, spell the code word.
+
+  1. Go to the first stone.  Press 1, or move to the menu line below
+     and press RET.
+  2. Press `n' to go from stone to stone.  Write down each letter.
+  3. At the last stone, press `u' to come back up to this lesson.
+  4. Then press `n' to go on to Lesson 3.
+
+* Menu:
+
+* Stone One::     The path begins.
+
+@@NODE Stone One|Next: Stone Two|Up: Lesson 2 Next Prev Up
+Stone One
+---------
+
+You step onto a mossy stone.  A letter is carved into it:
+
+                         M
+
+Press `n' to step to the next stone.
+
+@@NODE Stone Two|Next: Stone Three|Prev: Stone One|Up: Lesson 2 Next Prev Up
+Stone Two
+---------
+
+A flat grey stone.  Its letter is:
+
+                         A
+
+Press `n' to go on.  If you missed the last letter, press `p'.
+
+@@NODE Stone Three|Next: Stone Four|Prev: Stone Two|Up: Lesson 2 Next Prev Up
+Stone Three
+-----------
+
+The stream rushes past.  The letter is:
+
+                         R
+
+Press `n'.
+
+@@NODE Stone Four|Next: Stone Five|Prev: Stone Three|Up: Lesson 2 Next Prev Up
+Stone Four
+----------
+
+A wobbly stone.  Hold steady.  The letter is:
+
+                         B
+
+Press `n'.
+
+@@NODE Stone Five|Next: Stone Six|Prev: Stone Four|Up: Lesson 2 Next Prev Up
+Stone Five
+----------
+
+Nearly across.  The letter is:
+
+                         L
+
+Press `n'.
+
+@@NODE Stone Six|Prev: Stone Five|Up: Lesson 2 Next Prev Up
+Stone Six
+---------
+
+The last stone.  The letter is:
+
+                         E
+
+Look at the header line: there is no Next.  If you press `n' here,
+Info says "Node has no Next".
+
+Put the six letters together to get your code word.
+
+Now press `u' to go back up to Lesson 2.  You could also press `t' to
+go all the way to Top.
+
+@@NODE Lesson 3 Menus|Next: Lesson 4 Reading Everything|Prev: Lesson 2 Next Prev Up|Up: Top
+Lesson 3: Menus
+===============
+
+A menu lists the children of a node.  Menu lines start with `* '.
+Here are the ways to choose a menu item:
+
+  RET     Put the cursor on a menu line and press RET.
+  1 - 9   Go to the first through ninth item in the menu.  The cursor
+          can be anywhere in the node.
+  m       Type the name of an item, with completion.  For example,
+          `m Fru TAB RET'.
+  TAB     Move the cursor to the next link or menu item.  S-TAB moves
+          to the previous one.
+
+EXERCISE 3
+----------
+The code word grows somewhere deep in the Fruit Basket.  Rules for
+this exercise:
+
+  * Do not use RET.
+  * Use `m' with completion at least once.
+  * Use number keys for the rest.
+
+Hint: the code word is a green, exotic fruit.  When you find it, use
+`u' to climb back up, one level at a time.  Count how many presses it
+takes to get back here.
+
+* Menu:
+
+* Fruit Basket::     Something good is in here.
+
+@@NODE Fruit Basket|Up: Lesson 3 Menus
+The Fruit Basket
+----------------
+
+A wicker basket that smells of summer.
+
+* Menu:
+
+* Apples::           Crisp and common.
+* Bananas::          Yellow and bendy.
+* Exotic Fruit::     Rare finds from far away.
+
+@@NODE Apples|Next: Bananas|Up: Fruit Basket
+Apples
+------
+
+An apple a day.  But no code word today.  Press `u' and try again.
+
+@@NODE Bananas|Next: Exotic Fruit|Prev: Apples|Up: Fruit Basket
+Bananas
+-------
+
+Only a peel is left here.  Press `u'.
+
+@@NODE Exotic Fruit|Prev: Bananas|Up: Fruit Basket
+Exotic Fruit
+------------
+
+The fruit here is sorted by colour.
+
+* Menu:
+
+* Red Exotics::      Pink and red fruit.
+* Green Exotics::    Green fruit.
+
+@@NODE Red Exotics|Next: Green Exotics|Up: Exotic Fruit
+Red Exotics
+-----------
+
+Dragon fruit and lychees.  They taste good, but there is no code word
+here.  Press `u'.
+
+@@NODE Green Exotics|Prev: Red Exotics|Up: Exotic Fruit
+Green Exotics
+-------------
+
+* Menu:
+
+* Avocado::          Creamy.
+* Kiwi::             Fuzzy.
+
+@@NODE Avocado|Next: Kiwi|Up: Green Exotics
+Avocado
+-------
+
+You found it.
+
+          >>> CODE WORD: AVOCADO <<<
+
+From Fruit Basket, the fastest route here was `3 2 1'.
+
+Now press `u' four times to climb back up to Lesson 3.  Then press `n'.
+
+@@NODE Kiwi|Prev: Avocado|Up: Green Exotics
+Kiwi
+----
+
+Fuzzy, but this is not the creamy fruit you are looking for.  Press `p'.
+
+@@NODE Lesson 4 Reading Everything|Next: Lesson 5 Cross References|Prev: Lesson 3 Menus|Up: Top
+Lesson 4: Reading Everything in Order
+=====================================
+
+`n' and `p' move sideways only.  To read a manual from start to end,
+as if it were a book, use these keys:
+
+  ]       Go to the next node in reading order.  If the node has a
+          menu, this goes down into the first menu item.  When there
+          are no more children, it goes back up and on.
+  [       Go to the previous node in reading order.
+  SPC     Scroll forward.  At the end of a node, SPC does what `]'
+          does.  You can read a whole manual by pressing only SPC.
+  DEL     The opposite of SPC.  At the top of a node, DEL acts like
+          `['.
+
+EXERCISE 4
+----------
+The Comet below has a head and a tail.  Each has its own parts.  Five
+of these nodes have one letter each.  Together, in reading order, they
+spell the code word.
+
+First, try it the wrong way.  Press 1 to go to Comet Head, then press
+`n'.  You land on Comet Tail and skip everything inside the head.
+
+Now do it the right way.  Come back here (`l' or `u').  Then press
+`]' over and over until a node tells you that you have every letter.
+
+* Menu:
+
+* Comet Head::       The bright part.
+* Comet Tail::       The long part.
+
+@@NODE Comet Head|Next: Comet Tail|Up: Lesson 4 Reading Everything
+Comet Head
+----------
+
+Letter:   C
+
+The head has two parts.  `]' takes you into them.  `n' skips them.
+
+* Menu:
+
+* Coma::             The fuzzy cloud.
+* Nucleus::          The icy core.
+
+@@NODE Coma|Next: Nucleus|Up: Comet Head
+Coma
+----
+
+Letter:   O
+
+@@NODE Nucleus|Prev: Coma|Up: Comet Head
+Nucleus
+-------
+
+Letter:   M
+
+This is the last child of Comet Head.  When you press `]' now, Info
+goes up and then on to the next sibling.
+
+@@NODE Comet Tail|Prev: Comet Head|Up: Lesson 4 Reading Everything
+Comet Tail
+----------
+
+Letter:   E
+
+* Menu:
+
+* Dust Tail::        Curved and yellow.
+* Ion Tail::         Straight and blue.
+
+@@NODE Dust Tail|Next: Ion Tail|Up: Comet Tail
+Dust Tail
+---------
+
+Letter:   T
+
+You now have all five letters.  Write down the code word.
+
+Press `]' once more to see where reading order takes you next.
+
+@@NODE Ion Tail|Prev: Dust Tail|Up: Comet Tail
+Ion Tail
+--------
+
+No letter here.  Press `]' and you will leave the comet and land on
+Lesson 5.  Pressing `[' would take you back the way you came.
+
+@@NODE Lesson 5 Cross References|Next: Lesson 6 History|Prev: Lesson 4 Reading Everything|Up: Top
+Lesson 5: Cross References
+==========================
+
+A cross reference is a link inside the text.  Emacs shows it as
+"See ..." or "see ...".  Here is one: *Note Lesson 3 Menus::.
+
+  f         Follow a cross reference.  Info asks which one.  Type part
+            of the name and use TAB to complete it.
+  TAB       Move the cursor to the next link.  S-TAB moves back.
+  RET       Follow the link at the cursor.
+  mouse-2   Clicking a link also works.
+
+The text of a link can be different from the name of the node it
+points to.  For example, this link reads as "the spice rack", but it
+goes to a node called Spice Rack: *note the spice rack: Spice Rack.
+
+EXERCISE 5
+----------
+Go to the spice rack.  Use `f' with completion, or TAB to the link and
+press RET.  Once you are there, follow the link to the most expensive
+spice in the world.  It comes from the crocus flower.
+
+@@NODE Spice Rack|Up: Lesson 5 Cross References
+The Spice Rack
+--------------
+
+Five jars stand on a dusty shelf.  Each label is a link:
+
+   - *note The orange jar: Turmeric Jar.
+   - *note The red jar: Paprika Jar.
+   - *note The golden-red threads: Saffron Jar.
+   - *note The brown bark: Cinnamon Jar.
+   - *note The black seeds: Pepper Jar.
+
+Press TAB a few times and watch the cursor jump from link to link.
+
+@@NODE Turmeric Jar|Up: Spice Rack
+Turmeric
+--------
+
+Bright orange and earthy, but cheap.  Press `l' to go back to the rack.
+
+@@NODE Paprika Jar|Up: Spice Rack
+Paprika
+-------
+
+Smoky, but it does not come from a flower.  Press `l'.
+
+@@NODE Saffron Jar|Up: Spice Rack
+Saffron
+-------
+
+The stigmas of the crocus flower.  It costs more than gold, gram for
+gram.
+
+          >>> CODE WORD: SAFFRON <<<
+
+You followed a link whose text ("The golden-red threads") is not the
+same as the node name ("Saffron Jar").
+
+Press `t' for Top.  Then go to Lesson 6.
+
+@@NODE Cinnamon Jar|Up: Spice Rack
+Cinnamon
+--------
+
+Bark, not a flower.  (Keep this spice in mind.  You will see it again
+later.)  Press `l'.
+
+@@NODE Pepper Jar|Up: Spice Rack
+Black Pepper
+------------
+
+Common and cheap.  Press `l'.
+
+@@NODE Lesson 6 History|Next: Lesson 7 Go To Node|Prev: Lesson 5 Cross References|Up: Top
+Lesson 6: History
+=================
+
+Info remembers every node you visit, like the Back and Forward buttons
+in a web browser:
+
+  l     Go back to the node you were on before ("last").
+  r     Go forward again after `l'.
+  L     Show your whole history as a node with a menu.  You can jump
+        to any entry in it.
+
+`u' goes to the parent node.  `l' goes to the node you came from.
+These are often different nodes.
+
+EXERCISE 6
+----------
+A raven has hidden half of the code word on each of two perches.  The
+perches are linked to each other, but neither one links back here.
+
+  1. Follow this link: *Note Raven Perch West::.
+  2. From there, follow the link to the east perch.
+  3. Press `l' to go back west, `r' to go east again, and `l' twice
+     to return here.
+  4. Press `L' to look at your history.
+
+West half + east half = code word.
+
+@@NODE Raven Perch West|Up: Top
+Raven Perch West
+----------------
+
+A black feather lies on a branch.  Scratched into the bark:
+
+          first half:  R A
+
+For the other half, follow this link:
+*Note Raven Perch East::.
+
+(Notice that Up points to Top, not to Lesson 6.  Pressing `u' would
+take you to the wrong place.  Use `l' to retrace your steps.)
+
+@@NODE Raven Perch East|Up: Top
+Raven Perch East
+----------------
+
+The raven caws.  Scratched into the bark:
+
+          second half:  V E N
+
+There is no link back from here.  Press `l' to go back to the west
+perch, and `l' again to go back to Lesson 6.
+
+@@NODE Lesson 7 Go To Node|Next: Lesson 8 Searching|Prev: Lesson 6 History|Up: Top
+Lesson 7: Jumping by Name with g
+================================
+
+If you know a node's name, you do not need a path to it:
+
+  g NODE RET          Go to the node called NODE in this manual.  TAB
+                      completes node names.
+  g (MANUAL)NODE RET  Go to a node in another manual, for example
+                      `g (emacs)Mark RET'.
+  g (MANUAL) RET      Go to the Top node of another manual, for
+                      example `g (elisp) RET'.
+  g * RET             Show the whole file as one buffer.  Every node
+                      is included.
+
+Some nodes are not listed in any menu, cross reference or index.
+`g' is the only way to reach them.
+
+EXERCISE 7
+----------
+Deep underground is a node called Obsidian Cave.  Nothing links to it.
+Type `g Obsidian Cave RET'.  Try `g Obs TAB RET' too, to see
+completion work.
+
+Bonus: try `g (emacs)Moving Point RET'.  Then press `l' to come back.
+
+@@NODE Obsidian Cave|Up: Top
+The Obsidian Cave
+-----------------
+
+Black glass glitters in the dark.  You reached a node that nothing
+links to.
+
+          >>> CODE WORD: OBSIDIAN <<<
+
+Press `l' to go back to Lesson 7.  Then press `n'.
+
+@@NODE Lesson 8 Searching|Next: Lesson 9 The Index|Prev: Lesson 7 Go To Node|Up: Top
+Lesson 8: Searching
+===================
+
+Searching in Info covers the whole manual, not only the current node.
+
+  s REGEXP RET   Search forward for a regular expression.  The search
+                 continues into the following nodes.  Press `s RET'
+                 to repeat the last search.
+  S REGEXP RET   The same, but upper and lower case must match.
+  C-s / C-r      Incremental search also continues across nodes.
+                 When it reaches the end of a node, press C-s again
+                 to keep going into the next one.
+
+EXERCISE 8
+----------
+Somewhere later in this file is a node that mentions a small,
+smiling marsupial.  Its name is spelled  q - u - o - k - k - a .
+
+Use `s' and type the name without the dashes.  The code word is in
+the node where the search stops.
+
+(The name is spelled with dashes here on purpose.  Otherwise your
+search would stop right here, in this node.)
+
+Bonus: from here, try `C-s' to look for the word  p-a-n-g-o-l-i-n
+(again without the dashes).  Keep pressing C-s until isearch
+crosses into another node.
+
+@@NODE Lesson 9 The Index|Next: Lesson 10 Beyond This File|Prev: Lesson 8 Searching|Up: Top
+Lesson 9: The Index
+===================
+
+Most manuals have an index.  It is usually the fastest way to find
+something.
+
+  i TOPIC RET    Look up TOPIC in the index and go to the first
+                 match.  TAB completes topic names.
+  ,              Go to the next match for the same lookup.  Keep
+                 pressing it to cycle through all the matches.
+  I TOPIC RET    Build a temporary node that lists every index entry
+                 matching TOPIC.  This is called a virtual index.
+
+In the Emacs manual, `C-h r' followed by `i' is a fast way to look up
+almost anything.
+
+EXERCISE 9
+----------
+The index has several entries about birds.  Type `i birds RET'.  Then
+keep pressing `,' (comma) until you find the node with the code word.
+
+Then try `I birds RET' to see all the matches in one list.
+
+@@NODE Lesson 10 Beyond This File|Next: Final Challenge|Prev: Lesson 9 The Index|Up: Top
+Lesson 10: Beyond This File
+===========================
+
+  d          Go to the Info directory, the list of all manuals.
+  T          Show a table of contents for the current manual.
+  w          Copy the current node's name to the kill ring.  With a
+             0 prefix (`M-0 w'), copy a Lisp expression instead, such
+             as (info "(info-nav-exercise) Top"), which you can paste
+             into your notes or config.
+  M-n        Clone the Info buffer.  You get two Info windows that
+             you can move around in separately.
+  C-u C-h i  Open an Info file by name.  You may have used this to
+             open this file.
+  C-u 2 C-h i
+             Open Info in a buffer called *info*<2>, so that you can
+             keep several manuals open at once.
+
+Jumping into the Emacs manuals from anywhere:
+
+  C-h r          Open the Emacs manual.
+  C-h F COMMAND  Go to the part of the Emacs manual that documents
+                 COMMAND.  Try `C-h F next-line RET'.
+  C-h K KEY      The same, but you type a key.  Try `C-h K C-f'.
+  C-h S SYMBOL   Look up a symbol in the manual for the current
+                 language.  Try it in an Emacs Lisp buffer.
+  M-x info-apropos RET WORD RET
+                 Search the indexes of ALL installed manuals.
+
+EXERCISE 10
+-----------
+  1. Press `T' and look at the table of contents for this manual.
+     Find Lesson 10 and the node listed under it.  Put the cursor on
+     it and press RET.
+  2. In that node, the code word is the first word of the node's name.
+     Press `w' to copy the node name.  Paste it into your codes buffer
+     with `C-y'.
+
+* Menu:
+
+* Sequoia Grove::    Very tall trees.
+
+@@NODE Sequoia Grove|Up: Lesson 10 Beyond This File
+Sequoia Grove
+-------------
+
+The trees are so tall that the tops are lost in fog.
+
+The name of this node is "Sequoia Grove".  The code word is SEQUOIA.
+Press `w' to copy the node name, as the exercise said.
+
+Also try `M-n' here.  You get a second Info window.  Move around in
+it, then close it with `q'.
+
+@@NODE Final Challenge|Next: Cheat Sheet|Prev: Lesson 10 Beyond This File|Up: Top
+Final Challenge
+===============
+
+You should now have ten code words:
+
+     1. ________     6. ________
+     2. ________     7. ________
+     3. ________     8. ________
+     4. ________     9. ________
+     5. ________    10. ________
+
+Take the FIRST LETTER of each word, in order.  Split the ten letters
+into a group of five and another group of five.  You get two words.
+
+Those two words, in CAPITAL LETTERS, with a space between them, are
+the name of a secret node.  Go there with `g'.
+
+(TAB completion with `g' would show you the secret node's name.  Try
+not to use it.)
+
+Stuck?  *Note Answers::.
+
+@@NODE Cheat Sheet|Next: Answers|Prev: Final Challenge|Up: Top
+Cheat Sheet
+===========
+
+Moving within a node
+  SPC  DEL  b  e       Scroll forward / back.  Beginning / end of node.
+
+Moving between nodes
+  n  p  u  t           Next, Previous, Up, Top.
+  ]  [                 Next / previous node in reading order.
+  <  >                 First / last node of the manual.
+
+Links
+  1 ... 9              Menu item 1 to 9.
+  m NAME               Menu item by name (TAB completes).
+  f NAME               Follow a cross reference by name.
+  TAB  S-TAB  RET      Move to the next / previous link.  Follow it.
+
+History
+  l  r  L              Back, forward, show history.
+
+Jumping and finding
+  g NODE               Go to a node by name.  `g (emacs)Top' works too.
+  s  S  C-s            Search the whole manual.
+  i  ,  I              Index lookup, next match, virtual index.
+  T                    Table of contents.
+  d                    Directory of all manuals.
+
+Other
+  w                    Copy the node name.  `M-0 w' copies (info ...).
+  M-n                  Clone this Info buffer.
+  q                    Quit (hide) Info.
+  ?  h                 Command summary.  Built-in Info tutorial.
+
+@@NODE Answers|Next: Index|Prev: Cheat Sheet|Up: Top
+Answers
+=======
+
+SPOILERS FOLLOW.  Press `l' if you didn't mean to come here.
+
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+
+   Lesson  1  EMBER     `e' to the end of the node.
+   Lesson  2  MARBLE    Stones One to Six with `n'.
+   Lesson  3  AVOCADO   Fruit Basket, then `3 2 1'.
+   Lesson  4  COMET     `]' through Comet Head, Coma, Nucleus,
+                        Comet Tail and Dust Tail.
+   Lesson  5  SAFFRON   Spice Rack, then "The golden-red threads".
+   Lesson  6  RAVEN     West perch "RA" + east perch "VEN".
+   Lesson  7  OBSIDIAN  `g Obsidian Cave RET'.
+   Lesson  8  CINNAMON  `s' for the marsupial stops in the Lantern Room.
+   Lesson  9  KESTREL   `i birds RET', then `,' until Falconry Mews.
+   Lesson 10  SEQUOIA   `T', then Sequoia Grove.
+
+   First letters:  E M A C S  R O C K S
+
+   Final:          g EMACS ROCKS RET
+
+@@NODE Lantern Room|Up: Top
+The Lantern Room
+----------------
+
+A small room at the top of a lighthouse.  A quokka sits by the lamp,
+smiling.  It is holding a jar that smells of warm bark.
+
+          >>> CODE WORD: CINNAMON <<<
+
+You found this node with `s'.  It is not linked from anywhere.  Press
+`l' to go back to Lesson 8.  If you came here by pressing SPC or `]',
+go back and use `s'.
+
+@@NODE Pangolin Den|Up: Top
+The Pangolin Den
+----------------
+
+A pangolin curls into a scaly ball.  If isearch brought you here, it
+crossed from one node into another.  No code word here.  Press `l'.
+
+@@NODE Hawk Hollow|Up: Top
+Hawk Hollow
+-----------
+
+A red-tailed hawk circles overhead.  This is one of the bird entries
+in the index, but not the right one.  Press `,' for the next match.
+
+@@NODE Songbird Grove|Up: Top
+Songbird Grove
+--------------
+
+Robins and wrens are singing.  Pretty, but no code word here.  Press
+`,' again.
+
+@@NODE Falconry Mews|Up: Top
+Falconry Mews
+-------------
+
+A small falcon, hovering perfectly still in the wind.
+
+          >>> CODE WORD: KESTREL <<<
+
+You found this with `i' and `,'.  Press `t' to go to Top.  Then go to
+Lesson 10.
+
+@@NODE EMACS ROCKS|Up: Top
+EMACS ROCKS
+===========
+
+         *  .        *         .     *
+      .        YOU FOUND THE SECRET NODE        .
+         *        .        *       .        *
+
+You can now get around Info without the mouse.  You can use:
+
+   * SPC, DEL, b and e inside a node
+   * n, p, u and t to walk the tree
+   * menus with 1-9, m and RET
+   * ] and [ to read in order
+   * f, TAB and RET for cross references
+   * l, r and L for history
+   * g to go to any node by name
+   * s and C-s to search
+   * i, comma and I for the index
+   * T, d, w and M-n, plus C-h F, C-h K and C-h r
+
+Next steps:
+   C-h r        The Emacs manual.
+   C-h i m Emacs Lisp Intro RET
+                A gentle introduction to Emacs Lisp.
+   C-h i m Org Mode RET
+                The Org manual.  Then try org-mode-nav-exercise.org.
+
+@@NODE Index|Prev: Answers|Up: Top
+@@INDEXCOOKIE
+Index
+*****
+
+* Menu:
+
+* back (l):                             Lesson 6 History.
+* backward in reading order ([):        Lesson 4 Reading Everything.
+* beginning of node (b):                Lesson 1 Within a Node.
+* birds of prey:                        Hawk Hollow.
+* birds, songbirds:                     Songbird Grove.
+* birds, the hovering kind:             Falconry Mews.
+* cheat sheet:                          Cheat Sheet.
+* clone buffer (M-n):                   Lesson 10 Beyond This File.
+* copy node name (w):                   Lesson 10 Beyond This File.
+* cross reference:                      Lesson 5 Cross References.
+* directory (d):                        Lesson 10 Beyond This File.
+* end of node (e):                      Lesson 1 Within a Node.
+* follow reference (f):                 Lesson 5 Cross References.
+* forward in history (r):               Lesson 6 History.
+* forward in reading order (]):         Lesson 4 Reading Everything.
+* goto node (g):                        Lesson 7 Go To Node.
+* history list (L):                     Lesson 6 History.
+* index (i):                            Lesson 9 The Index.
+* index, next match (,):                Lesson 9 The Index.
+* index, virtual (I):                   Lesson 9 The Index.
+* isearch (C-s):                        Lesson 8 Searching.
+* menu (m):                             Lesson 3 Menus.
+* menu item by number (1-9):            Lesson 3 Menus.
+* next node (n):                        Lesson 2 Next Prev Up.
+* previous node (p):                    Lesson 2 Next Prev Up.
+* quit (q):                             How To Use.
+* scroll (SPC, DEL):                    Lesson 1 Within a Node.
+* search (s):                           Lesson 8 Searching.
+* search, case-sensitive (S):           Lesson 8 Searching.
+* table of contents (T):                Lesson 10 Beyond This File.
+* top node (t):                         Lesson 2 Next Prev Up.
+* up (u):                               Lesson 2 Next Prev Up.
