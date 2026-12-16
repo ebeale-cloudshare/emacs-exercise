@@ -238,30 +238,59 @@ describes the source format.
 * Checking the exercises after a change
 
 =build/verify/= holds scripts that solve every exercise automatically
-and check the answers.  After editing any exercise file, run:
+and check the answers.  There are two ports that check the same
+things; use whichever suits you.  After editing any exercise file, run
+one of:
 
-: python3 build/verify/run_all.py
+: emacs --batch -Q -l build/verify/elisp/run.el
+: python3 build/verify/python/run_all.py
 
-They work on copies in a temporary folder, so they never touch the
-project or create a =dired-sandbox/= in it.  Each one exits non-zero
-and prints =BAD= lines on failure.
+Both work on copies in a temporary folder, so they never touch the
+project or create a =dired-sandbox/= in it.  They print =BAD= lines
+and exit non-zero on failure.
 
-| Script                   | Checks                                                                                               |
-|--------------------------+------------------------------------------------------------------------------------------------------|
-| =run_all.py=             | runs everything below, and checks that =build-info.py= still produces the committed =.info= file     |
-| =run_elisp.py info=      | Info lessons: menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves |
-| =run_elisp.py org=       | Org clues: tag, TODO and property searches, blocks, table moves, links, footnote, imenu              |
-| =run_elisp.py babel=     | Babel lessons: every code word, =:var=, noweb expansion, =#+CALL=, the final answer                  |
-| =run_elisp.py dired-nav= | Dired lessons: every code word, =find-name-dired=, =F=, the answer and the sandbox safety check      |
-| =verify_regexp.py=       | every regexp solution gives the expected text or count                                               |
-| =verify_golf.py=         | every text golf solution reaches the target, and its key count equals the par                        |
-| =verify_dired_golf.py=   | the same for Dired golf, checked against each hole's target file list                                |
-| =pty_harness.py=         | types into a real =emacs -nw= and checks the harnesses' own key counts and that no error follows     |
+| Check                 | What it checks                                                                                    |
+|-----------------------+---------------------------------------------------------------------------------------------------|
+| Info build            | =build-info.py= still produces the committed =.info= file                                         |
+| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves            |
+| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                      |
+| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                              |
+| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                  |
+| Regexp solutions      | every solution gives the expected text or count                                                   |
+| Text golf             | every solution reaches the target, and its key count equals the par                               |
+| Dired golf            | the same, checked against each hole's target file list                                            |
+| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows |
 
-The golf and regexp scripts take hole or exercise numbers to check only
-those, for example =verify_golf.py 05 18=.  =run_all.py --no-pty=
-skips the terminal test, which needs Linux or macOS.
+The navigation checks are Elisp files (=build/verify/elisp/check-*.el=)
+that both ports run, each in its own batch Emacs.
 
-They need Python 3.  Set =EMACS= to the full path of the Emacs to test
-with; by default they use the first of =emacs-30.2-nox=, =emacs-nox= and
-=emacs= on your =PATH=.
+** Elisp port: =build/verify/elisp/=
+
+Needs only Emacs.  Run from the project root:
+
+: emacs --batch -Q -l build/verify/elisp/run.el               # everything
+: emacs --batch -Q -l build/verify/elisp/run.el --no-pty      # skip the terminal test
+: emacs --batch -Q -l build/verify/elisp/run.el golf 05 18    # one check, some holes
+: emacs --batch -Q -l build/verify/elisp/run.el --help        # list the check names
+
+From inside Emacs: =M-x load-file RET build/verify/elisp/run.el RET=,
+then =M-x verify-all= (=C-u M-x verify-all= skips the terminal test) or
+=M-x verify-one=.  Results appear in the =*verify*= buffer, and Emacs
+is busy until the run ends (about 40 seconds for everything).
+
+The Emacs being tested is the one running =run.el=.  Set =EMACS= to
+test a different one.  The Info build check runs =build-info.py=, so it
+is skipped if =python3= is not installed.
+
+** Python port: =build/verify/python/=
+
+Needs Python 3.  =run_all.py= runs everything (=--no-pty= skips the
+terminal test, which needs Linux or macOS).  Each script also runs on
+its own: =verify_golf.py=, =verify_dired_golf.py= and =verify_regexp.py=
+take hole or exercise numbers, for example =verify_golf.py 05 18=;
+=run_elisp.py= takes =info=, =org=, =babel= or =dired-nav=; and
+=pty_harness.py= takes =golf= or =dired-golf=.
+
+Set =EMACS= to the full path of the Emacs to test with; by default the
+scripts use the first of =emacs-30.2-nox=, =emacs-nox= and =emacs= on
+your =PATH=.

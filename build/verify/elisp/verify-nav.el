@@ -1,0 +1,33 @@
+;;; verify-nav.el --- run the navigation tutorials' check-*.el files  -*- lexical-binding: t -*-
+
+;; Each check-NAME.el runs in its own batch Emacs, after check-lib.el, with
+;; VERIFY_FILE set to a scratch copy of its exercise file.  The Python
+;; port's run_elisp.py runs the same files the same way.
+
+(require 'verify-common)
+
+(defconst verify-nav-tests
+  '(("info" . "info-nav-exercise.info")
+    ("org" . "org-mode-nav-exercise.org")
+    ("babel" . "org-babel-nav-exercise.org")
+    ("dired-nav" . "dired-nav-exercise.txt"))
+  "Check name -> the exercise file it checks.")
+
+(defun verify-nav (name)
+  "Run check-NAME.el on a copy of its exercise file.  Return t on success."
+  (let ((file (or (cdr (assoc name verify-nav-tests))
+                  (error "No navigation check named %s" name))))
+    (verify-with-copy (work file)
+      (pcase-let ((`(,exit ,out ,err)
+                   (verify-run-emacs
+                    (list "-l" (expand-file-name "check-lib.el" verify-dir)
+                          "-l" (expand-file-name (format "check-%s.el" name) verify-dir))
+                    :timeout 120 :env (list (concat "VERIFY_FILE=" work)))))
+        (verify-out "%s" out)
+        (unless (or (eql exit 0) (string-suffix-p "FAILED" (string-trim-right out)))
+          ;; Crashed before check-lib's summary line: show why.
+          (verify-out "BAD %s crashed (exit %S):\n%s\n" name exit (verify-tail err 800)))
+        (eql exit 0)))))
+
+(provide 'verify-nav)
+;;; verify-nav.el ends here

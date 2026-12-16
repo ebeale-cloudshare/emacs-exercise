@@ -1,0 +1,129 @@
+;;; run.el --- run the Elisp exercise verifiers  -*- lexical-binding: t -*-
+
+;; From a shell, at the project root:
+;;
+;;   emacs --batch -Q -l build/verify/elisp/run.el              # everything
+;;   emacs --batch -Q -l build/verify/elisp/run.el --no-pty     # skip the terminal test
+;;   emacs --batch -Q -l build/verify/elisp/run.el golf 05 18   # one verifier, some holes
+;;   emacs --batch -Q -l build/verify/elisp/run.el --help
+;;
+;; The exit code is 0 only when every check passed.
+;;
+;; Inside Emacs: M-x load-file RET build/verify/elisp/run.el RET, then
+;; M-x verify-all (C-u M-x verify-all skips the terminal test) or
+;; M-x verify-one.  Output goes to the *verify* buffer; Emacs is busy
+;; until the run finishes.
+;;
+;; Nothing here writes to the project: all work happens on copies in temp
+;; dirs.  The Emacs under test is the one running this file, unless the
+;; EMACS environment variable names another executable.
+
+(add-to-list 'load-path (file-name-directory (or load-file-name buffer-file-name)))
+(require 'verify-common)
+(require 'verify-golf)
+(require 'verify-dired-golf)
+(require 'verify-regexp)
+(require 'verify-nav)
+(require 'verify-pty)
+
+(defun verify-info-build (&optional _only)
+  "Rebuild the Info file from source in a temp dir and compare bytes.
+build-info.py is Python: without python3 on PATH this check is skipped."
+  (let ((python (executable-find "python3")))
+    (if (not python)
+        (progn (verify-out "SKIP python3 not found, so build-info.py can't be run\n") t)
+      (let* ((dir (make-temp-file "emacs-exercise-verify-" t))
+             (out (expand-file-name "out.info" dir)))
+        (unwind-protect
+            (with-temp-buffer
+              (let* ((code (call-process python nil t nil
+                                         (verify-project-file "build/build-info.py")
+                                         (verify-project-file "build/info-nav-exercise.src")
+                                         out))
+                     (same (and (eql code 0)
+                                (equal (verify--bytes out)
+                                       (verify--bytes
+                                        (verify-project-file "info-nav-exercise.info"))))))
+                (verify-out "%s" (buffer-string))
+                (verify-out "%s build-info.py output is byte-identical to info-nav-exercise.info%s\n"
+                            (if same "OK " "BAD") (if same "" ": rerun build/build-info.py"))
+                same))
+          (delete-directory dir t))))))
+
+(defun verify--bytes (file)
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally file)
+    (buffer-string)))
+
+(defconst verify-steps
+  `(("info-build" "the info source builds the committed .info" ,#'verify-info-build)
+    ("info" "Info navigation lessons" ,(lambda (_) (verify-nav "info")))
+    ("org" "Org navigation clues" ,(lambda (_) (verify-nav "org")))
+    ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
+    ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
+    ("regexp" "regexp solutions [EXERCISE ...]" ,#'verify-regexp)
+    ("golf" "text golf holes [HOLE ...]" ,#'verify-golf)
+    ("dired-golf" "Dired golf holes [HOLE ...]" ,#'verify-dired-golf)
+    ("pty" "terminal key counting [golf] [dired-golf]" ,#'verify-pty))
+  "Each step: (NAME DESCRIPTION FUNCTION).  FUNCTION takes the extra
+command-line arguments and returns t on success.")
+
+(defun verify--start-output ()
+  (unless noninteractive
+    (with-current-buffer (get-buffer-create "*verify*")
+      (erase-buffer)
+      (display-buffer (current-buffer))))
+  (verify-out "Emacs under test: %s\n" (verify-emacs)))
+
+(defun verify-all (&optional no-pty)
+  "Run every verifier.  With prefix arg NO-PTY, skip the terminal test.
+Return t when everything passed."
+  (interactive "P")
+  (verify--start-output)
+  (let (results)
+    (pcase-dolist (`(,name ,_desc ,fn) verify-steps)
+      (unless (and no-pty (equal name "pty"))
+        (verify-out "\n=== %s\n" name)
+        (push (cons name (condition-case e (funcall fn nil)
+                           (error (verify-out "BAD %s signalled: %S\n" name e) nil)))
+              results)))
+    (verify-out "\n=== summary\n")
+    (pcase-dolist (`(,name . ,ok) (reverse results))
+      (verify-out "%s %s\n" (if ok "OK " "BAD") name))
+    (let ((ok (cl-every #'cdr results)))
+      (unless noninteractive
+        (message "Verifiers: %s" (if ok "ALL OK" "some FAILED (see *verify*)")))
+      ok)))
+
+(defun verify-one (name &optional args)
+  "Run the verifier NAME, passing ARGS (hole or exercise numbers)."
+  (interactive
+   (let ((name (completing-read "Verifier: " (mapcar #'car verify-steps) nil t)))
+     (list name (split-string (read-string "Holes/exercises (blank for all): ")))))
+  (let ((step (assoc name verify-steps)))
+    (unless step (error "No verifier named %s" name))
+    (verify--start-output)
+    (funcall (nth 2 step) args)))
+
+(defun verify--usage ()
+  (verify-out "Usage: emacs --batch -Q -l build/verify/elisp/run.el [--no-pty | NAME [ARG ...]]\n\nNAME is one of:\n")
+  (pcase-dolist (`(,name ,desc ,_) verify-steps)
+    (verify-out "  %-11s %s\n" name desc)))
+
+(defun verify-main (args)
+  "Batch entry point: run what ARGS ask for; return t on success."
+  (cond ((null args) (verify-all))
+        ((equal args '("--no-pty")) (verify-all t))
+        ((member (car args) '("-h" "--help")) (verify--usage) t)
+        ((assoc (car args) verify-steps) (verify-one (car args) (cdr args)))
+        (t (verify--usage) nil)))
+
+;; Loaded with -l from the command line: take the remaining arguments as
+;; ours (so Emacs doesn't try to visit them as files), run, and exit.
+(when noninteractive
+  (let ((args command-line-args-left))
+    (setq command-line-args-left nil)
+    (kill-emacs (if (verify-main args) 0 1))))
+
+;;; run.el ends here
