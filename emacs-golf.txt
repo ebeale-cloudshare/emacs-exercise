@@ -382,9 +382,9 @@ pear
                        ((= keys par) "Par.  Well played.")
                        ((<= keys (+ par 2)) "Close.  Try again?")
                        (t "Solved.  Now find a shorter way."))))
-      (when (>= (length events) lossage-size)
+      (when (>= (length events) (lossage-size))
         (message "More than %d keys: the count is only a minimum.  M-x golf-hole to retry."
-                 lossage-size))))
+                 (lossage-size)))))
   (message "Golf harness loaded from %s.  M-x golf-hole to play." golf-file))
 END-OF-HARNESS
 

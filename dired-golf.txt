@@ -442,8 +442,8 @@ txt/d.txt
                        ((= keys par) "Par.  Well played.")
                        ((<= keys (+ par 2)) "Close.  Try again?")
                        (t "Solved.  Now find a shorter way."))))
-      (when (>= (length events) lossage-size)
-        (message "More than %d keys: the count is only a minimum." lossage-size))))
+      (when (>= (length events) (lossage-size))
+        (message "More than %d keys: the count is only a minimum." (lossage-size)))))
   (defun dgolf-clean ()
     "Delete the whole Dired exercise sandbox."
     (interactive)
