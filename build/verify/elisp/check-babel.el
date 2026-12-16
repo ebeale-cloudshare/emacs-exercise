@@ -1,4 +1,4 @@
-;;; verify-babel.el --- run every lesson of org-babel-nav-exercise.org  -*- lexical-binding: t -*-
+;;; check-babel.el --- run every lesson of org-babel-nav-exercise.org  -*- lexical-binding: t -*-
 
 (require 'org)
 (require 'ob)

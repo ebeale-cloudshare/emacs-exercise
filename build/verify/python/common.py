@@ -19,7 +19,9 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
+# The batch Elisp checks, shared with the Elisp port.
+ELISP = os.path.join(os.path.dirname(HERE), 'elisp')
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 
 
 def emacs_binary():

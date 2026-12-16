@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run every exercise verifier and print a summary.
 
-    python3 build/verify/run_all.py           # everything
-    python3 build/verify/run_all.py --no-pty  # skip the terminal test
+    python3 build/verify/python/run_all.py           # everything
+    python3 build/verify/python/run_all.py --no-pty  # skip the terminal test
 
 Each verifier also runs on its own; see the docstring at the top of each
 file.  Nothing here writes to the project: all work happens on copies in

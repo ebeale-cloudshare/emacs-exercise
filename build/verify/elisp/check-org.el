@@ -1,4 +1,4 @@
-;;; verify-org.el --- check the clues in org-mode-nav-exercise.org  -*- lexical-binding: t -*-
+;;; check-org.el --- check the clues in org-mode-nav-exercise.org  -*- lexical-binding: t -*-
 
 (require 'org)
 (require 'imenu)

@@ -1,4 +1,4 @@
-;;; verify-info.el --- walk info-nav-exercise.info the way the lessons do  -*- lexical-binding: t -*-
+;;; check-info.el --- walk info-nav-exercise.info the way the lessons do  -*- lexical-binding: t -*-
 
 (require 'info)
 

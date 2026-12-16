@@ -1,7 +1,8 @@
-;;; verify-lib.el --- tiny assertion helpers for the batch Elisp verifiers  -*- lexical-binding: t -*-
+;;; check-lib.el --- tiny assertion helpers for the batch Elisp checks  -*- lexical-binding: t -*-
 
-;; Loaded before each verify-*.el by run_elisp.py, which sets VERIFY_FILE
-;; to a throwaway copy of the exercise file under test.
+;; Loaded before each check-*.el, in its own batch Emacs, by verify-nav.el
+;; (Elisp port) or run_elisp.py (Python port).  Both set VERIFY_FILE to a
+;; throwaway copy of the exercise file under test.
 
 (require 'cl-lib)
 
@@ -37,4 +38,4 @@
                    (format "%d FAILED" verify-failures))))
   (kill-emacs (if (zerop verify-failures) 0 1)))
 
-(provide 'verify-lib)
+(provide 'check-lib)

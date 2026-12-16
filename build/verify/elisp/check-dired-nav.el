@@ -1,4 +1,4 @@
-;;; verify-dired-nav.el --- solve every lesson of dired-nav-exercise.txt  -*- lexical-binding: t -*-
+;;; check-dired-nav.el --- solve every lesson of dired-nav-exercise.txt  -*- lexical-binding: t -*-
 
 ;; The helper builds its sandbox next to the file it is loaded from, so
 ;; this runs entirely inside run_elisp.py's temp dir.
