@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Drive the golf harnesses in a real terminal Emacs and check their scores.
+
+The batch verifiers replay solutions with execute-kbd-macro, which never
+touches the keystroke counter.  This test types into `emacs -nw` through a
+pseudo-terminal (TERM=xterm), so the harnesses count real terminal events,
+including multi-byte escape sequences such as F3/F4 and ESC-prefixed Meta
+keys.  It then reads *Messages* and checks the scores reported, and that no
+Lisp error was signalled after a check.
+
+Linux/macOS only (needs the pty module).
+
+Usage: pty_harness.py [golf] [dired-golf]       (default: both)
+"""
+
+import os
+import pty
+import re
+import select
+import signal
+import struct
+import sys
+import termios
+import time
+import fcntl
+
+from common import EMACS, Report, cleanup, scratch_copy
+
+ESC = b'\x1b'
+F3, F4 = b'\x1bOR', b'\x1bOS'
+LOAD = ESC + b'>\x12END-OF-HARNESS\r\x18\x05'          # M-> C-r END-OF-HARNESS RET C-x C-e
+ERRORS = re.compile(r"Symbol.s (value as variable|function definition) is void"
+                    r"|Wrong type argument|Wrong number of arguments")
+
+
+class Term:
+    def __init__(self, path):
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.environ['TERM'] = 'xterm'
+            os.execv(EMACS, [EMACS, '-nw', '-Q', path])
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 120, 0, 0))
+        self.drain(2.5)
+
+    def drain(self, secs):
+        end = time.time() + secs
+        while time.time() < end:
+            r, _, _ = select.select([self.fd], [], [], 0.05)
+            if r:
+                try:
+                    os.read(self.fd, 65536)
+                except OSError:
+                    return
+
+    def send(self, data, wait=0.6):
+        for ch in data:
+            os.write(self.fd, bytes([ch]))
+            time.sleep(0.03)
+        self.drain(wait)
+
+    def messages(self, out):
+        self.send(ESC + b':(with-current-buffer "*Messages*" (write-region nil nil "'
+                  + out.encode() + b'"))\r', 1.5)
+        text = open(out).read() if os.path.exists(out) else ''
+        os.kill(self.pid, signal.SIGKILL)
+        os.waitpid(self.pid, 0)
+        return text
+
+
+def golf(rep):
+    work = scratch_copy('emacs-golf.txt')
+    try:
+        t = Term(work)
+        t.send(LOAD, 1.5)
+        t.send(ESC + b'xgolf-hole\r1\r', 1.2)
+        t.send(b'\x05\x14')                                  # C-e C-t
+        t.send(b'\x03\x03', 0.8)                             # C-c C-c
+        t.send(ESC + b'xgolf-hole\r18\r', 1.2)
+        t.send(F3 + b'\x05 ' + F3 + b'\x0e' + F4)            # F3 C-e SPC F3 C-n F4
+        t.send(ESC + b'3' + F4, 1.2)                         # M-3 F4
+        t.send(b'\x03\x03', 0.8)
+        t.send(ESC + b'xgolf-hole\r5\r', 1.2)
+        t.send(b'\x0e')                                      # C-n (not enough)
+        t.send(b'\x03\x03', 0.8)
+        t.send(b'\x18\x14')                                  # C-x C-t
+        t.send(b'\x03\x03', 0.8)
+        msgs = t.messages(work + '.messages')
+    finally:
+        cleanup(work)
+    expect(rep, 'golf', msgs, [
+        'Hole 1 SOLVED in 2 keystrokes.  Par 2.',
+        'Hole 18 SOLVED in 8 keystrokes.  Par 8.',
+        'Hole 5: not a match yet (1 keys so far).',
+        'Hole 5 SOLVED in 3 keystrokes.  Par 3.',
+    ])
+
+
+def dired_golf(rep):
+    work = scratch_copy('dired-golf.txt')
+    try:
+        t = Term(work)
+        t.send(LOAD, 2)
+        t.send(ESC + b'xdgolf-hole\r7\r', 1.5)
+        t.send(ESC + b'2M+x\r', 1.2)                         # M-2 M +x RET
+        t.send(b'\x03\x18', 1)                               # C-c C-x
+        t.send(ESC + b'xdgolf-hole\r12\r', 1.5)
+        t.send(b'\x18\x11' + ESC + b'4\x06\x14', 0.8)        # C-x C-q M-4 C-f C-t
+        t.send(b'\x03\x18', 0.8)                             # C-c C-x in wdired: refused
+        t.send(b'\x03\x03', 1.2)                             # C-c C-c applies the rename
+        t.send(b'\x03\x18', 1)
+        msgs = t.messages(work + '.messages')
+    finally:
+        cleanup(work)
+    expect(rep, 'dired-golf', msgs, [
+        'Hole 7 SOLVED in 5 keystrokes.  Par 5.',
+        'Finish editing first',
+        'Hole 12 SOLVED in 7 keystrokes.  Par 7.',
+    ])
+
+
+def expect(rep, name, msgs, wanted):
+    if not msgs:
+        rep.line(False, name, 'no *Messages* captured (Emacs did not start?)')
+        return
+    for w in wanted:
+        rep.line(w in msgs, name, repr(w))
+    errs = sorted(set(m.group(0) for m in ERRORS.finditer(msgs)))
+    rep.line(not errs, name, 'no Lisp errors after checks', errs or '')
+
+
+def main(which):
+    rep = Report('pty-harness')
+    if 'golf' in which:
+        golf(rep)
+    if 'dired-golf' in which:
+        dired_golf(rep)
+    return rep.finish()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf']))

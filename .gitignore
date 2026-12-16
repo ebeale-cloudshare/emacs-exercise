@@ -5,3 +5,6 @@ dired-sandbox/
 *~
 \#*\#
 .\#*
+
+# Python bytecode from the verifiers
+__pycache__/
