@@ -1,0 +1,546 @@
+#+TITLE: 5. A Few More Complex Functions
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#More Complex][More Complex]] (=C-c C-o= on a link opens the book there).
+
+This chapter reads three real Emacs commands: =copy-to-buffer=,
+=insert-buffer= and =beginning-of-buffer=.  On the way it covers a few
+new tools: the =*= and =b= codes of =interactive=, the =or= special
+form, the difference between a buffer and its name, and =&optional=
+arguments.
+
+The book prints each command's source.  Here you open the real source
+instead, the way you would for any command you are curious about:
+=M-x find-function RET name RET= jumps to its definition (=q= or
+=C-x k= to leave).  The code in your Emacs may be newer than the
+book's; this file says where they differ.
+
+As before, =C-c C-c= runs a block and =C-x C-e= after a closing
+parenthesis evaluates one expression.  The exercises are at the end.
+
+* 5.1 The Definition of copy-to-buffer
+Book: [[info:eintr#copy-to-buffer][copy-to-buffer]]
+
+=copy-to-buffer= copies the region into another buffer, /replacing/
+whatever that buffer held.  (=append-to-buffer=, from the last
+chapter, adds to it instead.)  Open it:
+
+#+NAME: manual-find-copy-to-buffer
+#+begin_src emacs-lisp
+(find-function 'copy-to-buffer)
+#+end_src
+
+Its body is short, and every line is a building block you will reuse:
+
+- =(let ((oldbuf (current-buffer))) ...)= remembers the buffer you are
+  in, so that it can be named after attention moves elsewhere.
+- =get-buffer-create= returns the buffer with that name, making it
+  first if there is none.
+- =with-current-buffer= makes a buffer current for the length of its
+  body, then switches back.  The user's screen doesn't change: only
+  Lisp's attention moves.  It is a tidier way to write
+  =(save-excursion (set-buffer ...) ...)=.
+- =barf-if-buffer-read-only= signals an error if the buffer can't be
+  changed, before anything is erased.
+- =erase-buffer= empties the buffer.  Replacing text in Emacs is
+  always "erase, then insert".
+- =insert-buffer-substring= copies text from another buffer, here
+  =oldbuf= between =start= and =end=, into the current one.
+
+Here are the same steps on two scratch buffers.  The target starts
+with some old text; afterwards it holds only the copied words.
+
+#+begin_src emacs-lisp
+(let ((target (get-buffer-create " *complex-target*")))
+  (with-current-buffer target (insert "old text, about to go"))
+  (with-temp-buffer
+    (insert "fresh words from the source buffer")
+    (let ((oldbuf (current-buffer)))
+      (with-current-buffer target
+        (erase-buffer)
+        (insert-buffer-substring oldbuf 1 12))))
+  (prog1 (with-current-buffer target (buffer-string))
+    (kill-buffer target)))
+#+end_src
+
+And this is what =barf-if-buffer-read-only= is for: in a read-only
+buffer it signals =buffer-read-only=.
+
+#+NAME: error-read-only
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (setq buffer-read-only t)
+  (barf-if-buffer-read-only))
+#+end_src
+
+* 5.2 The Definition of insert-buffer
+Book: [[info:eintr#insert-buffer][insert-buffer]], [[info:eintr#insert-buffer code][insert-buffer code]]
+
+=insert-buffer= works the other way round: it copies the whole of
+/another/ buffer into the current one, at point.  The book first reads
+the older version of the command, then the one Emacs uses today.
+Open today's:
+
+#+NAME: manual-find-insert-buffer
+#+begin_src emacs-lisp
+(find-function 'insert-buffer)
+#+end_src
+
+** 5.2.1 The interactive expression
+Book: [[info:eintr#insert-buffer interactive][insert-buffer interactive]], [[info:eintr#Read-only buffer][Read-only buffer]], [[info:eintr#b for interactive][b for interactive]]
+
+The older version said =(interactive "*bInsert buffer: ")=.  Two codes
+are in that string:
+
+- =*= means "this command changes the current buffer": if the buffer
+  is read-only, stop with an error before doing anything (or even
+  asking for the argument).
+- =b= asks for the name of an /existing/ buffer, with completion.  The
+  capital =B=, used by =append-to-buffer= and =copy-to-buffer=, also
+  accepts a name with no buffer behind it.
+
+Here is a small command with =*=.  It works in an ordinary buffer...
+
+#+begin_src emacs-lisp
+(defun complex-shout ()
+  "Insert HELLO at point, unless the buffer is read-only."
+  (interactive "*")
+  (insert "HELLO"))
+
+(with-temp-buffer
+  (call-interactively #'complex-shout)
+  (buffer-string))
+#+end_src
+
+...and refuses in a read-only one.
+
+#+NAME: error-star-read-only
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (setq buffer-read-only t)
+  (call-interactively #'complex-shout))
+#+end_src
+
+The newer =insert-buffer= gets the same effect differently: its
+=interactive= form is a list built by Lisp code, which first calls
+=barf-if-buffer-read-only=, then =read-buffer= to ask for the name.
+(The =progn= in it runs several expressions and returns the last
+one's value; the book explains it later.)
+
+Try =b= for yourself: define this command, then run the second block
+(or type =M-x complex-buffer-size=) and pick a buffer.  Typing a name
+that doesn't exist gets you "No match".
+
+#+begin_src emacs-lisp
+(defun complex-buffer-size (buffer)
+  "Show how many characters BUFFER holds."
+  (interactive "bSize of buffer: ")
+  (message "%s holds %d characters" buffer
+           (buffer-size (get-buffer buffer))))
+#+end_src
+
+#+NAME: manual-buffer-size
+#+begin_src emacs-lisp
+(call-interactively #'complex-buffer-size)
+#+end_src
+
+** 5.2.2 A buffer, or its name: if and or
+Book: [[info:eintr#insert-buffer body][insert-buffer body]], [[info:eintr#if & or][if & or]], [[info:eintr#Insert or][Insert or]]
+
+A command can be given a buffer or just the /name/ of one, a string.
+Some functions need the buffer itself, so the old =insert-buffer=
+began by making sure it had one: if =buffer= is not a buffer
+(=bufferp= says no), replace it with the buffer of that name
+(=get-buffer=).  With =if=:
+
+#+begin_src emacs-lisp
+(let ((buffer (buffer-name)))          ; a name, a string
+  (if (not (bufferp buffer))
+      (setq buffer (get-buffer buffer)))
+  buffer)                              ; now the buffer itself
+#+end_src
+
+The old code used =or= for this instead.  =or= evaluates its
+arguments one at a time and returns the first value that isn't =nil=;
+the rest are never evaluated.  If every one is =nil=, so is the =or=.
+
+#+begin_src emacs-lisp
+(list (or nil 'second 'third)
+      (or nil nil)
+      (or 'first (error "This is never evaluated")))
+#+end_src
+
+So =(or (bufferp buffer) (setq buffer (get-buffer buffer)))= reads:
+"either we have a buffer already, or go and get it".
+
+#+begin_src emacs-lisp
+(let ((buffer (buffer-name)))
+  (or (bufferp buffer)
+      (setq buffer (get-buffer buffer)))
+  buffer)
+#+end_src
+
+=and= is the partner of =or=: it stops at the first =nil= and returns
+=nil=; if none of its arguments is =nil=, it returns the last value.
+
+#+begin_src emacs-lisp
+(list (and 1 2 3)
+      (and 1 nil (error "This is never evaluated")))
+#+end_src
+
+** 5.2.3 Copying the text: let and save-excursion
+Book: [[info:eintr#Insert let][Insert let]], [[info:eintr#New insert-buffer][New insert-buffer]]
+
+The rest of the old command has two =save-excursion= forms, one inside
+the other.  The inner one visits the other buffer just long enough to
+note where its text starts and ends.  The outer one inserts that text
+and records where point ended up, after the new text.  When it
+finishes, point is back where it was, /before/ the new text, and
+=push-mark= puts the mark after it: the inserted text is now the
+region.
+
+The same idea on two scratch buffers: insert one into the middle of
+the other, and see where point and the end of the insertion are.
+
+#+begin_src emacs-lisp
+(let ((source (generate-new-buffer " *complex-source*")))
+  (with-current-buffer source (insert "middle "))
+  (prog1
+      (with-temp-buffer
+        (insert "start end")
+        (goto-char 7)                   ; just before "end"
+        (let ((after (save-excursion
+                       (insert-buffer-substring source)
+                       (point))))
+          (list (buffer-string) :point (point) :after after)))
+    (kill-buffer source)))
+#+end_src
+
+Today's =insert-buffer= is that block squeezed together:
+=(push-mark (save-excursion (insert-buffer-substring ...) (point)))=.
+The =save-excursion= does the inserting and returns the position after
+it, which becomes the argument of =push-mark=.  The real work happens
+/inside/ an argument, which is why the book calls this version harder
+to read.  Its last expression is =nil=: the command is run for what it
+does, not for a value.  With no start and end, =insert-buffer-substring=
+copies the whole (accessible) buffer.
+
+* 5.3 Complete Definition of beginning-of-buffer
+Book: [[info:eintr#beginning-of-buffer][beginning-of-buffer]]
+
+=M-<= (=beginning-of-buffer=) goes to the start of the buffer and
+leaves the mark where you were.  Give it a number from 0 to 10 and it
+goes that many tenths of the way through instead: =C-u 7 M-<= goes 70%
+of the way.  Open it:
+
+#+NAME: manual-find-beginning-of-buffer
+#+begin_src emacs-lisp
+(find-function 'beginning-of-buffer)
+#+end_src
+
+Try it: in this buffer, =C-u 5 M-<= lands about halfway; =C-u C-SPC=
+takes you back to the mark it left.
+
+** 5.3.1 Optional arguments
+Book: [[info:eintr#Optional Arguments][Optional Arguments]]
+
+Normally a function must get one value per argument, or Lisp signals
+=wrong-number-of-arguments=.  Arguments listed after the keyword
+=&optional= may be left out; they are then =nil=.  That's why the
+command starts =(defun beginning-of-buffer (&optional arg)=.
+
+#+begin_src emacs-lisp
+(defun complex-greet (&optional name)
+  "Return a greeting, for NAME if it is given."
+  (if name
+      (format "Hello, %s!" name)
+    "Hello, whoever you are!"))
+
+(list (complex-greet) (complex-greet "Ada"))
+#+end_src
+
+#+NAME: error-too-many-arguments
+#+begin_src emacs-lisp
+(complex-greet "Ada" "Grace")
+#+end_src
+
+=beginning-of-buffer= has =(interactive "P")=: capital =P= passes the
+/raw/ prefix argument.  That is =nil= with no prefix, a number for
+=C-u 7= or =M-7=, a list =(4)= for a plain =C-u=, and the symbol =-=
+for =M--=.  =prefix-numeric-value= turns any of these into a number.
+(Lowercase ="p"= would do that conversion for you, and give 1 when
+there is no prefix.)  This command shows both, for each kind of
+prefix; setting =current-prefix-arg= is how a program pretends you
+typed one.
+
+#+begin_src emacs-lisp
+(defun complex-raw-prefix (arg)
+  "Return the raw prefix ARG and its numeric value."
+  (interactive "P")
+  (list arg (prefix-numeric-value arg)))
+
+(mapcar (lambda (raw)
+          (let ((current-prefix-arg raw))
+            (call-interactively #'complex-raw-prefix)))
+        '(nil 7 (4) (16) -))
+#+end_src
+
+The command's first lines push the mark, unless the prefix was a
+plain =C-u= (=consp= tests for the list) or the region is already
+active.  That is =or= again, used as "do this unless...".
+
+** 5.3.2 Working out where to go
+Book: [[info:eintr#beginning-of-buffer opt arg][beginning-of-buffer opt arg]], [[info:eintr#Disentangle beginning-of-buffer][Disentangle beginning-of-buffer]], [[info:eintr#Large buffer case][Large buffer case]], [[info:eintr#Small buffer case][Small buffer case]]
+
+With a number, the command works out the size of the /accessible/
+part of the buffer, =(- (point-max) (point-min))= (next chapter:
+narrowing), and goes N tenths of the way into it.
+
+The book's version had two formulas: for big buffers it divided the
+size by 10 first, so the multiplication couldn't produce a number too
+big for old Emacsen; for small buffers it multiplied first, which is
+more precise.  For a buffer of 95 characters and N = 7:
+
+#+begin_src emacs-lisp
+(let ((size 95) (n 7))
+  (list :divide-first (* n (/ size 10))
+        :multiply-first (/ (+ 10 (* size n)) 10)))
+#+end_src
+
+Integer division drops the remainder, so dividing first loses a bit.
+Emacs numbers no longer overflow like that, and the code you opened
+uses one formula: =(+ (point-min) 1 (/ (* size n) 10))=.
+
+** 5.3.3 The finishing touch
+Book: [[info:eintr#beginning-of-buffer complete][beginning-of-buffer complete]]
+
+Two details are left.  In the documentation string,
+=\\[universal-argument]= is replaced, when you read the help, by
+whatever key runs that command (usually =C-u=).  Compare the source
+with =C-h f beginning-of-buffer=.
+
+The last line, run only for a numeric prefix, is =(forward-line 1)=:
+it moves to the start of the next line, so you always land at least
+the tenths you asked for, at the start of a line.  =forward-line=
+returns how many lines it /couldn't/ move.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "one\ntwo\n")
+  (goto-char (point-min))
+  (list (forward-line 1) (point)
+        (forward-line 5) (point)))
+#+end_src
+
+* Summary
+Book: [[info:eintr#Second Buffer Related Review][Second Buffer Related Review]]
+
+- =or= returns its first non-=nil= argument and evaluates no more;
+  =and= stops at the first =nil=, else returns its last value.
+- =&optional= in an argument list: the arguments after it may be left
+  out, and are then =nil=.
+- =(interactive "P")= passes the raw prefix argument;
+  =prefix-numeric-value= turns it into a number.  ="p"= passes the
+  number directly.  =*= refuses to run in a read-only buffer; =b=
+  asks for an existing buffer, =B= for any buffer name.
+- =bufferp= tests for a buffer; =get-buffer= finds a buffer by name;
+  =get-buffer-create= finds or makes one.
+- =with-current-buffer= runs code in another buffer and comes back.
+- =erase-buffer= empties the current buffer;
+  =barf-if-buffer-read-only= stops if it is read-only.
+- =forward-line= moves to the start of a later line.
+- =M-x find-function= shows the source of any function.
+
+* Exercises
+Book: [[info:eintr#optional Exercise][optional Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+** Exercise 5.1: A default with or
+Define =(my-label NAME)=.  It returns =NAME=, or the string
+="anonymous"= when =NAME= is =nil=.  Use =or=.
+
+#+NAME: ex-5.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.1")
+#+end_src
+
+** Exercise 5.2: A buffer, not a name
+Define =(my-ensure-buffer BUFFER-OR-NAME)=.  Given a buffer, it returns
+that buffer; given a name, it returns the buffer with that name, or
+=nil= if there is none.
+
+#+NAME: ex-5.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.2")
+#+end_src
+
+** Exercise 5.3: An optional argument
+Define =(my-greeting &optional NAME)=.  It returns ="Hello, NAME!"=,
+or ="Hello, world!"= when called with no argument.
+
+#+NAME: ex-5.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.3")
+#+end_src
+
+** Exercise 5.4: Copy, replacing
+Define =(my-copy-to-buffer BUFFER START END)=, your own
+=copy-to-buffer=.  It replaces everything in =BUFFER= (a buffer or a
+name; create it if it doesn't exist) with the text between =START=
+and =END= in the current buffer.  The current buffer, and point in
+it, must be the same afterwards.
+
+#+NAME: ex-5.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.4")
+#+end_src
+
+** Exercise 5.5: Insert a buffer
+Define a command =my-insert-buffer=, your own =insert-buffer=.  It
+takes one argument, a buffer or a buffer name, and inserts all of
+that buffer's text at point.  Afterwards point is /before/ the
+inserted text and the mark /after/ it.  Called with =M-x=, it asks for
+an existing buffer, and refuses to run in a read-only buffer.
+
+#+NAME: ex-5.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.5")
+#+end_src
+
+** Exercise 5.6: Compare with fill-column (from the book)
+Define an interactive function =my-compare-fill-column= with an
+optional argument, a number.  It shows a message telling you whether
+the number is /greater than or equal to/ =fill-column=, or /less
+than/ it; put the word =greater= or =less= in the message.  With no
+argument, use 56.  With =M-x= and no prefix, it also uses 56; with a
+numeric prefix (=C-u 80 M-x ...=), it uses that number.
+
+#+NAME: ex-5.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.6")
+#+end_src
+
+** Exercise 5.7: Go to tenths
+Define a command =(my-goto-tenths &optional ARG)=, a simple
+=beginning-of-buffer=.  With no argument it moves point to the start
+of the accessible part of the buffer.  With a number N, it moves to
+exactly N tenths of the way through the accessible part: the start
+plus N times its size, divided by 10.  (The check only uses sizes that
+are multiples of 10, so don't add the extra 1 the real command does.)
+=C-u 3 M-x my-goto-tenths= should go 30% of the way.
+
+#+NAME: ex-5.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "5.7")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-5.1
+#+begin_src emacs-lisp
+(defun my-label (name)
+  "Return NAME, or \"anonymous\" if it is nil."
+  (or name "anonymous"))
+#+end_src
+
+#+NAME: answer-5.2
+#+begin_src emacs-lisp
+(defun my-ensure-buffer (buffer-or-name)
+  "Return the buffer BUFFER-OR-NAME stands for, or nil."
+  (if (bufferp buffer-or-name)
+      buffer-or-name
+    (get-buffer buffer-or-name)))
+#+end_src
+
+#+NAME: answer-5.3
+#+begin_src emacs-lisp
+(defun my-greeting (&optional name)
+  "Greet NAME, or the world."
+  (format "Hello, %s!" (or name "world")))
+#+end_src
+
+#+NAME: answer-5.4
+#+begin_src emacs-lisp
+(defun my-copy-to-buffer (buffer start end)
+  "Replace the text of BUFFER with the text from START to END."
+  (let ((oldbuf (current-buffer)))
+    (with-current-buffer (get-buffer-create buffer)
+      (barf-if-buffer-read-only)
+      (erase-buffer)
+      (insert-buffer-substring oldbuf start end))))
+#+end_src
+
+#+NAME: answer-5.5
+#+begin_src emacs-lisp
+(defun my-insert-buffer (buffer)
+  "Insert the text of BUFFER at point; leave mark after it."
+  (interactive "*bInsert buffer: ")
+  (let ((after (save-excursion
+                 (insert-buffer-substring (get-buffer buffer))
+                 (point))))
+    (push-mark after)))
+#+end_src
+
+#+NAME: answer-5.6
+#+begin_src emacs-lisp
+(defun my-compare-fill-column (&optional arg)
+  "Say whether ARG (default 56) is at least `fill-column'."
+  (interactive "P")
+  (let ((n (if arg (prefix-numeric-value arg) 56)))
+    (if (>= n fill-column)
+        (message "%d is greater than or equal to fill-column (%d)"
+                 n fill-column)
+      (message "%d is less than fill-column (%d)" n fill-column))))
+#+end_src
+
+#+NAME: answer-5.7
+#+begin_src emacs-lisp
+(defun my-goto-tenths (&optional arg)
+  "Go to the start, or ARG tenths of the way through."
+  (interactive "P")
+  (goto-char
+   (if arg
+       (+ (point-min)
+          (/ (* (- (point-max) (point-min))
+                (prefix-numeric-value arg))
+             10))
+     (point-min))))
+#+end_src

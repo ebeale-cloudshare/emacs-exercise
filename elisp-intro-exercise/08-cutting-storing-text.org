@@ -1,0 +1,709 @@
+#+TITLE: 8. Cutting and Storing Text
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Cutting & Storing Text][Cutting & Storing Text]] (=C-c C-o= on a link opens the book there).
+
+In Emacs, to /kill/ text means to cut it: the text leaves the buffer
+but is kept, so a /yank/ can bring it back.  "Clip" would have been a
+better word.  This chapter follows the path a kill takes: from the
+command =zap-to-char=, through =kill-region=, to =copy-region-as-kill=
+and the two functions that change the kill ring, =kill-new= and
+=kill-append=.  On the way you meet =search-forward=, =progn=,
+=condition-case=, =when= and =unless=, and =defvar=.
+
+The real Emacs functions are longer than the ones the book shows, and
+they change from version to version.  So instead of copying them here,
+this chapter has you open the source of your own Emacs with
+=M-x find-function= and read along.  =q= closes the source buffer.
+
+Several examples use the kill ring.  They bind their own, empty one
+with =let=, so your real kill ring is left alone.  They also bind
+=interprogram-cut-function= and =interprogram-paste-function= to nil,
+which keeps Emacs from passing the text to your system clipboard.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* Storing Text in a List
+Book: [[info:eintr#Storing Text][Storing Text]]
+
+Killed text is kept in a list of strings, the newest first.  Adding a
+new piece is a =cons= on to the front.
+
+#+begin_src emacs-lisp
+(cons "another piece"
+      '("a piece of text" "previous piece"))
+#+end_src
+
+To get any piece back, step down the list with =nthcdr= and take the
+=car=.  Counting starts at 0, so this is the second piece.
+
+#+begin_src emacs-lisp
+(car (nthcdr 1 '("another piece" "a piece of text" "previous piece")))
+#+end_src
+
+This list is the /kill ring/.  It is a "ring" because yanking goes
+round it: after the last piece comes the first again.  Chapter 10
+shows how.
+
+* 8.1 zap-to-char
+Book: [[info:eintr#zap-to-char][zap-to-char]], [[info:eintr#Complete zap-to-char][Complete zap-to-char]]
+
+=M-z= (=zap-to-char=) kills from point up to and including the next
+occurrence of a character you type.  With a numeric prefix, =C-u 2 M-z
+s= say, it kills through the second =s=.  If the character isn't
+there, you get "Search failed" and nothing is killed.
+
+Open its source and keep it beside this file while you read on:
+
+#+NAME: manual-find-zap-to-char
+#+begin_src emacs-lisp
+(find-function 'zap-to-char)
+#+end_src
+
+Try it: in a scratch buffer, write a sentence, put point at its start
+and type =M-z= and a letter.  Then =C-y= brings the text back.
+
+** The interactive part
+Book: [[info:eintr#zap-to-char interactive][zap-to-char interactive]]
+
+The book's version has =(interactive "p\ncZap to char: ")=.  The
+string holds two codes, split by a newline (=\n=):
+- =p= gives the first argument the prefix argument as a number, or 1
+  when there is none;
+- =c= reads one character for the second argument, prompting with
+  the text that follows it.
+
+Your Emacs's version builds the argument list itself instead: a
+=list= of the numeric prefix argument, a character read with
+=read-char-from-minibuffer=, and =t=.  That is the same two things,
+plus a third argument that says "this was called interactively".
+
+** search-forward
+Book: [[info:eintr#zap-to-char body][zap-to-char body]], [[info:eintr#search-forward][search-forward]]
+
+=search-forward= looks for a string after point.  When it finds it,
+it moves point to just after the match.  Moving point is a /side
+effect/; the function returns the new position.  These examples work
+in a temporary buffer, so this file is not touched.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "The quick brown fox jumped.")
+  (goto-char (point-min))
+  (search-forward "fox")
+  (list (point) (buffer-substring (point-min) (point))))
+#+end_src
+
+It takes up to four arguments: the string, a limit (a buffer position
+the search may not pass, or nil for none), what to do on failure, and
+a repeat count.  The target must be a string, so =zap-to-char= turns
+its character into one with =char-to-string=.
+
+#+begin_src emacs-lisp
+(char-to-string ?s)
+#+end_src
+
+A count of 2 finds the second match; a negative count searches
+backwards and leaves point at the start of the match.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "Thus, if the cursor were at the beginning")
+  (goto-char (point-min))
+  (search-forward "s" nil nil 2)
+  (buffer-substring (point-min) (point)))
+#+end_src
+
+When the third argument is nil, a failed search is an error:
+
+#+NAME: error-search-failed
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "no letter zed here")
+  (goto-char (point-min))
+  (search-forward "z!"))
+#+end_src
+
+When it is =t=, a failed search just returns nil and leaves point
+where it was.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "no letter zed here")
+  (goto-char (point-min))
+  (list (search-forward "z!" nil t) (point)))
+#+end_src
+
+** progn
+Book: [[info:eintr#progn][progn]], [[info:eintr#Summing up zap-to-char][Summing up zap-to-char]]
+
+=progn= evaluates its arguments one after another and returns the
+value of the last one.  The others are there only for what they do.
+
+#+begin_src emacs-lisp
+(progn 1 2 3 4)
+#+end_src
+
+The book's =zap-to-char= needs =progn= because =kill-region= takes
+just two arguments, a start and an end.  The start is =(point)=, where
+the cursor was.  The end must be one expression that both searches
+and then says where point ended up: =(progn (search-forward ...)
+(point))=.
+
+Here is the same shape with =buffer-substring= in place of
+=kill-region=, so nothing is killed: it shows the text =M-z s= would
+take, and then what =C-u 2 M-z s= would take.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "Thus, if the cursor were at the beginning")
+  (list (progn (goto-char (point-min))
+               (buffer-substring (point)
+                                 (progn (search-forward "s")
+                                        (point))))
+        (progn (goto-char (point-min))
+               (buffer-substring (point)
+                                 (progn (search-forward "s" nil nil 2)
+                                        (point))))))
+#+end_src
+
+In your Emacs, =zap-to-char= has no =progn=: =search-forward= now
+returns the new position, so it can be the end argument by itself.
+
+* 8.2 kill-region
+Book: [[info:eintr#kill-region][kill-region]], [[info:eintr#Complete kill-region][Complete kill-region]]
+
+=kill-region= is what =zap-to-char= calls to do the cutting.  It takes
+the text between two positions out of the buffer and gives it to the
+kill ring.
+
+#+NAME: manual-find-kill-region
+#+begin_src emacs-lisp
+(find-function 'kill-region)
+#+end_src
+
+Its shape, in outline:
+- an =interactive= form that passes the mark and point, and complains
+  with an error when there is no mark;
+- a =condition-case= whose main part takes the text out of the buffer
+  with =filter-buffer-substring= and hands it to =kill-append= (if the
+  previous command was also a kill) or =kill-new= (if not);
+- a handler for when the buffer or the text is read-only: then the
+  text is only copied, with =copy-region-as-kill=.
+
+** condition-case
+Book: [[info:eintr#condition-case][condition-case]]
+
+Normally an error stops everything.  =condition-case= lets a program
+catch an error and carry on.  Its shape:
+
+#+begin_example
+(condition-case VAR
+    BODYFORM
+  (CONDITION HANDLER-BODY...)
+  ...)
+#+end_example
+
+If BODYFORM runs without error, its value is the value of the whole
+form.  If it signals an error, Emacs looks for the first handler whose
+CONDITION matches the error, and runs that instead.
+
+#+begin_src emacs-lisp
+(condition-case nil
+    (/ 10 0)
+  (arith-error "Can't divide by zero"))
+#+end_src
+
+A handler can name several conditions in a list.  =error= matches
+any error.  When VAR is a symbol rather than nil, it holds the error
+while the handler runs: a list of the error's name and its data.
+
+#+begin_src emacs-lisp
+(condition-case err
+    (car 'rose)
+  ((arith-error void-variable) "this handler doesn't match")
+  (error (format "Caught %S" err)))
+#+end_src
+
+=kill-region= catches =buffer-read-only= and =text-read-only=.  Here
+the same thing happens in a small way: deleting from a read-only
+buffer fails, and the handler answers instead.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "You can't change me.")
+  (setq buffer-read-only t)
+  (condition-case nil
+      (progn (delete-region 1 5) "deleted")
+    (buffer-read-only "The buffer is read-only")))
+#+end_src
+
+And here is =kill-region= itself on read-only text.  With
+=kill-read-only-ok= set, it copies the text to the (private) kill
+ring and says so, instead of signalling an error.  The buffer keeps
+its text.
+
+#+begin_src emacs-lisp
+(let ((kill-ring nil)
+      (kill-ring-yank-pointer nil)
+      (interprogram-cut-function nil)
+      (interprogram-paste-function nil)
+      (kill-read-only-ok t))
+  (with-temp-buffer
+    (insert "Read-only words")
+    (setq buffer-read-only t)
+    (kill-region 1 10)
+    (list (buffer-string) kill-ring)))
+#+end_src
+
+** when and unless are macros
+Book: [[info:eintr#Lisp macro][Lisp macro]]
+
+=when= is an =if= with no else part, and with any number of forms in
+its then part.  =unless= is the opposite: its forms run when the test
+is nil.  Both are /macros/: they are rewritten into other code before
+they run.  =macroexpand-1= shows what they turn into.
+
+#+begin_src emacs-lisp
+(macroexpand-1 '(when string (message "got it") string))
+#+end_src
+
+#+begin_src emacs-lisp
+(macroexpand-1 '(unless (and beg end) (error "No region")))
+#+end_src
+
+In =kill-region=, =last-command= holds the command that ran just
+before.  When that was also a kill, the new text is added to the last
+kill (=kill-append=) instead of becoming a new one (=kill-new=).  This
+is why =C-k C-k C-k= gives you one piece of text back, not three.
+
+* 8.3 copy-region-as-kill
+Book: [[info:eintr#copy-region-as-kill][copy-region-as-kill]], [[info:eintr#Complete copy-region-as-kill][Complete copy-region-as-kill]], [[info:eintr#copy-region-as-kill body][copy-region-as-kill body]]
+
+=copy-region-as-kill= puts the text of a region in the kill ring but
+leaves it in the buffer.  (=M-w=, =kill-ring-save=, is a command built
+on it.)
+
+#+NAME: manual-find-copy-region-as-kill
+#+begin_src emacs-lisp
+(find-function 'copy-region-as-kill)
+#+end_src
+
+It is short: get the text, then either =kill-append= it, if the last
+command was =kill-region=, or =kill-new= it.  The last lines set
+=deactivate-mark=, so the highlighted region goes away afterwards.
+
+#+begin_src emacs-lisp
+(let ((kill-ring nil)
+      (kill-ring-yank-pointer nil)
+      (interprogram-cut-function nil)
+      (interprogram-paste-function nil)
+      (last-command nil))
+  (with-temp-buffer
+    (insert "The quick brown fox")
+    (copy-region-as-kill 5 10)
+    (list (buffer-string) kill-ring)))
+#+end_src
+
+** last-command, this-command and eq
+Book: [[info:eintr#last-command & this-command][last-command & this-command]]
+
+While a command runs, =this-command= names it.  When it finishes,
+Emacs copies that name to =last-command=.  A command may set
+=this-command= itself: =kill-region= sets it to =kill-region=, so the
+next command sees =last-command= as a kill.
+
+The test =(eq last-command 'kill-region)= uses =eq=, which asks "are
+these the very same object?".  =equal= asks "do these look the same?".
+Symbols with the same name are always the same object, so =eq= is
+right for them.  Two lists built separately are =equal= but not =eq=.
+
+#+begin_src emacs-lisp
+(list (eq 'kill-region 'kill-region)
+      (equal (list 1 2) (list 1 2))
+      (eq (list 1 2) (list 1 2)))
+#+end_src
+
+** kill-append
+Book: [[info:eintr#kill-append function][kill-append function]]
+
+#+NAME: manual-find-kill-append
+#+begin_src emacs-lisp
+(find-function 'kill-append)
+#+end_src
+
+=kill-append= glues a string on to the newest kill with =concat=: at
+the end normally, or at the front when its second argument is
+non-nil.  The kill-commands pass =(< end beg)= there: true when you
+were killing backwards, so the words stay in the order they had in
+the buffer.  Then it calls =kill-new= with "replace" turned on, so the
+joined text takes the place of the old first element.
+
+#+begin_src emacs-lisp
+(let ((kill-ring nil)
+      (kill-ring-yank-pointer nil)
+      (interprogram-cut-function nil)
+      (interprogram-paste-function nil))
+  (kill-new "middle")
+  (kill-append " end" nil)
+  (kill-append "start " t)
+  kill-ring)
+#+end_src
+
+** kill-new
+Book: [[info:eintr#kill-new function][kill-new function]]
+
+#+NAME: manual-find-kill-new
+#+begin_src emacs-lisp
+(find-function 'kill-new)
+#+end_src
+
+=kill-new= is where the kill ring really changes.  Its core, in the
+book's version:
+- with "replace" on and a non-empty ring, =setcar= puts the string in
+  place of the first element;
+- otherwise =push= adds it to the front, and if the ring is now longer
+  than =kill-ring-max=, the tail is cut off;
+- either way, =kill-ring-yank-pointer= is set to the whole ring, so
+  the next yank starts with the newest text.
+
+Your Emacs does the push-and-cut with one call to =add-to-history=,
+and adds options of its own (skipping duplicates, saving what other
+programs copied first).  The idea is the same.
+
+=push= is short for =(setq LIST (cons ITEM LIST))=:
+
+#+begin_src emacs-lisp
+(let ((example-list (list "here is a clause" "another clause")))
+  (push "a third clause" example-list)
+  example-list)
+#+end_src
+
+Cutting a list down is done with =nthcdr= and =setcdr=: step to the
+cell that should be the last, and make its cdr nil.  This keeps 3 of 4
+trees:
+
+#+begin_src emacs-lisp
+(let ((trees (list 'maple 'oak 'pine 'birch)))
+  (setcdr (nthcdr 2 trees) nil)
+  trees)
+#+end_src
+
+The rest of =kill-new= is about the world outside Emacs:
+=menu-bar-update-yank-menu= keeps the Edit menu's list of kills up to
+date (if that function exists: =fboundp= checks), and
+=interprogram-cut-function= hands the text to your window system's
+clipboard, through =funcall=.  =funcall= calls the function its first
+argument evaluates to, with the other arguments:
+
+#+begin_src emacs-lisp
+(let ((how '+))
+  (funcall how 2 3))
+#+end_src
+
+* 8.4 Digression into C
+Book: [[info:eintr#Digression into C][Digression into C]]
+
+Some functions are not written in Lisp but in C: the /primitives/.
+=delete-and-extract-region= is one.  It removes the text between two
+positions and returns it.  (Unlike killing, nothing is saved.)
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "Hello, world")
+  (list (delete-and-extract-region 1 8) (buffer-string)))
+#+end_src
+
+#+begin_src emacs-lisp
+(subrp (symbol-function 'delete-and-extract-region))
+#+end_src
+
+In C, such a function is defined with the =DEFUN= macro.  Its parts
+say: the Lisp name, the C name, the least and most number of
+arguments, an =interactive= spec (0 for none), and the documentation.
+The body checks the two positions, then calls a C function that
+deletes the text.
+
+Try it: =C-h f delete-and-extract-region= says "built-in function in
+C source code".  If your Emacs has its C sources installed, the link
+there opens the =DEFUN=.
+
+* 8.5 Initializing a Variable with defvar
+Book: [[info:eintr#defvar][defvar]], [[info:eintr#See variable current value][See variable current value]]
+
+=defvar= declares a global variable, with a starting value and a
+documentation string.  It is unlike =setq= in three ways:
+- it sets the value only if the variable has none yet;
+- it marks the variable /special/, so =let= binds it dynamically even
+  in code with lexical binding (see chapter 3);
+- it carries documentation, which =C-h v= shows.
+
+#+begin_src emacs-lisp
+(defvar clip-greeting "hello"
+  "A greeting, for trying out `defvar'.")
+#+end_src
+
+Running a second =defvar= for the same variable changes nothing:
+
+#+begin_src emacs-lisp
+(defvar clip-greeting "goodbye")
+clip-greeting
+#+end_src
+
+=setq= always sets:
+
+#+begin_src emacs-lisp
+(setq clip-greeting "good evening")
+#+end_src
+
+The kill ring itself is made with =(defvar kill-ring nil "...")=: it
+starts empty.  Its documentation's first line:
+
+#+begin_src emacs-lisp
+(car (split-string
+      (documentation-property 'kill-ring 'variable-documentation)
+      "\n"))
+#+end_src
+
+The first line of a documentation string should be a whole sentence,
+since some commands show only that line.
+
+Try it: =C-h v kill-ring RET= shows what is in your kill ring now.
+
+One thing to know when you try =defvar= by hand: =C-x C-e= follows the
+"only if unset" rule, but =C-M-x= (=eval-defun=) on a =defvar= sets
+the value anyway, so you can change a default while you work on it.
+
+** defvar and an asterisk
+Book: [[info:eintr#defvar and asterisk][defvar and asterisk]]
+
+Long ago, a =defvar= whose documentation began with =*= marked a
+variable that users were meant to change.  Today such variables are
+made with =defcustom= instead, which ties them into =M-x customize=.
+
+Try it: =M-x set-variable= changes a variable for this session only.
+Press =TAB= at its prompt to see the many variables you could set.
+
+* 8.6 Review
+Book: [[info:eintr#cons & search-fwd Review][cons & search-fwd Review]]
+
+The functions of the last chapters, in one block:
+
+#+begin_src emacs-lisp
+(let ((triple (list 1 2 3)))
+  (list (car '(1 2 3 4))
+        (cdr '(1 2 3 4))
+        (cons 1 '(2 3 4))
+        (nthcdr 3 '(1 2 3 4 5 6 7))
+        (progn (setcar triple 37) (copy-sequence triple))
+        (progn (setcdr triple '("foo" "bar")) triple)
+        (funcall 'max 3 9 4)))
+#+end_src
+
+- =save-restriction= puts back whatever narrowing was in place.
+- =search-forward= finds a string and moves point after it;
+  =re-search-forward= does the same with a regular expression.
+- =kill-region= cuts text into the kill ring; =copy-region-as-kill=
+  copies it there; =delete-and-extract-region= removes it for good.
+
+* Summary
+Book: [[info:eintr#Cutting & Storing Text][Cutting & Storing Text]]
+
+- Killed text goes into =kill-ring=, a list of strings, newest first.
+- =zap-to-char= kills from point to a position found by
+  =search-forward=; =kill-region= does the cutting.
+- =progn= runs several forms where one is expected and returns the
+  last value.
+- =condition-case= catches errors by condition name.
+- =when= and =unless= are macros for =if= without an else part.
+- =kill-new= adds a kill; =kill-append= extends the newest one;
+  =last-command= decides which.
+- =defvar= declares a variable once, with documentation.
+
+* Exercises
+Book: [[info:eintr#search Exercises][search Exercises]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+Checks that use the kill ring give your code a kill ring of their own,
+so your real one is not changed.
+
+** Exercise 8.1: Divide safely
+Write a function =my-safe-divide= of two numbers that returns the
+first divided by the second, or nil if the second is zero.  Use
+=condition-case= to catch the =arith-error=, rather than testing for
+zero first.
+
+#+NAME: ex-8.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.1")
+#+end_src
+
+** Exercise 8.2: A variable with defvar
+Declare a variable =my-clip-limit= with =defvar=, with the value 10
+and a documentation string.  The check runs your code on a fresh
+variable, and again after setting it to something else: the second run
+must not change it.
+
+#+NAME: ex-8.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.2")
+#+end_src
+
+** Exercise 8.3: Keep the first N
+Write a function =my-keep-first= of a list and a number N (at least
+1).  It changes the list itself so it keeps only its first N elements,
+the way =kill-new= trims the kill ring, and returns the list.  A list
+with N or fewer elements stays as it is.
+
+#+NAME: ex-8.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.3")
+#+end_src
+
+** Exercise 8.4: Delete to a character
+Write a command =my-delete-to-char= that takes a character and deletes
+from point up to and including the next occurrence of it, like =M-z=
+but without saving anything in the kill ring.  Give it the interactive
+spec ="cDelete to char: "=.  If the character isn't found, signal an
+error and leave the text alone.
+
+#+NAME: ex-8.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.4")
+#+end_src
+
+** Exercise 8.5: Found! (from the book)
+Write an interactive function =my-test-search= that asks for a string
+and searches forward for it.  If it finds the string, it leaves point
+just after it and shows the message =Found!=.  If not, it leaves point
+where it was and says so in a message of your own, without an error.
+
+#+NAME: ex-8.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.5")
+#+end_src
+
+** Exercise 8.6: The third kill (from the book)
+Write a function =my-show-third-kill=, with no arguments, that shows
+the third element of the kill ring in the echo area.  If the kill ring
+has fewer than three elements, it shows a message saying so instead.
+
+#+NAME: ex-8.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.6")
+#+end_src
+
+** Exercise 8.7: Copy the next word
+Write a function =my-copy-next-word= that copies the text from point
+to the end of the next word (where =M-f= would go) into the kill ring,
+as a new kill.  The buffer must not change, and point must stay where
+it was.
+
+#+NAME: ex-8.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "8.7")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-8.1
+#+begin_src emacs-lisp
+(defun my-safe-divide (a b)
+  "Divide A by B, or return nil if B is zero."
+  (condition-case nil
+      (/ a b)
+    (arith-error nil)))
+#+end_src
+
+#+NAME: answer-8.2
+#+begin_src emacs-lisp
+(defvar my-clip-limit 10
+  "How many clips to keep.")
+#+end_src
+
+#+NAME: answer-8.3
+#+begin_src emacs-lisp
+(defun my-keep-first (list n)
+  "Shorten LIST, in place, to its first N elements; return it."
+  (when (> (length list) n)
+    (setcdr (nthcdr (1- n) list) nil))
+  list)
+#+end_src
+
+#+NAME: answer-8.4
+#+begin_src emacs-lisp
+(defun my-delete-to-char (char)
+  "Delete from point through the next CHAR."
+  (interactive "cDelete to char: ")
+  (delete-region (point)
+                 (progn (search-forward (char-to-string char))
+                        (point))))
+#+end_src
+
+#+NAME: answer-8.5
+#+begin_src emacs-lisp
+(defun my-test-search (string)
+  "Search forward for STRING and say whether it was found."
+  (interactive "sSearch for: ")
+  (if (search-forward string nil t)
+      (message "Found!")
+    (message "Did not find %s" string)))
+#+end_src
+
+#+NAME: answer-8.6
+#+begin_src emacs-lisp
+(defun my-show-third-kill ()
+  "Show the third element of the kill ring."
+  (interactive)
+  (if (nthcdr 2 kill-ring)
+      (message "%s" (car (nthcdr 2 kill-ring)))
+    (message "The kill ring has fewer than three elements")))
+#+end_src
+
+#+NAME: answer-8.7
+#+begin_src emacs-lisp
+(defun my-copy-next-word ()
+  "Copy from point to the end of the next word into the kill ring."
+  (interactive)
+  (kill-new (buffer-substring (point)
+                              (save-excursion (forward-word) (point)))))
+#+end_src

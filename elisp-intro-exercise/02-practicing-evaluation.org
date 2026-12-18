@@ -1,0 +1,281 @@
+#+TITLE: 2. Practicing Evaluation
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Practicing Evaluation][Practicing Evaluation]], [[info:eintr#How to Evaluate][How to Evaluate]] (=C-c C-o= on a link opens the book there).
+
+Before writing functions of your own, it helps to call a few that
+already exist.  This chapter uses some small functions about
+/buffers/: what a buffer is called, which file it shows, how big it
+is, and where the cursor is in it.
+
+Everything you do in Emacs is evaluation.  Each key you press runs a
+function: =C-f= runs =forward-char=, and even typing a letter runs
+=self-insert-command=.  Functions you can run from keys or with =M-x=
+are called /commands/ (or /interactive functions/); chapter 3 shows
+how to make your own.  The other way to evaluate is the one you
+already know: =C-c C-c= in a block, or =C-x C-e= after an expression.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* 2.1 Buffer Names
+Book: [[info:eintr#Buffer Names][Buffer Names]]
+
+A /file/ lives on disk and stays there.  A /buffer/ lives inside Emacs
+and goes away when you kill it or quit.  When you open a file, Emacs
+copies it into a buffer (the buffer /visits/ the file), and you edit
+the copy; the file only changes when you save.
+
+=buffer-name= gives the buffer's name; =buffer-file-name= gives the
+full path of the file it visits.  These blocks run in this Org buffer,
+so you get this file's names.
+
+#+begin_src emacs-lisp
+(buffer-name)
+#+end_src
+
+#+begin_src emacs-lisp
+(buffer-file-name)
+#+end_src
+
+Many buffers visit no file: =*scratch*=, =*Help*=, =*Messages*=.  For
+those, =buffer-file-name= returns =nil=, Lisp's word for "nothing"
+(also "false", and the empty list).  =with-temp-buffer= makes a
+throwaway buffer, runs the code inside it there, then kills it:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (list (buffer-name) (buffer-file-name)))
+#+end_src
+
+The parentheses matter: =(buffer-name)= calls the function, while
+=buffer-name= alone would be read as a variable, and has no value.
+
+#+NAME: error-buffer-name-variable
+#+begin_src emacs-lisp
+buffer-name
+#+end_src
+
+Try it: switch to =*scratch*= (=C-x b *scratch* RET=), type
+=(buffer-name)= and press =C-u C-x C-e= after it.  With =C-u=, the
+value is inserted into the buffer instead of shown in the echo area.
+
+* 2.2 Getting Buffers
+Book: [[info:eintr#Getting Buffers][Getting Buffers]]
+
+A name is not the thing it names.  =buffer-name= gives you a string;
+=current-buffer= gives you the buffer /itself/.  Emacs prints a buffer
+as =#<buffer NAME>=, a form you can't type back in: the only way to
+get hold of a buffer is to ask a function for it.
+
+#+begin_src emacs-lisp
+(current-buffer)
+#+end_src
+
+#+begin_src emacs-lisp
+(list (stringp (buffer-name)) (bufferp (current-buffer)))
+#+end_src
+
+=other-buffer= returns the buffer you were in most recently, other
+than this one (one you can't see in a window, if there is one).
+
+#+begin_src emacs-lisp
+(other-buffer)
+#+end_src
+
+* 2.3 Switching Buffers
+Book: [[info:eintr#Switching Buffers][Switching Buffers]]
+
+=C-x b= runs =switch-to-buffer=.  You can call it from Lisp too,
+giving it a buffer (or a name).  This block takes you to the buffer
+from =other-buffer=; =C-x b RET= brings you back.
+
+#+NAME: manual-switch-to-buffer
+#+begin_src emacs-lisp
+(switch-to-buffer (other-buffer))
+#+end_src
+
+=switch-to-buffer= is made for people: it makes a buffer current /and/
+shows it in the window.  Programs usually don't need to see anything,
+so they use =set-buffer=, which only moves Lisp's attention to another
+buffer and leaves the screen alone.  When a command finishes, Emacs
+goes back to the buffer in the selected window, so a =set-buffer=
+inside a block has no lasting effect.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (let ((temp (current-buffer)))
+    (set-buffer (get-buffer-create "*ei-notes*"))
+    (prog1 (buffer-name)
+      (set-buffer temp))))
+#+end_src
+
+(=get-buffer-create= finds a buffer by name, making it if needed:
+chapter 4 comes back to it.)  When you /evaluate/ a list whose first
+item is a function, people say you /call/ the function.
+
+* 2.4 Buffer Size and the Location of Point
+Book: [[info:eintr#Buffer Size & Locations][Buffer Size & Locations]]
+
+=buffer-size= counts the characters in the buffer.  /Point/ is the
+cursor's position: =(point)= is a number, 1 at the very start, one
+more for each character before the cursor.
+
+#+begin_src emacs-lisp
+(buffer-size)
+#+end_src
+
+#+begin_src emacs-lisp
+(point)
+#+end_src
+
+Run that block, move to the end of this paragraph, and try =C-x C-e=
+after this: (point)
+
+=point-min= and =point-max= are the smallest and largest values point
+may have.  Normally that's 1 and one past the last character, but
+/narrowing/ (chapter 6) can hide the rest of the buffer, and then they
+mark the edges of the visible part.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "Hello, buffer!")
+  (list (point-min) (point) (point-max) (buffer-size)))
+#+end_src
+
+Here =insert= left point after the text it inserted, at the end.
+
+* Summary
+- A buffer is Emacs's working copy; a file is what's on disk.
+- =buffer-name= and =buffer-file-name= return strings (or =nil=, when
+  there is no file); =current-buffer= and =other-buffer= return
+  buffers themselves.
+- =switch-to-buffer= is for people (it changes the window);
+  =set-buffer= is for programs.
+- =buffer-size=, =point=, =point-min=, =point-max= measure the buffer
+  and say where you are in it.
+
+* Exercises
+Book: [[info:eintr#Evaluation Exercise][Evaluation Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The checks run your code in buffers of their own, so the
+answers must work in any buffer, not only this one.
+
+** Exercise 2.1: How long is the name?
+Write an expression whose value is the number of characters in the
+current buffer's name.  (=length= counts the characters of a string.)
+
+#+NAME: ex-2.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "2.1")
+#+end_src
+
+** Exercise 2.2: The buffer, not its name
+Write an expression whose value is the current buffer itself.
+
+#+NAME: ex-2.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "2.2")
+#+end_src
+
+** Exercise 2.3: Before and after point
+Write an expression whose value is a list of two numbers: how many
+characters come before point, and how many after it.  Count only the
+part of the buffer you can reach (between =point-min= and
+=point-max=): the check also tries a narrowed buffer.
+
+#+NAME: ex-2.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "2.3")
+#+end_src
+
+** Exercise 2.4: Over there
+The check makes a buffer named =*ei-notes*= with some text in it.
+Write code that turns Lisp's attention to that buffer with
+=set-buffer= (without changing what the window shows) and then returns
+its size.
+
+To try it yourself first, run the =set-buffer= example in 2.3, which
+makes an empty =*ei-notes*=.
+
+#+NAME: ex-2.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "2.4")
+#+end_src
+
+** Exercise 2.5: Four facts about a buffer
+The book's exercise: open a file you're working on, go to somewhere
+in the middle, and find its buffer name, file name, length, and your
+position in it.
+
+Write one expression whose value is a list of those four facts for
+the current buffer, in that order: name, file name, size, point.  The
+check opens a file of its own, moves to the middle, and runs your
+code there.
+
+Then use it for real: in a file of your own, press =M-:= (which
+evaluates an expression you type in the minibuffer) and paste your
+expression in.
+
+#+NAME: ex-2.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "2.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-2.1
+#+begin_src emacs-lisp
+(length (buffer-name))
+#+end_src
+
+#+NAME: answer-2.2
+#+begin_src emacs-lisp
+(current-buffer)
+#+end_src
+
+#+NAME: answer-2.3
+#+begin_src emacs-lisp
+(list (- (point) (point-min))
+      (- (point-max) (point)))
+#+end_src
+
+#+NAME: answer-2.4
+#+begin_src emacs-lisp
+(set-buffer "*ei-notes*")
+(buffer-size)
+#+end_src
+
+#+NAME: answer-2.5
+#+begin_src emacs-lisp
+(list (buffer-name) (buffer-file-name) (buffer-size) (point))
+#+end_src

@@ -1,0 +1,282 @@
+#+TITLE: 9. How Lists are Implemented
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#List Implementation][List Implementation]] (=C-c C-o= on a link opens the book there).
+
+A list is not stored as one piece.  It is a chain of small two-part
+records called /cons cells/.  Each cell holds two addresses: one of an
+element, and one of the next cell (or of =nil=, at the end).  Once you
+can picture that chain, a lot makes sense: why =cdr= is cheap, why two
+variables can share part of a list, and why changing a list with
+=setcar= can show up somewhere you didn't expect.
+
+This chapter is short.  Its exercises ask you to build cells, look
+inside symbols, and predict what a change to shared cells does.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* Lists Diagrammed
+Book: [[info:eintr#Lists diagrammed][Lists diagrammed]]
+
+Here is =(rose violet buttercup)= as three cons cells.  The left half
+of each cell is its /car/, the right half its /cdr/.
+
+#+begin_example
+     ___ ___      ___ ___      ___ ___
+    |___|___|--> |___|___|--> |___|___|--> nil
+      |            |            |
+      v            v            v
+     rose        violet     buttercup
+#+end_example
+
+=cons= makes one new cell.  Put a car and a cdr in it and you get a
+/dotted pair/; when the cdr is another list, Lisp prints the whole
+chain as a list.
+
+#+begin_src emacs-lisp
+(cons 'rose 'thorn)
+#+end_src
+
+#+begin_src emacs-lisp
+(cons 'rose (cons 'violet (cons 'buttercup nil)))
+#+end_src
+
+The dotted way of writing reads back as the same list:
+
+#+begin_src emacs-lisp
+(equal '(rose . (violet . (buttercup . nil)))
+       '(rose violet buttercup))
+#+end_src
+
+A variable set to a list holds the address of its first cell.  Set a
+second variable to the =cdr= of the list, and it holds the address of
+the second cell: nothing is copied.  =eq= tells whether two values are
+the very same object.
+
+#+begin_src emacs-lisp
+(setq bouquet (list 'rose 'violet 'buttercup))
+(setq flowers (cdr bouquet))
+(eq flowers (cdr bouquet))
+#+end_src
+
+#+begin_example
+ bouquet         flowers
+    |               |
+    v               v
+ |___|___|-----> |___|___|--> |___|___|--> nil
+   |               |            |
+  rose           violet     buttercup
+#+end_example
+
+Consing a new flower on to =bouquet= adds one cell at the front.  The
+old cells stay where they were, so =flowers= is still the same tail,
+now two cells in.
+
+#+begin_src emacs-lisp
+(setq bouquet (cons 'lily bouquet))
+(list bouquet flowers (eq (cdr (cdr bouquet)) flowers))
+#+end_src
+
+=car=, =cdr= and =cons= never change existing cells; they only read
+them or add new ones.  =setcar= and =setcdr= do change a cell, and
+every list that runs through that cell sees the change:
+
+#+begin_src emacs-lisp
+(let* ((tail (list 'violet 'buttercup))
+       (whole (cons 'rose tail)))
+  (setcar tail 'daisy)
+  whole)
+#+end_src
+
+Two lists built separately are never =eq=, even when they are =equal=:
+
+#+begin_src emacs-lisp
+(list (equal (list 'a 'b) (list 'a 'b))
+      (eq (list 'a 'b) (list 'a 'b)))
+#+end_src
+
+The empty list at the end of every chain is =nil=: the same object
+as =()=.
+
+#+begin_src emacs-lisp
+(list (eq '() nil) (cdr '(buttercup)))
+#+end_src
+
+* 9.1 Symbols as a Chest of Drawers
+Book: [[info:eintr#Symbols as Chest][Symbols as Chest]]
+
+A symbol is like a chest of drawers.  One drawer holds its name, one
+its value as a variable, one its function definition, and one its
+/property list/.  What each drawer really holds is an address: a map
+to where the thing is kept.  Changing one drawer leaves the others
+alone.
+
+There is a function for each drawer:
+
+#+begin_src emacs-lisp
+(list (symbol-name 'bouquet)
+      (symbol-value 'bouquet)
+      (fboundp 'bouquet))
+#+end_src
+
+=car= has a function but no value; =fill-column= the other way round.
+
+#+begin_src emacs-lisp
+(list (fboundp 'car) (boundp 'car)
+      (fboundp 'fill-column) (boundp 'fill-column))
+#+end_src
+
+The property drawer holds extra facts, set with =put= and read with
+=get=.  The book leaves property lists out; this is all you need
+here.
+
+#+begin_src emacs-lisp
+(put 'bouquet 'occasion 'birthday)
+(list (get 'bouquet 'occasion) (symbol-plist 'bouquet))
+#+end_src
+
+* Summary
+Book: [[info:eintr#List Implementation][List Implementation]]
+
+- A list is a chain of cons cells; each holds a car (the element) and
+  a cdr (the next cell, or =nil= at the end).
+- A variable set to a list holds the address of its first cell.
+- =cdr= returns an address further down the same chain; =cons= adds a
+  cell at the front.  Neither copies or changes the old cells.
+- =setcar= and =setcdr= change a cell, and every list that shares it
+  sees the change.
+- =eq= tests "same object"; =equal= tests "same contents".
+- A symbol has drawers for its name, value, function and properties.
+
+* Exercises
+Book: [[info:eintr#List Exercise][List Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+** Exercise 9.1: A dotted pair
+Write an expression whose value is a single cons cell with =rose= as
+its car and =thorn= as its cdr.
+
+#+NAME: ex-9.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "9.1")
+#+end_src
+
+** Exercise 9.2: Cell by cell
+Write an expression whose value is the list =(rose violet buttercup)=,
+built only with =cons=, quoted symbols and =nil=: no =list=, and no
+quoted list.
+
+#+NAME: ex-9.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "9.2")
+#+end_src
+
+** Exercise 9.3: Open the drawers
+Write a function =my-drawers= that takes a symbol and returns a list
+of three things: its name (a string), whether it has a value as a
+variable, and whether it has a function definition (each =t= or
+=nil=).  For example, =(my-drawers 'car)= is =("car" nil t)=.
+
+#+NAME: ex-9.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "9.3")
+#+end_src
+
+** Exercise 9.4: A fish among the flowers (from the book)
+Fill in the gaps (the =...=):
+1. Set =flowers= to a list of =violet= and =buttercup=.  Use =list=,
+   since this list is going to be changed.
+2. Cons two more flowers of your choice on to =flowers=, and set
+   =more-flowers= to the result.
+3. Set the car of =flowers= to a fish.
+
+Then, /before/ you run anything: what does =more-flowers= contain
+now?  Write your prediction as the quoted list at the end.  The check
+runs your code and compares.
+
+#+NAME: ex-9.4
+#+begin_src emacs-lisp
+(setq flowers ...)
+(setq more-flowers ...)
+...
+;; Your prediction of more-flowers:
+'(...)
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "9.4")
+#+end_src
+
+** Exercise 9.5: Change the second element
+Write a function =my-set-second= of a list and a new element.  It
+changes the list itself so its second element is the new one, and
+returns the list.  Anything else that shares those cells should see
+the change too.
+
+#+NAME: ex-9.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "9.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-9.1
+#+begin_src emacs-lisp
+(cons 'rose 'thorn)
+#+end_src
+
+#+NAME: answer-9.2
+#+begin_src emacs-lisp
+(cons 'rose (cons 'violet (cons 'buttercup nil)))
+#+end_src
+
+#+NAME: answer-9.3
+#+begin_src emacs-lisp
+(defun my-drawers (symbol)
+  "Return SYMBOL's name, whether it is bound, and whether it is fbound."
+  (list (symbol-name symbol) (boundp symbol) (fboundp symbol)))
+#+end_src
+
+#+NAME: answer-9.4
+#+begin_src emacs-lisp
+(setq flowers (list 'violet 'buttercup))
+(setq more-flowers (cons 'rose (cons 'lily flowers)))
+(setcar flowers 'trout)
+;; Your prediction of more-flowers:
+'(rose lily trout buttercup)
+#+end_src
+
+#+NAME: answer-9.5
+#+begin_src emacs-lisp
+(defun my-set-second (list new)
+  "Make NEW the second element of LIST, in place; return LIST."
+  (setcar (cdr list) new)
+  list)
+#+end_src

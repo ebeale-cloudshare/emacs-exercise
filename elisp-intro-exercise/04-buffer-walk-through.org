@@ -1,0 +1,394 @@
+#+TITLE: 4. A Few Buffer-Related Functions
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Buffer Walk Through][Buffer Walk Through]] (=C-c C-o= on a link opens the book there).
+
+This chapter reads real Emacs code: a /walk-through/.  You'll write a
+simple version of =beginning-of-buffer=, then open the actual source
+of =mark-whole-buffer= and =append-to-buffer= and take them apart.
+Along the way: =goto-char=, =push-mark=, =let*=, =set-buffer=,
+=get-buffer-create= and =insert-buffer-substring=.
+
+The example functions here start with =walk-=.  For the real ones,
+you'll open Emacs's own source: =M-x find-function= (or the
+=manual-= blocks, which you run by hand).  If Emacs says it can't
+find the source, your system may keep the =.el= files in a separate
+package (often called =emacs-el= or =emacs-lisp=).
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* 4.1 Finding More Information
+Book: [[info:eintr#Finding More][Finding More]]
+
+Three ways to learn about anything you meet in code:
+- =C-h f= (=describe-function=) shows a function's documentation, and
+  the file it's defined in.  =RET= on the file name opens the source
+  at the definition.  =C-h v= (=describe-variable=) does the same for
+  variables.
+- =M-.= (=xref-find-definitions=) jumps straight to the definition of
+  the name at point; =M-,= comes back.  In a Lisp buffer it works on
+  any function Emacs knows about.
+- =M-x find-function= asks for a function name and opens its source.
+
+The documentation is also a value you can get from Lisp:
+
+#+begin_src emacs-lisp
+(documentation 'goto-char)
+#+end_src
+
+And this block opens the =*Help*= buffer, as =C-h f goto-char RET=
+would:
+
+#+NAME: manual-describe-function
+#+begin_src emacs-lisp
+(describe-function 'goto-char)
+#+end_src
+
+Files of Lisp code are called /libraries/: =simple.el= has many basic
+editing commands, =help.el= the help commands, and so on.  =symbol-file=
+says which library defines a function:
+
+#+begin_src emacs-lisp
+(file-name-nondirectory (symbol-file 'mark-whole-buffer))
+#+end_src
+
+* 4.2 A Simplified beginning-of-buffer Definition
+Book: [[info:eintr#simplified-beginning-of-buffer][simplified-beginning-of-buffer]]
+
+=M-<= (=beginning-of-buffer=) takes you to the start of the buffer and
+sets the mark where you were, so =C-x C-x= can take you back.  A
+simple version needs three things: an =(interactive)= so it's a
+command, a =push-mark= to leave the mark at point, and a =goto-char=
+to move.
+
+#+begin_src emacs-lisp
+(defun walk-to-top ()
+  "Go to the start of the buffer, leaving the mark where point was."
+  (interactive)
+  (push-mark)
+  (goto-char (point-min)))
+#+end_src
+
+- The argument list is empty: the command needs nothing.
+- =(push-mark)= sets the mark at point.  The old mark isn't lost: it
+  goes on the mark ring.
+- =(goto-char POSITION)= moves point; =(point-min)= is the start (of
+  the visible part, if the buffer is narrowed).
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "Line one.\nLine two.")
+  (walk-to-top)
+  (list (point) (mark)))
+#+end_src
+
+Point is at 1, the mark at 20, where =insert= had left point.  Try it
+on a real buffer with =M-x walk-to-top=, then =C-x C-x=.
+
+* 4.3 The Definition of mark-whole-buffer
+Book: [[info:eintr#mark-whole-buffer][mark-whole-buffer]], [[info:eintr#mark-whole-buffer overview][mark-whole-buffer overview]], [[info:eintr#Body of mark-whole-buffer][Body of mark-whole-buffer]]
+
+=C-x h= (=mark-whole-buffer=) makes the whole buffer the region: point
+at the start, mark at the end.  Open the real thing:
+
+#+NAME: manual-find-mark-whole-buffer
+#+begin_src emacs-lisp
+(find-function 'mark-whole-buffer)
+#+end_src
+
+What you'll see, in order:
+- the usual =defun=, an empty argument list, and documentation that
+  warns: Lisp programs shouldn't use the mark, it's for people;
+- =(declare (interactive-only t))=, which says the same to the
+  byte compiler (newer than the book);
+- =(interactive)=, with no string: no arguments to fill in;
+- =(push-mark)=: remember where point was, like =walk-to-top=;
+- =(push-mark (point-max) nil t)=: set the mark at the end.  The =nil=
+  lets it say "Mark set"; the =t= /activates/ the mark, so with
+  Transient Mark mode on the region is highlighted;
+- a =goto-char= to the start.  It uses =(minibuffer-prompt-end)=
+  rather than =(point-min)=, so that in the minibuffer it stops after
+  the prompt; everywhere else the two are the same.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "All of this text.")
+  (goto-char 5)
+  (mark-whole-buffer)
+  (list (point) (mark)))
+#+end_src
+
+* 4.4 The Definition of append-to-buffer
+Book: [[info:eintr#append-to-buffer][append-to-buffer]], [[info:eintr#append-to-buffer overview][append-to-buffer overview]]
+
+=M-x append-to-buffer= copies the region into another buffer, at that
+buffer's point.  It's built on =insert-buffer-substring=, which copies
+part of /another/ buffer into the /current/ one: most of
+=append-to-buffer= is setting things up so that call works.
+
+#+NAME: manual-find-append-to-buffer
+#+begin_src emacs-lisp
+(find-function 'append-to-buffer)
+#+end_src
+
+From Lisp, it takes a buffer (or a buffer's name), and a start and end
+in the current buffer:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "Copy this part, not this.")
+  (append-to-buffer "*walk-target*" 1 15)
+  (prog1 (with-current-buffer "*walk-target*" (buffer-string))
+    (kill-buffer "*walk-target*")))
+#+end_src
+
+The documentation names the arguments in capitals, in the same order
+as the argument list, and says a name or a buffer will do.
+
+** The interactive expression
+Book: [[info:eintr#append interactive][append interactive]]
+
+Here =interactive= gets a Lisp list instead of a string: each item is
+evaluated, and the results become the arguments.
+- =(read-buffer "Append to buffer: " (other-buffer (current-buffer) t))=
+  asks for a buffer name.  The second argument is the default: the
+  most recent buffer other than this one (the =t= allows one that's
+  already visible).
+- =(region-beginning)= and =(region-end)= are the start and end of the
+  region.
+
+The letter-code version, ="BAppend to buffer: \nr"=, would do almost
+the same (=B= reads a buffer name, =r= the region), but its default
+buffer would skip visible buffers, which wasn't wanted.
+
+** The let* expression
+Book: [[info:eintr#append-to-buffer body][append-to-buffer body]], [[info:eintr#append save-excursion][append save-excursion]]
+
+The body starts by saving the current buffer as =oldbuf=:
+=insert-buffer-substring= copies /from/ a buffer into the current
+one, so once the code has moved to the target, it needs a way to name
+the buffer it came from.
+
+Today's version does that in a =let*=.  =let*= is like =let=, but
+binds its variables one at a time, so later values can use earlier
+variables.  =append-to= is the target buffer (=get-buffer-create=
+makes it if it doesn't exist), and the next line uses =append-to=
+already:
+
+#+begin_src emacs-lisp
+(let* ((width 4)
+       (area (* width width)))
+  area)
+#+end_src
+
+With plain =let=, all the values are worked out first, so =width=
+wouldn't exist yet:
+
+#+NAME: error-let-not-let-star
+#+begin_src emacs-lisp
+(let ((walk-width 4)
+      (walk-area (* walk-width walk-width)))
+  walk-area)
+#+end_src
+
+** save-excursion and changing buffer
+Then =save-excursion= wraps the work, so the current buffer and point
+come back afterwards.  The book's version, inside it, did
+=(set-buffer append-to)= and then
+=(insert-buffer-substring oldbuf start end)=.  Today's uses
+=with-current-buffer=, which is =set-buffer= with its own way back
+built in.  The rest keeps any window showing the target at the right
+place.
+
+The shape, which you'll see over and over:
+
+#+begin_example
+(let ((oldbuf (current-buffer)))      ; remember where we were
+  (save-excursion                     ; come back here afterwards
+    (set-buffer OTHER-BUFFER)         ; go to the target
+    (insert-buffer-substring oldbuf START END)))
+#+end_example
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "From the source buffer.")
+  (let ((oldbuf (current-buffer))
+        (target (get-buffer-create "*walk-target*")))
+    (save-excursion
+      (set-buffer target)
+      (insert-buffer-substring oldbuf 1 9))
+    (prog1 (list (buffer-name)
+                 (with-current-buffer target (buffer-string)))
+      (kill-buffer target))))
+#+end_src
+
+The first item shows that =save-excursion= brought us back to the
+temporary buffer.
+
+* Summary
+Book: [[info:eintr#Buffer Related Review][Buffer Related Review]]
+
+- =C-h f=, =C-h v=: documentation; =M-.= and =find-function=: source.
+- =push-mark= sets the mark (the old one goes on the mark ring);
+  =goto-char= moves point.
+- =let*= binds in order, so later variables can use earlier ones.
+- =set-buffer= changes which buffer Lisp works on, without touching
+  the windows; =save-excursion= brings back the buffer and point.
+- =get-buffer-create= finds or makes a buffer; =get-buffer= finds one
+  or returns =nil=.
+- =insert-buffer-substring= copies text from another buffer into this
+  one.
+
+* Exercises
+Book: [[info:eintr#Buffer Exercises][Buffer Exercises]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  Exercises 4.1 and 4.2 are the book's.
+
+The book's third exercise has nothing to check: find the source of
+=copy-to-buffer= (=M-.= or =M-x find-function=).  It's close to
+=append-to-buffer=, but it first erases the target buffer.  Its
+=interactive= is a letter-code string: which codes does it use?
+
+#+NAME: manual-find-copy-to-buffer
+#+begin_src emacs-lisp
+(find-function 'copy-to-buffer)
+#+end_src
+
+** Exercise 4.1: A simplified end-of-buffer
+Write a command =my-simplified-end-of-buffer=: it leaves the mark
+where point was and goes to the end of the buffer (of the visible
+part, if it's narrowed).
+
+#+NAME: ex-4.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "4.1")
+#+end_src
+
+** Exercise 4.2: Is there such a buffer?
+Write a function =my-report-buffer= that takes a buffer name and
+shows a message saying whether a buffer of that name exists.  Use
+=if= and =get-buffer=.  Both messages should include the name.  (Take
+care not to create the buffer!)
+
+#+NAME: ex-4.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "4.2")
+#+end_src
+
+** Exercise 4.3: The size of another buffer
+Write a function =my-size-of-buffer= that takes a buffer (or a
+buffer's name) and returns how many characters are in it.  Afterwards
+the current buffer, and point in it, must be as they were.
+
+#+NAME: ex-4.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "4.3")
+#+end_src
+
+** Exercise 4.4: Append at the end
+Write a function =my-append-region= with arguments BUFFER, START and
+END, like =append-to-buffer=, except that the text always goes at the
+/end/ of BUFFER, wherever its point is.  BUFFER may be a buffer or a
+name, and is created if it doesn't exist.  The current buffer and
+its point must not change.
+
+#+NAME: ex-4.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "4.4")
+#+end_src
+
+** Exercise 4.5: Append at the end, as a command
+Make =my-append-region= a command: it asks for the buffer (with
+=read-buffer=, or a letter code) and uses the region for START and
+END.  Write the whole =defun= again here.
+
+#+NAME: ex-4.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "4.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-4.1
+#+begin_src emacs-lisp
+(defun my-simplified-end-of-buffer ()
+  "Go to the end of the buffer, leaving the mark where point was."
+  (interactive)
+  (push-mark)
+  (goto-char (point-max)))
+#+end_src
+
+#+NAME: answer-4.2
+#+begin_src emacs-lisp
+(defun my-report-buffer (name)
+  "Say whether a buffer called NAME exists."
+  (if (get-buffer name)
+      (message "Buffer %s exists." name)
+    (message "There is no buffer called %s." name)))
+#+end_src
+
+#+NAME: answer-4.3
+#+begin_src emacs-lisp
+(defun my-size-of-buffer (buffer)
+  "Return the number of characters in BUFFER (a buffer or a name)."
+  (save-excursion
+    (set-buffer buffer)
+    (buffer-size)))
+#+end_src
+
+#+NAME: answer-4.4
+#+begin_src emacs-lisp
+(defun my-append-region (buffer start end)
+  "Copy the text from START to END to the end of BUFFER."
+  (let ((oldbuf (current-buffer)))
+    (save-excursion
+      (set-buffer (get-buffer-create buffer))
+      (goto-char (point-max))
+      (insert-buffer-substring oldbuf start end))))
+#+end_src
+
+#+NAME: answer-4.5
+#+begin_src emacs-lisp
+(defun my-append-region (buffer start end)
+  "Copy the region to the end of BUFFER.
+From Lisp, give BUFFER (a buffer or a name), START and END."
+  (interactive
+   (list (read-buffer "Append to end of buffer: "
+                      (other-buffer (current-buffer) t))
+         (region-beginning) (region-end)))
+  (let ((oldbuf (current-buffer)))
+    (save-excursion
+      (set-buffer (get-buffer-create buffer))
+      (goto-char (point-max))
+      (insert-buffer-substring oldbuf start end))))
+#+end_src

@@ -1,0 +1,438 @@
+#+TITLE: 17. Debugging
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Debugging][Debugging]]
+
+Emacs has two debuggers.  =debug= is built in and always ready: it
+shows a /backtrace/, the chain of calls that led to an error, and can
+step through code one expression at a time.  /Edebug/ works on the
+source itself: you /instrument/ a function first, then walk through it
+with the cursor moving over the code.
+
+The debuggers are interactive, so most of this chapter is things to
+try by hand.  Blocks named =manual-...= are for that: run them
+yourself, then press =q= to leave the debugger.  The checked
+exercises at the end are about finding and fixing bugs, starting the
+debugger from code, and catching errors with =condition-case=.
+
+Running a block works as before: =C-c C-c= runs the whole block,
+=C-x C-e= after a closing parenthesis runs one expression.
+
+* 17.1 debug
+Book: [[info:eintr#debug][debug]]
+
+Here is a function meant to add up the numbers from 1 to =number=,
+with a typing mistake: =1== where =1-= was meant.  Defining it works
+fine; Lisp only notices when the bad line runs.
+
+#+begin_src emacs-lisp
+(defun dbg-triangle-bugged (number)
+  "Add up the numbers 1 to NUMBER (with a bug)."
+  (let ((total 0))
+    (while (> number 0)
+      (setq total (+ total number))
+      (setq number (1= number)))        ; the bug
+    total))
+#+end_src
+
+Calling it signals =void-function=: there is no function named =1==.
+
+#+NAME: error-triangle-bugged
+#+begin_src emacs-lisp
+(dbg-triangle-bugged 4)
+#+end_src
+
+Run the next block with =C-x C-e= after its closing parenthesis
+rather than =C-c C-c=: =C-x C-e= opens the debugger on an error and
+shows a =*Backtrace*= buffer.
+
+#+NAME: manual-backtrace
+#+begin_src emacs-lisp
+(dbg-triangle-bugged 4)
+#+end_src
+
+Read a backtrace from the bottom up.  The bottom lines are how the
+call started (your =C-x C-e=), then comes =dbg-triangle-bugged(4)=,
+then the =let=, the =while=, the =setq=, and at the top the
+expression that failed, =(1= number)=, with the error on the first
+line.  Often that first line is all you need.  Press =q= to leave.
+
+You can turn the debugger on for every error with =M-x
+toggle-debug-on-error=, which sets the variable =debug-on-error=.
+
+* 17.2 debug-on-entry
+Book: [[info:eintr#debug-on-entry][debug-on-entry]]
+
+You don't have to wait for an error.  =M-x debug-on-entry= names a
+function; the debugger then starts every time that function is
+called, bug or no bug.  In the =*Backtrace*= buffer, =d= evaluates
+one more step and shows it, =c= carries on to the next stop, and =q=
+stops the whole thing.  =debug-on-entry= stays on until you call
+=cancel-debug-on-entry=.
+
+Try it: run these three blocks in order.  In the backtrace, press =d=
+slowly and watch the expressions pile up until =(1= number)= fails.
+
+#+NAME: manual-debug-on-entry
+#+begin_src emacs-lisp
+(debug-on-entry 'dbg-triangle-bugged)
+#+end_src
+
+#+NAME: manual-debug-on-entry-call
+#+begin_src emacs-lisp
+(dbg-triangle-bugged 5)
+#+end_src
+
+#+NAME: manual-cancel-debug-on-entry
+#+begin_src emacs-lisp
+(cancel-debug-on-entry 'dbg-triangle-bugged)
+#+end_src
+
+=(debug--function-list)= lists the functions with =debug-on-entry=
+on.  (The two dashes mark it as an internal helper of the =debug=
+library, which =require= loads.)
+
+#+begin_src emacs-lisp
+(require 'debug)
+(debug--function-list)
+#+end_src
+
+* 17.3 debug-on-quit and (debug)
+Book: [[info:eintr#debug-on-quit][debug-on-quit]]
+
+Two more ways in.  If =debug-on-quit= is =t=, pressing =C-g= opens
+the debugger where the code was, instead of just stopping it: the way
+to find out where an endless loop is stuck.
+
+#+begin_src emacs-lisp
+debug-on-quit
+#+end_src
+
+Try it: run this, wait a moment, and press =C-g=.  The backtrace
+shows the =while= that never ends.
+
+#+NAME: manual-debug-on-quit
+#+begin_src emacs-lisp
+(let ((debug-on-quit t)
+      (n 0))
+  (while t
+    (setq n (1+ n))))
+#+end_src
+
+Or put =(debug)= in your code: when Lisp reaches it, the debugger
+starts.  It is a breakpoint written by hand.
+
+#+begin_src emacs-lisp
+(defun dbg-triangle-stop (number)
+  "Add up the numbers 1 to NUMBER, stopping each time round."
+  (let ((total 0))
+    (while (> number 0)
+      (setq total (+ total number))
+      (debug)                           ; stop here
+      (setq number (1- number)))
+    total))
+#+end_src
+
+Try it: in the backtrace, =c= goes on to the next stop, and =e= reads
+an expression and evaluates it right there, so =e total RET= shows
+the running total.
+
+#+NAME: manual-debug-call
+#+begin_src emacs-lisp
+(dbg-triangle-stop 3)
+#+end_src
+
+* 17.4 Edebug
+Book: [[info:eintr#edebug][edebug]]
+
+Edebug shows the source while it runs it.  First you instrument a
+function: evaluate its definition with =C-u C-M-x= (=eval-defun= with
+a prefix argument) or =M-x edebug-defun= instead of =C-x C-e=.  The
+next call stops at the start of the function, with an arrow at the
+line and point on the next expression.
+
+Here is a recursive version with the same typing mistake:
+
+#+begin_src emacs-lisp
+(defun dbg-triangle-recursively-bugged (number)
+  "Add up the numbers 1 to NUMBER, recursively (with a bug)."
+  (if (= number 1)
+      1
+    (+ number
+       (dbg-triangle-recursively-bugged
+        (1= number)))))                 ; the bug
+#+end_src
+
+Try it:
+
+1. Put the cursor in the block above and press =C-c '= to edit it in
+   an Emacs Lisp buffer.
+2. Press =C-u C-M-x= there.  The echo area says the function is
+   instrumented.
+3. Come back with =C-c '= and run the block below.
+4. Press =SPC= over and over.  Each expression's value shows in the
+   echo area (=Result: 3=...).  At =(1= number)= you get the error.
+5. Press =q= to leave Edebug.  To remove the instrumenting, evaluate
+   the definition again normally (=C-c C-c= on its block).
+
+#+NAME: manual-edebug-call
+#+begin_src emacs-lisp
+(dbg-triangle-recursively-bugged 3)
+#+end_src
+
+Useful keys inside Edebug: =SPC= step, =n= next expression, =g= go
+until a breakpoint, =b= set a breakpoint at point, =h= go to point,
+=t= trace (step on its own, slowly), =T= trace fast, =e= evaluate an
+expression, =?= list all keys.  =C-x X= is the prefix for Edebug
+commands from other buffers.
+
+* 17.5 Debugging Exercises
+Book: [[info:eintr#Debugging Exercises][Debugging Exercises]]
+
+The book's exercises are all hands-on.  They use its
+=count-words-example= command; here is our own word counter to use
+instead:
+
+#+begin_src emacs-lisp
+(defun dbg-count-words (start end)
+  "Show how many words are in the region from START to END."
+  (interactive "r")
+  (let ((count 0))
+    (save-excursion
+      (goto-char start)
+      (while (and (< (point) end)
+                  (re-search-forward "\\w+" end t))
+        (setq count (1+ count))))
+    (message "The region has %d word%s."
+             count (if (= count 1) "" "s"))
+    count))
+
+(with-temp-buffer
+  (insert "two words")
+  (dbg-count-words (point-min) (point-max)))
+#+end_src
+
+Try them:
+
+- Turn on =debug-on-entry= for =dbg-count-words=, mark a region of
+  two words and run =M-x dbg-count-words=.  Press =d= until it is
+  done (it takes a while).  Is anything run after the command
+  finishes?  (Look for =post-command-hook= in the backtrace.)  Then
+  cancel =debug-on-entry=.
+- Instrument =dbg-count-words= for Edebug (=C-c '= on its block, then
+  =C-u C-M-x=) and step through a run with =SPC=.
+- While in Edebug, press =?= to see all its commands.
+- Press =p= (=edebug-bounce-point=) to see where in the region the
+  function has got to.
+- Move point further down the function and press =h= to run until
+  there.
+- Press =t= to let Edebug step on its own; =T= does it fast.
+- Set a breakpoint with =b= on a line in the loop, then press =t= or
+  =g= and watch it stop there.
+
+Re-evaluate the definition normally when you are done.
+
+* Summary
+Book: [[info:eintr#Debugging][Debugging]]
+
+- An error opens a =*Backtrace*= when debugging is on: read it from
+  the bottom; the top line is the error.
+- =debug-on-entry= stops when a function is called;
+  =cancel-debug-on-entry= turns that off.
+- =debug-on-quit= makes =C-g= open the debugger; =(debug)= in code
+  is a breakpoint by hand.
+- Edebug steps through instrumented source: =C-u C-M-x= to
+  instrument, =SPC= to step, =q= to quit.
+- =condition-case= catches errors so a program can handle them
+  itself.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what
+is still wrong.  The hands-on exercises from the book are in 17.5
+above.
+
+** Exercise 17.1: Fix the triangle
+This function has the book's bug.  Find it (run the check, or call
+the function with =C-x C-e=, and read the error), fix it, and run the
+check again.
+
+#+NAME: ex-17.1
+#+begin_src emacs-lisp
+(defun my-debug-triangle (number)
+  "Add up the numbers 1 to NUMBER."
+  (let ((total 0))
+    (while (> number 0)
+      (setq total (+ total number))
+      (setq number (1= number)))
+    total))
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "17.1")
+#+end_src
+
+** Exercise 17.2: Off by one
+=my-debug-sum-first= should add up the first N numbers of a list (all
+of them if the list is shorter).  It signals no error, but its answers
+are wrong.  Call it on a few inputs, or step through it with Edebug,
+to see why; then fix it.
+
+#+NAME: ex-17.2
+#+begin_src emacs-lisp
+(defun my-debug-sum-first (n list)
+  "Add up the first N numbers in LIST."
+  (let ((total 0)
+        (count 1))
+    (while (and list (< count n))
+      (setq total (+ total (car list)))
+      (setq list (cdr list))
+      (setq count (1+ count)))
+    total))
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "17.2")
+#+end_src
+
+** Exercise 17.3: A breakpoint by hand
+Add a =(debug)= call to =my-debug-walk= so that the debugger starts
+once each time round the loop, and nowhere else.  (The check replaces
+=debug= with a counter, so no debugger opens while it runs.)
+
+#+NAME: ex-17.3
+#+begin_src emacs-lisp
+(defun my-debug-walk (numbers)
+  "Add up NUMBERS."
+  (let ((total 0))
+    (while numbers
+      (setq total (+ total (car numbers)))
+      (setq numbers (cdr numbers)))
+    total))
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "17.3")
+#+end_src
+
+** Exercise 17.4: Catch a division by zero
+Write =my-debug-safe-div=: given A and B, it returns =(/ A B)=, but
+when that signals =arith-error= (whole numbers divided by zero) it
+returns the symbol =div-by-zero=, and for any other error it returns
+=nil=.  Use =condition-case=.
+
+#+NAME: ex-17.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "17.4")
+#+end_src
+
+** Exercise 17.5: Try and report
+Write =my-debug-try=: it calls a function with some arguments,
+=(my-debug-try FN ARG...)=, and returns =(ok . VALUE)= if the call
+worked, or =(error . MESSAGE)= if it signalled an error, where MESSAGE
+is the error's text as =error-message-string= gives it.  So
+=(my-debug-try #'+ 1 2)= gives =(ok . 3)= and =(my-debug-try #'error
+"Boom")= gives =(error . "Boom")=.
+
+#+NAME: ex-17.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "17.5")
+#+end_src
+
+** Exercise 17.6: Toggle debug-on-entry
+Write =my-debug-toggle-entry=: given a function name, it turns
+=debug-on-entry= on for that function if it is off, and off if it is
+on.  It returns =t= if it is now on and =nil= if it is now off.
+=(debug--function-list)= tells you which functions have it on.
+
+#+NAME: ex-17.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "17.6")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-17.1
+#+begin_src emacs-lisp
+(defun my-debug-triangle (number)
+  "Add up the numbers 1 to NUMBER."
+  (let ((total 0))
+    (while (> number 0)
+      (setq total (+ total number))
+      (setq number (1- number)))
+    total))
+#+end_src
+
+#+NAME: answer-17.2
+#+begin_src emacs-lisp
+(defun my-debug-sum-first (n list)
+  "Add up the first N numbers in LIST."
+  (let ((total 0)
+        (count 0))
+    (while (and list (< count n))
+      (setq total (+ total (car list)))
+      (setq list (cdr list))
+      (setq count (1+ count)))
+    total))
+#+end_src
+
+#+NAME: answer-17.3
+#+begin_src emacs-lisp
+(defun my-debug-walk (numbers)
+  "Add up NUMBERS."
+  (let ((total 0))
+    (while numbers
+      (debug)
+      (setq total (+ total (car numbers)))
+      (setq numbers (cdr numbers)))
+    total))
+#+end_src
+
+#+NAME: answer-17.4
+#+begin_src emacs-lisp
+(defun my-debug-safe-div (a b)
+  "Divide A by B; `div-by-zero' if B is 0, nil on other errors."
+  (condition-case nil
+      (/ a b)
+    (arith-error 'div-by-zero)
+    (error nil)))
+#+end_src
+
+#+NAME: answer-17.5
+#+begin_src emacs-lisp
+(defun my-debug-try (fn &rest args)
+  "Call FN with ARGS: (ok . VALUE), or (error . MESSAGE)."
+  (condition-case err
+      (cons 'ok (apply fn args))
+    (error (cons 'error (error-message-string err)))))
+#+end_src
+
+#+NAME: answer-17.6
+#+begin_src emacs-lisp
+(defun my-debug-toggle-entry (fn)
+  "Turn `debug-on-entry' for FN on or off; t if it is now on."
+  (require 'debug)
+  (if (memq fn (debug--function-list))
+      (progn (cancel-debug-on-entry fn) nil)
+    (debug-on-entry fn)
+    t))
+#+end_src

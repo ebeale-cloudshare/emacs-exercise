@@ -1,0 +1,326 @@
+#+TITLE: 6. Narrowing and Widening
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Narrowing & Widening][Narrowing & Widening]], [[info:eintr#Narrowing advantages][Narrowing advantages]] (=C-c C-o= on a link opens the book there).
+
+/Narrowing/ hides all of a buffer except one part.  The rest is still
+there, but searching, replacing, moving and even Lisp code act as if
+it weren't.  /Widening/ shows the whole buffer again.  This chapter is
+about narrowing from Lisp: how a function can narrow for its own
+purposes, or look past the user's narrowing, and leave things as they
+were.
+
+Try it, by hand, in this file:
+- =C-x n s= (Org's =org-narrow-to-subtree=) narrows to the heading
+  you are in.  The other headings vanish; =M-<= and =M->= stop at the
+  edges of this one.
+- =C-x n w= (=widen=) brings everything back.
+- =C-x n n= (=narrow-to-region=) narrows to the region.  Emacs asks
+  you to confirm the first time, since narrowing has scared many a
+  newcomer into thinking text was lost.  =undo= doesn't widen; only
+  =C-x n w= does.
+
+As before, =C-c C-c= runs a block and =C-x C-e= after a closing
+parenthesis evaluates one expression.  The examples narrow scratch
+buffers, never this file.  The exercises are at the end.
+
+* 6.1 The save-restriction Special Form
+Book: [[info:eintr#save-restriction][save-restriction]]
+
+=narrow-to-region= takes two positions.  Afterwards, =point-min= and
+=point-max= are the edges of the narrowed part (the /accessible/
+part), and =buffer-string= returns only that part.  =buffer-size= still
+counts the whole buffer.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "first line\nsecond line\nthird line\n")
+  (narrow-to-region 12 23)
+  (list (buffer-string) (point-min) (point-max) (buffer-size)))
+#+end_src
+
+Searches can't see outside the narrowed part either:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "first line\nsecond line\nthird line\n")
+  (narrow-to-region 12 23)
+  (goto-char (point-min))
+  (list (search-forward "second" nil t)
+        (search-forward "third" nil t)))
+#+end_src
+
+A function that changes the narrowing should put it back afterwards.
+=save-restriction= does that: it remembers the current narrowing (or
+its absence), runs its body, then restores it, even if the body
+signals an error.  Here the body widens, and the old narrowing comes
+back when it ends.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "first line\nsecond line\nthird line\n")
+  (narrow-to-region 12 23)
+  (list :inside (save-restriction
+                  (widen)
+                  (buffer-string))
+        :after (buffer-string)))
+#+end_src
+
+It works the other way too: narrowing inside =save-restriction= ends
+when the body does.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "first line\nsecond line\nthird line\n")
+  (list :inside (save-restriction
+                  (narrow-to-region 1 6)
+                  (buffer-string))
+        :after (buffer-size)))
+#+end_src
+
+=save-restriction= keeps the narrowing but not point;
+=save-excursion= keeps point and the current buffer but not the
+narrowing.  Code that needs both usually writes
+=(save-excursion (save-restriction ...))=, with =save-excursion=
+outside: if the body switches buffers, =save-excursion= brings you
+back to the buffer whose narrowing was saved.  When the body must
+widen first and then move about, =(save-restriction (widen)
+(save-excursion ...))= is also common.
+
+* 6.2 what-line
+Book: [[info:eintr#what-line][what-line]]
+
+=M-x what-line= shows the number of the line point is on.  Try it
+here, then narrow (=C-x n s=), try it again, and widen (=C-x n w=):
+in a narrowed buffer it shows both the real line number and the line
+number within the narrowed part.
+
+The book reads an early version of the command: it widened inside
+=save-restriction=, went to the start of the line inside
+=save-excursion=, and counted the lines from the start of the buffer.
+The version in your Emacs is longer; open it:
+
+#+NAME: manual-find-what-line
+#+begin_src emacs-lisp
+(find-function 'what-line)
+#+end_src
+
+What to notice in it:
+- =line-number-at-pos= gives the line number of point, counted from
+  the start of the /accessible/ part.
+- When =(point-min)= is 1, the buffer isn't narrowed (at least not at
+  the front), so that number is the answer.
+- Otherwise it widens, inside =save-excursion= and
+  =save-restriction=, to find which real line the narrowed part
+  starts on, and adds the two.
+
+Behind both versions is =count-lines=, which counts the lines between
+two positions.  The old version counted from the start of the buffer
+up to the start of the current line, then added one (=1+=), because
+the first line has no lines before it.  Narrowing changes what
+=count-lines= can see:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "one\ntwo\nthree\nfour\nfive\n")
+  (goto-char 16)                        ; in "four"
+  (narrow-to-region 9 25)               ; "three" to the end
+  (list :narrowed (1+ (count-lines (point-min)
+                                   (line-beginning-position)))
+        :widened (save-restriction
+                   (widen)
+                   (1+ (count-lines (point-min)
+                                    (line-beginning-position))))))
+#+end_src
+
+* Summary
+Book: [[info:eintr#Narrowing & Widening][Narrowing & Widening]]
+
+- =narrow-to-region= limits the buffer to a part; =widen= removes the
+  limit.  =C-x n n= and =C-x n w= do it by hand; in Org, =C-x n s=
+  narrows to a subtree.
+- =point-min= and =point-max= are the edges of the accessible part;
+  =buffer-size= counts the whole buffer.
+- =save-restriction= restores the narrowing after its body;
+  =save-excursion= restores point and the current buffer.  Together:
+  =(save-excursion (save-restriction ...))=.
+- =count-lines= counts the lines between two positions;
+  =line-number-at-pos= gives point's line number.
+
+* Exercises
+Book: [[info:eintr#narrow Exercise][narrow Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+The checks call your functions in scratch buffers, narrowed in
+various ways.  Unless an exercise says otherwise, your function must
+leave point and the narrowing as it found them.
+
+** Exercise 6.1: How much can you see?
+Define =(my-accessible-size)=: the number of characters in the
+accessible part of the current buffer.
+
+#+NAME: ex-6.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "6.1")
+#+end_src
+
+** Exercise 6.2: Narrow to this line
+Define a command =my-narrow-to-line= that narrows the buffer to the
+line point is on, from its start to its end (not counting the
+newline).  This one leaves the narrowing on, of course; point stays
+where it was.
+
+#+NAME: ex-6.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "6.2")
+#+end_src
+
+** Exercise 6.3: Count every line
+Define =(my-count-all-lines)=: the number of lines in the whole buffer
+(as =count-lines= counts them from its start to its end), even when
+the buffer is narrowed.
+
+#+NAME: ex-6.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "6.3")
+#+end_src
+
+** Exercise 6.4: The real line number
+Define =(my-line-number)=: the number of the line point is on,
+counting from the true start of the buffer (the first line is 1),
+even when the buffer is narrowed.  Return the number; no message
+needed.
+
+#+NAME: ex-6.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "6.4")
+#+end_src
+
+** Exercise 6.5: The first 60 characters (from the book)
+Define =(my-show-start)=, which shows the first 60 characters of the
+buffer in the echo area, even when the buffer is narrowed to a later
+part.  It must leave point, the mark and the narrowing as they were.
+If the buffer is shorter than 60 characters, show all of it.
+
+Things to look up with =C-h f=: =buffer-substring=,
+=buffer-substring-no-properties=, =min=.  And a question from the
+book: do you really need =goto-char= or =point-min=?
+
+One trap: =message= treats its first argument as a format, so text
+with a =%= in it would go wrong.  Use =(message "%s" text)=.
+
+#+NAME: ex-6.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "6.5")
+#+end_src
+
+** Exercise 6.6: Search the whole buffer
+Define =(my-find-anywhere STRING)=.  It returns the position where
+=STRING= first occurs in the whole buffer, counting from the very
+start, even when that is outside the narrowed part.  That is the
+position of the first character of the match.  If there is no match,
+it returns =nil=.
+
+=search-forward= (the book meets it properly in chapter 8) moves past
+the next match; with =nil t= as its last two arguments it returns
+=nil= instead of signalling an error when there is none.  After a
+successful search, =(match-beginning 0)= is where the match started.
+
+#+NAME: ex-6.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "6.6")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-6.1
+#+begin_src emacs-lisp
+(defun my-accessible-size ()
+  "The number of characters in the accessible part of the buffer."
+  (- (point-max) (point-min)))
+#+end_src
+
+#+NAME: answer-6.2
+#+begin_src emacs-lisp
+(defun my-narrow-to-line ()
+  "Narrow the buffer to the current line."
+  (interactive)
+  (narrow-to-region (line-beginning-position) (line-end-position)))
+#+end_src
+
+#+NAME: answer-6.3
+#+begin_src emacs-lisp
+(defun my-count-all-lines ()
+  "The number of lines in the whole buffer."
+  (save-restriction
+    (widen)
+    (count-lines (point-min) (point-max))))
+#+end_src
+
+#+NAME: answer-6.4
+#+begin_src emacs-lisp
+(defun my-line-number ()
+  "The line number of point, counted from the start of the buffer."
+  (save-restriction
+    (widen)
+    (save-excursion
+      (beginning-of-line)
+      (1+ (count-lines 1 (point))))))
+#+end_src
+
+#+NAME: answer-6.5
+#+begin_src emacs-lisp
+(defun my-show-start ()
+  "Show the first 60 characters of the buffer, even if narrowed."
+  (interactive)
+  (save-restriction
+    (widen)
+    (message "%s" (buffer-substring-no-properties
+                   1 (min 61 (point-max))))))
+#+end_src
+
+#+NAME: answer-6.6
+#+begin_src emacs-lisp
+(defun my-find-anywhere (string)
+  "Where STRING first occurs in the whole buffer, or nil."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (when (search-forward string nil t)
+        (match-beginning 0)))))
+#+end_src

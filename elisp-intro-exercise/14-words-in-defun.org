@@ -1,0 +1,776 @@
+#+TITLE: 14. Counting Words in a defun
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Words in a defun][Words in a defun]] (=C-c C-o= on a link opens the book there), [[info:eintr#Divide and Conquer][Divide and Conquer]]
+
+The book sets itself a question: how long is a typical Lisp function?
+To answer it, we count the words and symbols in every function
+definition in a set of files, and then show how many definitions fall
+into each band of lengths (0 to 9, 10 to 19, and so on).  The next
+chapter draws that as a graph.
+
+The job is too big to write in one go, so it is split into small
+steps, each a function of its own:
+1. count the words and symbols in one definition;
+2. list those counts for every definition in one file;
+3. do the same for many files, and find the files;
+4. turn the long list of counts into a count per band of lengths.
+
+The book runs this on Emacs's own source files.  Here we use a few
+small sample files in the folder [[file:data/14/][data/14/]], next to this file, so
+the answers are small and always the same.  The blocks name them
+relative to this chapter's folder, which is where Org runs them.
+
+Two ways to run code here:
+- =C-c C-c= with the cursor in a block runs the whole block and shows
+  its value under it, after =#+RESULTS:=.
+- =C-x C-e= right after a closing parenthesis evaluates just that one
+  expression and shows the value in the echo area.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.  Run the
+example blocks in order as you read: later ones use functions that
+earlier ones define.
+
+* 14.1 What to Count?
+Book: [[info:eintr#Words and Symbols][Words and Symbols]]
+
+In Lisp code, most "words" are really symbols: =defun=, the function's
+name, its arguments.  This definition has ten words and symbols:
+=defun=, =multiply-by-seven=, =number=, =Multiply=, =NUMBER=, =by=,
+=seven=, =*=, =7= and =number= again.
+
+#+begin_example
+(defun multiply-by-seven (number)
+  "Multiply NUMBER by seven."
+  (* 7 number))
+#+end_example
+
+A plain word counter gets this wrong.  It moves from word to word with
+the regexp =\\w+\\W*= (some word characters, then some non-word ones),
+and a hyphen is not a word character, so =multiply-by-seven= counts as
+three words, while =*= is not counted at all.  Here is that count: 11,
+not 10.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (set-syntax-table emacs-lisp-mode-syntax-table)
+  (insert "(defun multiply-by-seven (number)
+  \"Multiply NUMBER by seven.\"
+  (* 7 number))")
+  (goto-char (point-min))
+  (let ((count 0))
+    (while (re-search-forward "\\w+\\W*" nil t)
+      (setq count (1+ count)))
+    count))
+#+end_src
+
+* 14.2 What Is a Word or a Symbol?
+Book: [[info:eintr#Syntax][Syntax]]
+
+Every buffer has a /syntax table/ that puts each character in a
+/syntax class/: word characters, symbol characters, punctuation,
+whitespace, parentheses, and so on.  =char-syntax= tells you the class
+of one character, as a character: =?w= for a word character, =?_= for
+a symbol character.  In Emacs Lisp code, letters are word characters,
+while =-= and =*= are symbol characters (part of a symbol's name but
+not of a word).
+
+#+begin_src emacs-lisp
+(with-syntax-table emacs-lisp-mode-syntax-table
+  (list (string (char-syntax ?a))
+        (string (char-syntax ?-))
+        (string (char-syntax ?*))
+        (string (char-syntax ?\())))
+#+end_src
+
+In a regexp, =\\w= matches a word character and =\\s_= a symbol
+character.  So a regexp for "a word or a symbol" is: one or more
+characters that are either, =\\(\\w\\|\\s_\\)+=.  To step over one
+item at a time, it also has to eat whatever follows: anything that
+isn't whitespace (closing parentheses, a full stop), then the
+whitespace itself.  The book's regexp is:
+
+#+begin_example
+"\\(\\w\\|\\s_\\)+[^ \t\n]*[ \t\n]*"
+#+end_example
+
+(A first try such as =\\(\\W\\|\\S_\\)*= for the second part fails:
+every character is either not a word character or not a symbol
+character, so it matches everything.)
+
+With this regexp the count is right: 10.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (set-syntax-table emacs-lisp-mode-syntax-table)
+  (insert "(defun multiply-by-seven (number)
+  \"Multiply NUMBER by seven.\"
+  (* 7 number))")
+  (goto-char (point-min))
+  (let ((count 0))
+    (while (re-search-forward "\\(\\w\\|\\s_\\)+[^ \t\n]*[ \t\n]*"
+                              nil t)
+      (setq count (1+ count)))
+    count))
+#+end_src
+
+The syntax table matters: the same text in a buffer with the standard
+syntax table can give a different count.  That is why these examples
+set =emacs-lisp-mode-syntax-table= in their temporary buffers.
+
+* 14.3 Counting the Words in One Definition
+Book: [[info:eintr#count-words-in-defun][count-words-in-defun]]
+
+Now make that a function that counts the definition point is in.  It
+needs three things: where the definition starts, where it ends, and a
+loop that counts matches between the two.
+
+- =end-of-defun= moves to the end of the current definition (or the
+  next one, if point is between definitions).
+- =beginning-of-defun= moves back to the start of a definition: an
+  open parenthesis at the start of a line.
+
+This version goes to the end first and then back to the start, so it
+also works when point is right on the opening parenthesis.  It counts
+in a =save-excursion=, so point stays where it was, and it returns the
+count rather than showing it: it will be a part of bigger programs.
+
+#+begin_src emacs-lisp
+(defconst dw-regexp "\\(\\w\\|\\s_\\)+[^ \t\n]*[ \t\n]*"
+  "Regexp matching one word or symbol and what follows it.")
+
+(defun dw-count-in-defun ()
+  "Return the number of words and symbols in the defun at point."
+  (save-excursion
+    (end-of-defun)
+    (let ((end (point))
+          (count 0))
+      (beginning-of-defun)
+      (while (re-search-forward dw-regexp end t)
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+Try it on two definitions, with point inside the second one.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (set-syntax-table emacs-lisp-mode-syntax-table)
+  (insert "(defun multiply-by-seven (number)
+  \"Multiply NUMBER by seven.\"
+  (* 7 number))
+
+(defun add-two (n)
+  (+ n 2))
+")
+  (goto-char (point-max))
+  (search-backward "(+ n")
+  (dw-count-in-defun))
+#+end_src
+
+To use it by hand, wrap it in a command that reports the count.
+
+#+begin_src emacs-lisp
+(defun dw-report-defun ()
+  "Show how many words and symbols the defun at point has."
+  (interactive)
+  (let ((n (dw-count-in-defun)))
+    (message "This definition has %d word%s or symbol%s."
+             n (if (= n 1) "" "s") (if (= n 1) "" "s"))))
+#+end_src
+
+Try it: open the sample file with the block below (or =C-c C-o= on
+[[file:data/14/shapes.el][data/14/shapes.el]]), put the cursor inside a definition, and type
+=M-x dw-report-defun=.  The book binds its command to =C-c ==; you can
+too, with =(keymap-global-set "C-c =" #'dw-report-defun)=.
+
+#+NAME: manual-open-shapes
+#+begin_src emacs-lisp
+(find-file-other-window (expand-file-name "data/14/shapes.el"))
+#+end_src
+
+* 14.4 Several Definitions in a File
+Book: [[info:eintr#Several defuns][Several defuns]]
+
+To count every definition in a file, go to the start and search for
+each line that begins with =(defun=.  Each successful search leaves
+point just inside a definition, so =dw-count-in-defun= counts that one.
+The search is the loop's test: when there are no more definitions it
+fails, returns =nil=, and the loop ends.  Here it is on a string, in a
+temporary buffer.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (set-syntax-table emacs-lisp-mode-syntax-table)
+  (insert "(defun one () 1)
+
+(defvar not-a-function 2)
+
+(defun three (x)
+  \"Return X times three.\"
+  (* 3 x))
+")
+  (goto-char (point-min))
+  (let (lengths)
+    (while (re-search-forward "^(defun" nil t)
+      (setq lengths (cons (dw-count-in-defun) lengths)))
+    lengths))
+#+end_src
+
+Because =cons= adds to the front, the list comes out backwards: the
+last definition first.  =nreverse= puts it right when you need that.
+
+* 14.5 Finding a File
+Book: [[info:eintr#Find a File][Find a File]]
+
+=C-x C-f= (=find-file=) reads a file into a buffer and then shows that
+buffer.  A program that only wants to read the file doesn't want the
+second part.  Have a look at how =find-file= does it:
+
+#+NAME: manual-find-file-source
+#+begin_src emacs-lisp
+(find-function 'find-file)
+#+end_src
+
+Under the wildcard handling, the work is done by
+=find-file-noselect=, which reads the file into a buffer (or finds the
+buffer already visiting it) and returns that buffer without showing
+it; =find-file= then shows it with =switch-to-buffer=.  A program can
+instead make the buffer current with =set-buffer= (or
+=with-current-buffer=), which changes where the code works but not
+what is on the screen.
+
+#+begin_src emacs-lisp
+(let* ((file (expand-file-name "data/14/shapes.el"))
+       (already (get-file-buffer file))
+       (buffer (find-file-noselect file)))
+  (prog1 (with-current-buffer buffer
+           (list (buffer-name) major-mode
+                 (count-lines (point-min) (point-max))))
+    ;; Close it again, unless you had it open before.
+    (unless already (kill-buffer buffer))))
+#+end_src
+
+Another way, when you only need the text: =insert-file-contents=
+copies a file into the current buffer.  In a =with-temp-buffer= there
+is nothing to clean up afterwards; but the buffer is in Fundamental
+mode, so set the Emacs Lisp syntax table yourself.
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert-file-contents (expand-file-name "data/14/shapes.el"))
+  (set-syntax-table emacs-lisp-mode-syntax-table)
+  (count-lines (point-min) (point-max)))
+#+end_src
+
+* 14.6 The Lengths in One File
+Book: [[info:eintr#lengths-list-file][lengths-list-file]]
+
+Put the pieces together: read the file, start at the top, and collect
+a count for each definition.  The book's =lengths-list-file= uses
+=find-file-noselect=, makes the buffer read-only (just in case),
+widens it, and kills it at the end.  This version reads the file into
+a temporary buffer instead, which needs none of that care, and returns
+the lengths in the order the definitions appear in the file.
+
+#+begin_src emacs-lisp
+(defun dw-lengths-in-file (file)
+  "Return the length of each defun in FILE, in file order.
+A length is the number of words and symbols in the definition."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (set-syntax-table emacs-lisp-mode-syntax-table)
+    (let (lengths)
+      (while (re-search-forward "^(defun" nil t)
+        (setq lengths (cons (dw-count-in-defun) lengths)))
+      (nreverse lengths))))
+#+end_src
+
+#+begin_src emacs-lisp
+(dw-lengths-in-file (expand-file-name "data/14/shapes.el"))
+#+end_src
+
+A file with no function definitions gives the empty list.
+
+#+begin_src emacs-lisp
+(dw-lengths-in-file (expand-file-name "data/14/more/settings.el"))
+#+end_src
+
+Try it: with a long list, the echo area cuts the value short with
+"...".  The book suggests setting =eval-expression-print-length= to
+=nil= to see all of it; in a block's results you always see it all.
+
+* 14.7 Lengths in Several Files
+Book: [[info:eintr#Several files][Several files]], [[info:eintr#lengths-list-many-files][lengths-list-many-files]], [[info:eintr#append][append]]
+
+For a list of files, walk down the list with =while= and join each
+file's lengths onto one long list.  Joining is the job of =append=: it
+makes one list of the elements of all its arguments.  Compare it with
+=cons=, which makes its first argument the first /element/ of the new
+list.
+
+#+begin_src emacs-lisp
+(list (append '(1 2 3 4) '(5 6 7 8))
+      (cons '(1 2 3 4) '(5 6 7 8)))
+#+end_src
+
+=append= copies every list except the last, so it never changes the
+lists you give it.  It takes any number of lists.
+
+#+begin_src emacs-lisp
+(append '(a b) '() '(c) '(d e))
+#+end_src
+
+The =while= version.  =expand-file-name= turns each name into a full
+file name, using the current directory (=default-directory=) for names
+that don't start at the root.  The loop runs for its side effect, so
+the function's value is the variable named after it, at the end of the
+=let=.
+
+#+begin_src emacs-lisp
+(defun dw-lengths-in-files (files)
+  "Return the lengths of the defuns in all of FILES, in order."
+  (let (lengths)
+    (while files
+      (setq lengths
+            (append lengths
+                    (dw-lengths-in-file
+                     (expand-file-name (car files)))))
+      (setq files (cdr files)))
+    lengths))
+#+end_src
+
+#+begin_src emacs-lisp
+(dw-lengths-in-files '("data/14/shapes.el" "data/14/colors.el"))
+#+end_src
+
+* 14.8 Several Files, Recursively
+Book: [[info:eintr#Several files recursively][Several files recursively]]
+
+The same job with recursion is shorter.  If there are files left: the
+first file's lengths, appended to the lengths of the rest.  If not:
+=nil=, which ends the recursion (an =if= with no "else" part gives
+=nil=).
+
+#+begin_src emacs-lisp
+(defun dw-lengths-in-files-rec (files)
+  "Return the lengths of the defuns in all of FILES, recursively."
+  (if files
+      (append (dw-lengths-in-file (expand-file-name (car files)))
+              (dw-lengths-in-files-rec (cdr files)))))
+#+end_src
+
+#+begin_src emacs-lisp
+(list (dw-lengths-in-file "data/14/shapes.el")
+      (dw-lengths-in-file "data/14/colors.el")
+      (dw-lengths-in-files-rec '("data/14/shapes.el"
+                                 "data/14/colors.el")))
+#+end_src
+
+* 14.9 Preparing the Data for a Graph
+Book: [[info:eintr#Prepare the data][Prepare the data]], [[info:eintr#Data for Display in Detail][Data for Display in Detail]], [[info:eintr#Sorting][Sorting]], [[info:eintr#Files List][Files List]], [[info:eintr#Counting function definitions][Counting function definitions]]
+
+The graph will show how many definitions have fewer than 10 words and
+symbols, how many have 10 to 19, 20 to 29, and so on.  Turning the
+lengths into those counts is easier if the lengths are sorted first:
+then the numbers for one band sit next to each other, and the first
+and last numbers show which bands you need.
+
+** Sorting
+=sort= takes a list and a /predicate/ that says whether one element
+should come before another.  With =<= it sorts numbers from small to
+large; with =string<= it sorts strings alphabetically.  =sort= may
+reuse the list you give it, so give it a list you don't need any more
+(like the fresh one =list= makes here) rather than a quoted constant.
+
+#+begin_src emacs-lisp
+(sort (list 4 8 21 17 33 7 21 7) #'<)
+#+end_src
+
+#+begin_src emacs-lisp
+(sort (dw-lengths-in-files '("data/14/shapes.el" "data/14/colors.el"))
+      #'<)
+#+end_src
+
+** Making a list of files
+Writing the list of files by hand works for two or three.  For a whole
+tree of folders, a function should find them.
+=directory-files-and-attributes= lists a folder's entries, each as a
+list: the name first, then =t= if it is a folder (a string if it is a
+symbolic link, =nil= for a plain file), then more facts about it.
+With a non-nil second argument the names are full file names.
+
+#+begin_src emacs-lisp
+(mapcar (lambda (entry)
+          (list (file-name-nondirectory (car entry)) (nth 1 entry)))
+        (directory-files-and-attributes
+         (expand-file-name "data/14") t))
+#+end_src
+
+Every folder also lists =.= (itself) and =..= (its parent).  A
+function that goes down into folders must skip those two, or it never
+stops.  So, for each entry: skip =.= and =..=; go down into a folder
+and add what it finds there; keep a file whose name ends in =.el=.
+The book's =files-in-below-directory= does this with a =while= loop
+and a =cond=, and calls itself for each folder.  Here is a version in
+the same spirit:
+
+#+begin_src emacs-lisp
+(defun dw-el-files-below (directory)
+  "Return the .el files in DIRECTORY and in the folders under it."
+  (let ((entries (directory-files-and-attributes directory t))
+        files)
+    (while entries
+      (let ((name (car (car entries)))
+            (folder-p (eq t (nth 1 (car entries)))))
+        (cond ((member (file-name-nondirectory name) '("." "..")))
+              (folder-p
+               (setq files (append (dw-el-files-below name) files)))
+              ((string-suffix-p ".el" name)
+               (setq files (cons name files)))))
+      (setq entries (cdr entries)))
+    files))
+#+end_src
+
+The full names are long, so show just the part under =data/14/=,
+sorted.
+
+#+begin_src emacs-lisp
+(let ((top (expand-file-name "data/14")))
+  (sort (mapcar (lambda (f) (file-relative-name f top))
+                (dw-el-files-below top))
+        #'string<))
+#+end_src
+
+(Emacs also has =directory-files-recursively=, which does this whole
+job in one call.  Writing it yourself shows how recursion over a tree
+of folders works.)
+
+** Counting the definitions in each band
+Describe the bands by their tops: =(10 20 30)= means "under 10",
+"10 to 19", "20 to 29", plus one more band for everything from 30 up.
+With sorted lengths, count how many are below the first top, move past
+them, count how many are below the next top, and so on.  That is a
+loop inside a loop: the outer one steps through the tops, the inner
+one through the lengths.
+
+The inner test needs care.  When the lengths run out, =(car lengths)=
+is =nil=, and =(< nil 10)= is an error.  So the test first checks that
+there is a length left, with =and=: if the first part is =nil=, =and=
+stops without trying the second.
+
+#+begin_src emacs-lisp
+(defun dw-per-range (sorted-lengths tops)
+  "Count the SORTED-LENGTHS in each band whose tops are TOPS.
+Return a list with one count per top, smallest first, and a last
+count for the lengths at or above the highest top."
+  (let (counts)
+    (dolist (top tops)
+      (let ((n 0))
+        (while (and sorted-lengths (< (car sorted-lengths) top))
+          (setq n (1+ n))
+          (setq sorted-lengths (cdr sorted-lengths)))
+        (setq counts (cons n counts))))
+    (nreverse (cons (length sorted-lengths) counts))))
+#+end_src
+
+=cons= built the counts largest band first, so =nreverse= turns them
+round.  =nreverse= is /destructive/: it reuses the list's cells, so
+the old list is spoiled.  That's fine for a list nobody else holds;
+=reverse= makes a reversed copy instead.
+
+The book's test: 2 lengths under 110, 2 from 110 to 119, ... and 4 of
+200 or more.
+
+#+begin_src emacs-lisp
+(dw-per-range '(85 86 110 116 122 129 154 176 179 200 265 300 300)
+              '(110 120 130 140 150 160 170 180 190 200))
+#+end_src
+
+And everything together, on the sample files:
+
+#+begin_src emacs-lisp
+(dw-per-range (sort (dw-lengths-in-files
+                     (dw-el-files-below (expand-file-name "data/14")))
+                    #'<)
+              '(10 20 30))
+#+end_src
+
+Try it: the book runs this on all of Emacs's own Lisp files.  The
+block below does that with the functions above, if your Emacs has its
+=.el= sources installed (many systems ship only compressed =.el.gz=
+files, which this doesn't read).  It can take a while.
+
+#+NAME: manual-emacs-sources
+#+begin_src emacs-lisp
+(dw-per-range (sort (dw-lengths-in-files
+                     (dw-el-files-below
+                      (expand-file-name "lisp" source-directory)))
+                    #'<)
+              (number-sequence 10 300 10))
+#+end_src
+
+* Summary
+Book: [[info:eintr#Words in a defun][Words in a defun]]
+
+- A big job goes better as a chain of small functions, each tested on
+  its own.
+- The syntax table decides what =\\w= (word) and =\\s_= (symbol)
+  match; set the Emacs Lisp one when you read Lisp in a temporary
+  buffer.
+- =beginning-of-defun= and =end-of-defun= find a definition's ends.
+- =find-file-noselect= reads a file into a buffer without showing it;
+  =insert-file-contents= copies a file into the current buffer.
+- =append= joins lists; =cons= adds one element to the front.
+- =sort= orders a list by a predicate; =nreverse= reverses in place.
+- =directory-files-and-attributes= lists a folder; skip =.= and =..=
+  when you recurse.
+- Test a list's =car= before comparing it: =(and list (< (car list)
+  n))=.
+
+* Exercises
+Book: [[info:eintr#Words in a defun][Words in a defun]]
+
+The book has no exercises for this chapter; these follow its steps.
+Several build on earlier ones: a check runs the code of the exercises
+before it when it needs their functions.
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+** Exercise 14.1: Join lists
+Write a function =my-join-lists= that takes a list of lists and
+returns one list of all their elements, in order:
+=(my-join-lists '((1 2) (3) () (4 5)))= gives =(1 2 3 4 5)=.  It must
+not change the lists it is given.
+
+#+NAME: ex-14.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.1")
+#+end_src
+
+** Exercise 14.2: Count the symbols in a string
+Write a function =my-count-symbols= that takes a string of Lisp code
+and returns how many words and symbols it has, counted the way section
+14.2 does (with the regexp =dw-regexp= holds, and the Emacs Lisp
+syntax table).  ="(* 7 number)"= has 3; ="multiply-by-seven"= has 1.
+
+#+NAME: ex-14.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.2")
+#+end_src
+
+** Exercise 14.3: Count the definition at point
+Write a function =my-count-words-in-defun=, with no arguments, that
+returns the number of words and symbols in the definition point is in,
+in the current buffer.  Count with the regexp from section 14.2.  The
+check calls it in a buffer that uses the Emacs Lisp syntax table, with
+point in different places inside definitions.
+
+#+NAME: ex-14.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.3")
+#+end_src
+
+** Exercise 14.4: The lengths in a file
+Write a function =my-lengths-in-file= that takes a file name and
+returns a list of the lengths (words and symbols) of the definitions
+that start with =(defun= at the start of a line, in the order they
+appear in the file.  Use your =my-count-words-in-defun=.  It must
+leave the current buffer as it was, and leave no buffer behind that
+visits the file.  Try it on =(expand-file-name "data/14/shapes.el")=.
+
+#+NAME: ex-14.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.4")
+#+end_src
+
+** Exercise 14.5: The lengths in many files
+Write a function =my-lengths-in-files= that takes a list of file names
+and returns one list of the lengths of the definitions in all of them:
+the first file's lengths, then the second's, and so on.  Get each
+file's lengths by calling your =my-lengths-in-file=.  Use =while= or
+recursion, as you like.  (The check replaces =my-lengths-in-file= for a
+moment with a stand-in, to test just this function.)
+
+#+NAME: ex-14.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.5")
+#+end_src
+
+** Exercise 14.6: Find the Lisp files
+Write a function =my-el-files-below= that takes a folder name and
+returns the full names of all the files ending in =.el= in that folder
+and in every folder under it, in any order.  Try it on
+=(expand-file-name "data/14")=: there are four.
+
+#+NAME: ex-14.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.6")
+#+end_src
+
+** Exercise 14.7: Count per band
+Write a function =my-defuns-per-range= that takes a sorted list of
+lengths and a list of band tops, and returns a list of counts: how
+many lengths are below the first top, how many are from the first top
+up to (not including) the second, and so on, and finally how many are
+at or above the last top.  So the list is one longer than the tops.
+For example,
+=(my-defuns-per-range '(5 10 15 25) '(10 20))= gives =(1 2 1)=.
+
+#+NAME: ex-14.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.7")
+#+end_src
+
+** Exercise 14.8: All together
+Write a function =my-length-histogram= that takes a folder name and a
+list of band tops, and returns the counts per band (as in 14.7) for the
+lengths of all the definitions in all the =.el= files in and below that
+folder.  Use your functions from 14.5 to 14.7, and remember to sort.
+
+#+NAME: ex-14.8
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "14.8")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-14.1
+#+begin_src emacs-lisp
+(defun my-join-lists (lists)
+  "Return one list of the elements of all of LISTS."
+  (apply #'append lists))
+#+end_src
+
+#+NAME: answer-14.2
+#+begin_src emacs-lisp
+(defun my-count-symbols (string)
+  "Return the number of words and symbols in STRING."
+  (with-temp-buffer
+    (set-syntax-table emacs-lisp-mode-syntax-table)
+    (insert string)
+    (goto-char (point-min))
+    (let ((count 0))
+      (while (re-search-forward "\\(\\w\\|\\s_\\)+[^ \t\n]*[ \t\n]*"
+                                nil t)
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+#+NAME: answer-14.3
+#+begin_src emacs-lisp
+(defun my-count-words-in-defun ()
+  "Return the number of words and symbols in the defun at point."
+  (save-excursion
+    (end-of-defun)
+    (let ((end (point))
+          (count 0))
+      (beginning-of-defun)
+      (while (re-search-forward "\\(\\w\\|\\s_\\)+[^ \t\n]*[ \t\n]*"
+                                end t)
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+#+NAME: answer-14.4
+#+begin_src emacs-lisp
+(defun my-lengths-in-file (file)
+  "Return the lengths of the defuns in FILE, in file order."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (set-syntax-table emacs-lisp-mode-syntax-table)
+    (let (lengths)
+      (while (re-search-forward "^(defun" nil t)
+        (setq lengths (cons (my-count-words-in-defun) lengths)))
+      (nreverse lengths))))
+#+end_src
+
+#+NAME: answer-14.5
+#+begin_src emacs-lisp
+(defun my-lengths-in-files (files)
+  "Return the lengths of the defuns in all of FILES, in order."
+  (if files
+      (append (my-lengths-in-file (expand-file-name (car files)))
+              (my-lengths-in-files (cdr files)))))
+#+end_src
+
+#+NAME: answer-14.6
+#+begin_src emacs-lisp
+(defun my-el-files-below (directory)
+  "Return the .el files in DIRECTORY and the folders under it."
+  (let (files)
+    (dolist (entry (directory-files-and-attributes directory t))
+      (let ((name (car entry)))
+        (cond ((member (file-name-nondirectory name) '("." "..")))
+              ((eq t (nth 1 entry))
+               (setq files (append (my-el-files-below name) files)))
+              ((string-suffix-p ".el" name)
+               (setq files (cons name files))))))
+    files))
+#+end_src
+
+#+NAME: answer-14.7
+#+begin_src emacs-lisp
+(defun my-defuns-per-range (sorted-lengths tops)
+  "Count the SORTED-LENGTHS below each of TOPS, and above the last."
+  (let (counts)
+    (while tops
+      (let ((n 0))
+        (while (and sorted-lengths (< (car sorted-lengths) (car tops)))
+          (setq n (1+ n))
+          (setq sorted-lengths (cdr sorted-lengths)))
+        (setq counts (cons n counts)))
+      (setq tops (cdr tops)))
+    (nreverse (cons (length sorted-lengths) counts))))
+#+end_src
+
+#+NAME: answer-14.8
+#+begin_src emacs-lisp
+(defun my-length-histogram (directory tops)
+  "Count the defuns of the .el files under DIRECTORY per band of TOPS."
+  (my-defuns-per-range
+   (sort (my-lengths-in-files (my-el-files-below directory)) #'<)
+   tops))
+#+end_src

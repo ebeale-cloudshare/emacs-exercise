@@ -1,0 +1,471 @@
+#+TITLE: 10. Yanking Text Back
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Yanking][Yanking]] (=C-c C-o= on a link opens the book there).
+
+=C-y= (=yank=) puts back the text you killed most recently.  Press
+=M-y= (=yank-pop=) straight after it, and that text is swapped for the
+kill before it; again, and you get the one before that.  Past the
+oldest kill you come back round to the newest.  That is why it is
+called the kill /ring/, though underneath it is an ordinary list.
+
+This chapter shows how a list is used as a ring: a second variable,
+=kill-ring-yank-pointer=, marks the place in the list where the next
+yank comes from.  It also covers the book's appendix "Handling the
+Kill Ring", which walks through =current-kill=, =yank= and
+=yank-pop=: those sections come at the end, before the summary.
+
+Like chapter 8, the examples bind a kill ring of their own with
+=let=, so your real one is left alone.  They also bind
+=interprogram-paste-function= to nil: otherwise Emacs may first add
+whatever is on your system clipboard.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* 10.1 Kill Ring Overview
+Book: [[info:eintr#Kill Ring Overview][Kill Ring Overview]]
+
+The kill ring is a list of strings, newest first, such as
+
+#+begin_example
+("some text" "a different piece of text" "yet more text")
+#+end_example
+
+=C-y= with that ring inserts =some text=.  Copying with =M-w= puts
+text on the ring too, so yanking is also how you duplicate text.
+
+The commands that bring text back are =yank= (=C-y=) and =yank-pop=
+(=M-y=).  Both find their text through =kill-ring-yank-pointer=.  In
+the simplest terms, both do =(insert (car kill-ring-yank-pointer))=.
+(The real code uses =insert-for-yank=, which also drops some text
+properties, but it is the same idea.)
+
+#+begin_src emacs-lisp
+(let* ((kill-ring (list "some text" "a different piece of text"
+                        "yet more text"))
+       (kill-ring-yank-pointer kill-ring))
+  (with-temp-buffer
+    (insert "Yanked: ")
+    (insert (car kill-ring-yank-pointer))
+    (buffer-string)))
+#+end_src
+
+=yank= itself, in a temporary buffer with a private ring:
+
+#+begin_src emacs-lisp
+(let* ((kill-ring (list "some text" "a different piece of text"))
+       (kill-ring-yank-pointer kill-ring)
+       (interprogram-paste-function nil))
+  (with-temp-buffer
+    (yank)
+    (buffer-string)))
+#+end_src
+
+* 10.2 The kill-ring-yank-pointer Variable
+Book: [[info:eintr#kill-ring-yank-pointer][kill-ring-yank-pointer]]
+
+=kill-ring-yank-pointer= is a variable like any other.  Its value is
+some tail of the kill ring: the list itself, or its =cdr=, or its
+=cddr=, and so on.  The first element of that tail is what the next
+yank inserts.
+
+As chapter 9 showed, nothing is copied: both variables hold addresses
+of cells in the same chain.
+
+#+begin_example
+kill-ring     kill-ring-yank-pointer
+    |               |
+    v               v
+ |___|___|-----> |___|___|-----> |___|___|--> nil
+   |               |               |
+ "some text"   "a different    "yet more text"
+                piece of text"
+#+end_example
+
+#+begin_src emacs-lisp
+(let* ((kill-ring (list "some text" "a different piece of text"
+                        "yet more text"))
+       (kill-ring-yank-pointer (cdr kill-ring)))
+  (list (car kill-ring-yank-pointer)
+        (eq kill-ring-yank-pointer (nthcdr 1 kill-ring))))
+#+end_src
+
+People speak of =kill-ring= as if it /were/ the list, and of
+=kill-ring-yank-pointer= as /pointing into/ it.  Both are really the
+same kind of thing: a variable holding the address of a cons cell.
+
+Try it (a book exercise):
+1. =C-h v kill-ring RET= shows your kill ring.  How long is it?
+2. Kill or copy a few lines somewhere (=C-k=, or =M-w= on a region),
+   and look again: the new text is at the front.
+3. In a scratch buffer, press =C-y=, then =M-y= again and again until
+   you are back where you started.  How many kills did you pass?
+4. =C-h v kill-ring-max RET=.  Was your kill ring full, or did it
+   have room for more?
+
+Exercise 10.2 below works out that last answer in code.
+
+* B. Handling the Kill Ring
+Book: [[info:eintr#Kill Ring][Kill Ring]], [[info:eintr#What the Kill Ring Does][What the Kill Ring Does]]
+
+This and the following sections are the book's Appendix B.
+
+=kill-ring-max= limits the length of the ring.  When a new kill would
+make it longer, the oldest kill is dropped.  The book has you set the
+limit to 4 and kill five lines by hand.  Here is the same in one
+block, with =kill-new= doing the killing:
+
+#+begin_src emacs-lisp
+(let* ((kill-ring nil)
+       (kill-ring-yank-pointer nil)
+       (kill-ring-max 4)
+       (interprogram-cut-function nil)
+       (interprogram-paste-function nil))
+  (dolist (line '("first some text" "second piece of text" "third line"
+                  "fourth line of text" "fifth bit of text"))
+    (kill-new line))
+  kill-ring)
+#+end_src
+
+The first line is gone.
+
+* B.1 The current-kill Function
+Book: [[info:eintr#current-kill][current-kill]], [[info:eintr#Code for current-kill][Code for current-kill]], [[info:eintr#Understanding current-kill][Understanding current-kill]], [[info:eintr#Body of current-kill][Body of current-kill]]
+
+=current-kill= is what makes the list behave as a ring.  =(current-kill
+N)= moves =kill-ring-yank-pointer= N places along the ring, wrapping
+round at the end, and returns the kill it now points at.  With a
+second argument, =do-not-move=, it only returns that kill and leaves
+the pointer alone.  It is not a command; =yank= and =yank-pop= call
+it.
+
+#+NAME: manual-find-current-kill
+#+begin_src emacs-lisp
+(find-function 'current-kill)
+#+end_src
+
+Its body is one =let= and an =if=:
+- The =let= asks the window system for text other programs have
+  copied, but only when N is 0.  If there is some, the then-part adds
+  it to the kill ring with =kill-new= and returns it.
+- Otherwise, the else-part signals an error if the ring is empty, then
+  works out which tail of the ring to point to, moves the pointer
+  there (unless told not to), and returns that tail's =car=.
+
+Watch the pointer move:
+
+#+begin_src emacs-lisp
+(let* ((kill-ring (list "fourth line of text" "third line"
+                        "second piece of text" "first some text"))
+       (kill-ring-yank-pointer kill-ring)
+       (interprogram-paste-function nil))
+  (list (current-kill 0)
+        (current-kill 1)
+        (current-kill 1)
+        (current-kill 2)
+        (current-kill -1)
+        (current-kill 1 t)
+        (car kill-ring-yank-pointer)))
+#+end_src
+
+The empty-ring test is =(or kill-ring (error "Kill ring is empty"))=:
+if =kill-ring= is non-nil, =or= stops there; if not, it goes on to
+the =error=.  It is a short way of writing an =if= with no else part.
+
+#+NAME: error-kill-ring-empty
+#+begin_src emacs-lisp
+(let ((kill-ring nil)
+      (kill-ring-yank-pointer nil)
+      (interprogram-paste-function nil))
+  (current-kill 0))
+#+end_src
+
+** A digression about "error"
+Book: [[info:eintr#Digression concerning error][Digression concerning error]]
+
+The book's author points out that "error" is a harsh name here.
+Looking into an empty kill ring is not a mistake, just exploring;
+"cancel" would say better what happens.  The computer doesn't mind
+either way: =error= stops the function and shows the message.
+
+** Determining the element
+Book: [[info:eintr#Determining the Element][Determining the Element]]
+
+Which tail does the pointer move to?  =current-kill= computes
+
+#+begin_example
+(nthcdr (mod (- n (length kill-ring-yank-pointer))
+             (length kill-ring))
+        kill-ring)
+#+end_example
+
+Take it apart from the inside.  =(length kill-ring)= is the size of
+the ring, say 4.  =(length kill-ring-yank-pointer)= tells where the
+pointer is: 4 means at the start, 3 one place in, and so on.  So
+=(- 4 (length kill-ring-yank-pointer))= is the pointer's position,
+counted from 0, and adding N to it gives the new position: the
+expression writes this as =(- n (length ...))=, which differs only by
+a whole lap of the ring.
+
+=mod= then wraps that number into the range 0 to 3: it returns the
+remainder after division, with the sign of the second argument, so
+even a negative number lands inside the ring.
+
+#+begin_src emacs-lisp
+(list (mod 12 4) (mod 13 4) (mod 0 4) (mod 1 4) (mod -3 4) (mod -1 4))
+#+end_src
+
+With the pointer at the start of a ring of four, N of 0 gives
+=(mod -4 4)=, which is 0: the whole list.  N of 1 gives =(mod -3 4)=,
+which is 1: the list without its first element.
+
+#+begin_src emacs-lisp
+(let ((ring '("fourth line of text" "third line"
+              "second piece of text" "first some text")))
+  (list (nthcdr (mod (- 0 4) 4) ring)
+        (nthcdr (mod (- 1 4) 4) ring)))
+#+end_src
+
+=kill-ring= and =kill-ring-yank-pointer= are /global/ variables: any
+code anywhere can read and set them.  The examples here can bind them
+with =let= only because they are global (special) variables, so the
+=let= binding is seen by =current-kill= too.
+
+* B.2 yank
+Book: [[info:eintr#yank][yank]]
+
+#+NAME: manual-find-yank
+#+begin_src emacs-lisp
+(find-function 'yank)
+#+end_src
+
+=yank= takes a raw prefix argument (="*P"=; the =*= makes it refuse to
+run in a read-only buffer).  Its steps:
+- remember where the window starts (=yank-pop= puts it back later);
+- set =this-command= to =t= for now, so that if anything fails, the
+  next command won't think a yank just happened;
+- set the mark where point is, with =push-mark=;
+- insert the kill that =current-kill= returns.  With no argument that
+  is =(current-kill 0)=; with a number N it is =(current-kill (1- N))=,
+  the Nth most recent kill;
+- with plain =C-u= (a cons as the argument), swap point and mark, so
+  point ends up before the text;
+- finally, set =this-command= to =yank=, so =M-y= knows it may follow.
+
+=prog1= in that last swap is like =progn=, but returns the value of
+its /first/ form.
+
+#+begin_src emacs-lisp
+(prog1 'first 'second 'third)
+#+end_src
+
+=C-u 2 C-y= is =(yank 2)=:
+
+#+begin_src emacs-lisp
+(let* ((kill-ring (list "newest" "older" "oldest"))
+       (kill-ring-yank-pointer kill-ring)
+       (interprogram-paste-function nil))
+  (with-temp-buffer
+    (yank 2)
+    (list (buffer-string) (car kill-ring-yank-pointer))))
+#+end_src
+
+* B.3 yank-pop
+Book: [[info:eintr#yank-pop][yank-pop]]
+
+#+NAME: manual-find-yank-pop
+#+begin_src emacs-lisp
+(find-function 'yank-pop)
+#+end_src
+
+=yank-pop= only does its classic job right after a yank, so it first
+checks =last-command=.  (In older Emacsen it signalled "Previous
+command was not a yank"; yours offers a list of kills to choose from
+instead.)  Then:
+- it sets =this-command= to =yank=, so another =M-y= can follow;
+- it deletes the text between point and mark: the text the last yank
+  inserted;
+- it inserts =(current-kill arg)=, the next kill along the ring, and
+  puts the window start back where it was.
+
+Here a yank and a yank-pop run in a row.  Binding =last-command= makes
+=yank-pop= believe it follows the yank.
+
+#+begin_src emacs-lisp
+(let* ((kill-ring (list "newest" "older" "oldest"))
+       (kill-ring-yank-pointer kill-ring)
+       (interprogram-paste-function nil))
+  (with-temp-buffer
+    (yank)
+    (let ((first (buffer-string)))
+      (let ((last-command 'yank))
+        (yank-pop))
+      (list first (buffer-string)))))
+#+end_src
+
+Try it: in a scratch buffer, kill three separate words with =M-d=,
+moving between kills so they don't join up.  Then =C-y M-y M-y M-y=,
+watching each word replace the one before.
+
+* B.4 The ring.el File
+Book: [[info:eintr#ring file][ring file]]
+
+Emacs has a general library for rings, =ring.el=.  The kill ring
+doesn't use it (the kill ring is older), but other parts of Emacs do.
+
+#+begin_src emacs-lisp
+(require 'ring)
+(let ((r (make-ring 3)))
+  (dolist (x '(a b c d))
+    (ring-insert r x))
+  (list (ring-elements r) (ring-ref r 0) (ring-length r)))
+#+end_src
+
+* Summary
+Book: [[info:eintr#Yanking][Yanking]], [[info:eintr#Kill Ring][Kill Ring]]
+
+- The kill ring is a list of strings; =kill-ring-max= limits its
+  length.
+- =kill-ring-yank-pointer= holds one of the ring's tails; its =car= is
+  what the next yank inserts.  =kill-new= resets it to the whole ring.
+- =current-kill= moves the pointer with =nthcdr= and =mod=, wrapping
+  round, and returns the kill there.
+- =yank= inserts =(current-kill 0)= (or the Nth kill); =yank-pop=
+  replaces the text just yanked with the next kill along.
+- =(nth N list)= is =(car (nthcdr N list))=, counting from 0.
+
+* Exercises
+Book: [[info:eintr#yank nthcdr Exercises][yank nthcdr Exercises]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+The book's first exercise (look at your kill ring, and go round it
+with =M-y=) is the "Try it" in section 10.2.  Checks that use the kill
+ring give your code a kill ring of their own.
+
+** Exercise 10.1: First to fourth (from the book)
+Write four expressions, one after another, that return the first,
+second, third and fourth elements of the list in the variable
+=my-ring=.  Use =car= and =nthcdr= (not =nth=).  The check sets
+=my-ring= and runs each of your expressions in turn.
+
+#+NAME: ex-10.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "10.1")
+#+end_src
+
+** Exercise 10.2: Room for more
+Write a function =my-kill-ring-room=, with no arguments, that returns
+how many more kills the kill ring can take before the oldest ones
+start to drop off.
+
+#+NAME: ex-10.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "10.2")
+#+end_src
+
+** Exercise 10.3: Yank the second kill
+Write a command =my-yank-second= that inserts the second most recent
+kill at point, like =C-u 2 C-y=, leaving point after it.
+
+#+NAME: ex-10.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "10.3")
+#+end_src
+
+** Exercise 10.4: Peek around the ring
+Write a function =my-peek-kill= of a number N.  It returns the kill N
+places along the ring from where =kill-ring-yank-pointer= is now,
+wrapping round past the end (N may be negative too).  It must not
+move the pointer.
+
+#+NAME: ex-10.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "10.4")
+#+end_src
+
+** Exercise 10.5: Rotate by hand
+Write a function =my-rotate-kill= of a number N that does what
+=(current-kill N)= does when nothing comes from the clipboard, but
+without calling =current-kill=: signal an error if the kill ring is
+empty; otherwise move =kill-ring-yank-pointer= N places along the ring
+(wrapping round) and return the kill it now points at.
+
+#+NAME: ex-10.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "10.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-10.1
+#+begin_src emacs-lisp
+(car (nthcdr 0 my-ring))
+(car (nthcdr 1 my-ring))
+(car (nthcdr 2 my-ring))
+(car (nthcdr 3 my-ring))
+#+end_src
+
+#+NAME: answer-10.2
+#+begin_src emacs-lisp
+(defun my-kill-ring-room ()
+  "How many more kills fit in the kill ring."
+  (max 0 (- kill-ring-max (length kill-ring))))
+#+end_src
+
+#+NAME: answer-10.3
+#+begin_src emacs-lisp
+(defun my-yank-second ()
+  "Insert the second most recent kill."
+  (interactive "*")
+  (insert (car (nthcdr 1 kill-ring))))
+#+end_src
+
+#+NAME: answer-10.4
+#+begin_src emacs-lisp
+(defun my-peek-kill (n)
+  "Return the kill N places from the yank pointer, without moving it."
+  (current-kill n t))
+#+end_src
+
+#+NAME: answer-10.5
+#+begin_src emacs-lisp
+(defun my-rotate-kill (n)
+  "Move the yank pointer N places round the ring; return that kill."
+  (or kill-ring (error "Kill ring is empty"))
+  (setq kill-ring-yank-pointer
+        (nthcdr (mod (- n (length kill-ring-yank-pointer))
+                     (length kill-ring))
+                kill-ring))
+  (car kill-ring-yank-pointer))
+#+end_src

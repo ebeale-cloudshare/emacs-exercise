@@ -1,0 +1,73 @@
+#+TITLE: An Interactive Introduction to Emacs Lisp
+#+STARTUP: showall
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* How this works
+
+This is a hands-on companion to the manual /An Introduction to
+Programming in Emacs Lisp/, which comes with Emacs: [[info:eintr#Top][open it in Info]]
+(=C-c C-o= on a link).  Each chapter here is an Org file that follows
+one chapter of the book.  The files explain things briefly, in their
+own words, and link to the book's sections for the full story.  Read
+the book alongside, or use the files on their own.
+
+In every chapter:
+- *Example blocks* are there to run.  =C-c C-c= in a block runs it and
+  shows its value under it; =C-x C-e= after any expression in a block
+  evaluates just that expression, the way the book does it.
+- *Exercises* are at the end.  Write your code in the block named
+  =ex-N.M=, run it, then run the check block under it.  The check says
+  =PASS=, or what is still wrong.
+- *Answers* are at the very end of each file, under a heading you can
+  leave folded.
+
+Org asks "Evaluate this code block?" each time you run a block.  To stop
+it asking in one buffer:
+
+: M-: (setq-local org-confirm-babel-evaluate nil) RET
+
+Running a block in any chapter loads =elisp-intro.el=, the small
+library that runs the checks.  The files change as you work (results
+appear under blocks, your code fills the exercises);
+=git checkout elisp-intro-exercise= puts them back.
+
+* Chapters
+1. [[file:01-list-processing.org][List Processing]]: lists, evaluation, errors, variables, =setq=
+2. [[file:02-practicing-evaluation.org][Practicing Evaluation]]: buffer names, buffers, point
+3. [[file:03-writing-defuns.org][Writing Function Definitions]]: =defun=, =interactive=, =let=, =if=
+4. [[file:04-buffer-walk-through.org][A Few Buffer-Related Functions]]
+5. [[file:05-more-complex.org][A Few More Complex Functions]]: =&optional= arguments
+6. [[file:06-narrowing-widening.org][Narrowing and Widening]]
+7. [[file:07-car-cdr-cons.org][car, cdr, cons]]
+8. [[file:08-cutting-storing-text.org][Cutting and Storing Text]]
+9. [[file:09-list-implementation.org][How Lists are Implemented]]
+10. [[file:10-yanking.org][Yanking Text Back]], with how the kill ring works
+11. [[file:11-loops-recursion.org][Loops and Recursion]]
+12. [[file:12-regexp-search.org][Regular Expression Searches]]
+13. [[file:13-counting-words.org][Counting via Repetition and Regexps]]
+14. [[file:14-words-in-defun.org][Counting Words in a defun]]
+15. [[file:15-readying-a-graph.org][Readying a Graph]]
+16. [[file:16-emacs-initialization.org][Your .emacs File]]
+17. [[file:17-debugging.org][Debugging]]
+18. [[file:18-the-the.org][Appendix: Finding Duplicated Words]]
+19. [[file:19-full-graph.org][Appendix: A Graph with Labeled Axes]]
+
+* Progress
+Run this block to see which exercises you have passed.  Passing checks
+are remembered in =.progress.eld= in this folder (git ignores it).
+
+#+begin_src emacs-lisp
+(ei-progress)
+#+end_src
+
+To start over: =M-x ei-forget-progress=.
+
+* Where next
+Book: [[info:eintr#Conclusion][Conclusion]]
+
+You now know enough to read Emacs's own code.  The habit the book ends
+on is the one to keep: when you wonder how something works, look.
+=C-h f= and =C-h v= describe any function or variable, =C-h k= tells
+you what a key runs, and =M-x find-function= opens a function's
+source.  The [[info:elisp#Top][Emacs Lisp Reference Manual]] covers everything this
+introduction leaves out.

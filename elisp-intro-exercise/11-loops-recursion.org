@@ -1,0 +1,585 @@
+#+TITLE: 11. Loops and Recursion
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Loops & Recursion][Loops & Recursion]] (=C-c C-o= on a link opens the book there).
+
+Lisp has two ways to do something again and again.  A /loop/ (=while=,
+or its shorthands =dolist= and =dotimes=) repeats a stretch of code
+while a test stays true.  /Recursion/ is a function that solves a small
+part of a problem and calls itself for the rest.  This chapter shows
+both, with the book's running example: adding up the pebbles in a
+triangle (1 in the first row, 2 in the second, and so on).
+
+Two ways to run code here:
+- =C-c C-c= with the cursor in a block runs the whole block and shows
+  its value under it, after =#+RESULTS:=.
+- =C-x C-e= right after a closing parenthesis evaluates just that one
+  expression and shows the value in the echo area.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* 11.1 while
+Book: [[info:eintr#while][while]], [[info:eintr#Looping with while][Looping with while]], [[info:eintr#Loop Example][Loop Example]], [[info:eintr#print-elements-of-list][print-elements-of-list]]
+
+=while= takes a test and a body.  It evaluates the test; if the test
+is true (not =nil=), it runs the body and goes back to the test.  When
+the test gives =nil=, the loop stops and =while= returns =nil=.  So the
+body must change something the test looks at, or the loop never ends
+(=C-g= stops a runaway loop).
+
+#+begin_example
+(while TRUE-OR-FALSE-TEST
+  BODY...)
+#+end_example
+
+A common use: walk down a list.  A list is "true" while it has
+elements, so the test can be the list itself, and the body takes the
+=cdr= each time round.  The list here is a local variable, made with
+=let=, so shortening it changes nothing outside.
+
+#+begin_src emacs-lisp
+(let ((birds '(wren robin heron owl))
+      (seen nil))
+  (while birds
+    (setq seen (cons (upcase (symbol-name (car birds))) seen))
+    (setq birds (cdr birds)))
+  seen)
+#+end_src
+
+The same walk as a function.  It shows each element in the echo area
+(look in =*Messages*= to see them all) and returns how many it showed.
+
+#+begin_src emacs-lisp
+(defun birds-show-each (list)
+  "Show each element of LIST in the echo area; return how many."
+  (let ((count 0))
+    (while list
+      (message "Element: %s" (car list))
+      (setq count (1+ count))
+      (setq list (cdr list)))
+    count))
+
+(birds-show-each '(wren robin heron owl))
+#+end_src
+
+** A loop with an incrementing counter
+Book: [[info:eintr#Incrementing Loop][Incrementing Loop]], [[info:eintr#Incrementing Example][Incrementing Example]], [[info:eintr#Inc Example parts][Inc Example parts]], [[info:eintr#Inc Example altogether][Inc Example altogether]]
+
+Another kind of loop counts.  A counter starts low, the body adds 1 to
+it, and the test stops the loop when the counter passes a limit.
+
+The pebble triangle: row 1 has 1 pebble, row 2 has 2, ... so a
+triangle of 4 rows has 1 + 2 + 3 + 4 = 10 pebbles.  Here is a version
+that counts rows upward.  (The book's is called =triangle=; this one
+is ours.)
+
+#+begin_src emacs-lisp
+(defun pebbles-up (rows)
+  "Count the pebbles in a triangle of ROWS rows, counting up."
+  (let ((total 0)
+        (row 1))
+    (while (<= row rows)
+      (setq total (+ total row))
+      (setq row (1+ row)))
+    total))
+
+(list (pebbles-up 1) (pebbles-up 4) (pebbles-up 7) (pebbles-up 0))
+#+end_src
+
+Three parts make it work: the counter starts at 1, the test =(<= row
+rows)= decides when to stop, and =(setq row (1+ row))= moves the
+counter on.  Forget the last part and the loop never ends.
+
+** A loop with a decrementing counter
+Book: [[info:eintr#Decrementing Loop][Decrementing Loop]], [[info:eintr#Decrementing Example][Decrementing Example]], [[info:eintr#Dec Example parts][Dec Example parts]], [[info:eintr#Dec Example altogether][Dec Example altogether]]
+
+You can count down instead: start with the biggest row and stop when
+nothing is left.  Here the argument itself is the counter, which is
+fine: it is a local variable of the function.
+
+#+begin_src emacs-lisp
+(defun pebbles-down (rows)
+  "Count the pebbles in a triangle of ROWS rows, counting down."
+  (let ((total 0))
+    (while (> rows 0)
+      (setq total (+ total rows))
+      (setq rows (1- rows)))
+    total))
+
+(list (pebbles-down 1) (pebbles-down 4) (pebbles-down 7))
+#+end_src
+
+* 11.2 Save your time: dolist and dotimes
+Book: [[info:eintr#dolist dotimes][dolist dotimes]], [[info:eintr#dolist][dolist]], [[info:eintr#dotimes][dotimes]]
+
+Walking down a list and counting up are so common that Lisp has
+shorthands for them (both are macros).
+
+=(dolist (VAR LIST RESULT) BODY...)= runs BODY once for each element
+of LIST, with VAR bound to the element.  It does the =car= and =cdr=
+for you.  The optional RESULT is what the whole form returns.
+
+#+begin_src emacs-lisp
+(defun birds-reversed (list)
+  "Return a new list with the elements of LIST in reverse order."
+  (let (result)
+    (dolist (item list result)
+      (setq result (cons item result)))))
+
+(birds-reversed '(wren robin heron owl))
+#+end_src
+
+(In real code, =reverse= does this.)
+
+=(dotimes (VAR COUNT RESULT) BODY...)= runs BODY COUNT times, with VAR
+bound to 0, 1, 2, ... up to COUNT minus 1.
+
+#+begin_src emacs-lisp
+(let (numbers)
+  (dotimes (i 5)
+    (setq numbers (cons i numbers)))
+  numbers)
+#+end_src
+
+The pebble triangle with =dotimes=: since the counter starts at 0, row
+number =i= holds =(1+ i)= pebbles.
+
+#+begin_src emacs-lisp
+(defun pebbles-dotimes (rows)
+  "Count the pebbles in a triangle of ROWS rows, using `dotimes'."
+  (let ((total 0))
+    (dotimes (i rows total)
+      (setq total (+ total (1+ i))))))
+
+(pebbles-dotimes 4)
+#+end_src
+
+* 11.3 Recursion
+Book: [[info:eintr#Recursion][Recursion]], [[info:eintr#Building Robots][Building Robots]], [[info:eintr#Recursive Definition Parts][Recursive Definition Parts]]
+
+A recursive function calls itself.  The book's picture: each call is a
+new robot built from the same plans.  A robot does a little of the job
+and hands the rest to a fresh robot, until a robot gets a job so small
+that it can answer straight away.
+
+Every recursive function has three parts:
+- a /do-again-test/, which decides whether to call itself again;
+- a /next-step-expression/, which makes the problem smaller for the
+  next call (the rest of a list, a number minus 1);
+- the /recursive call/ itself.
+
+If the next step doesn't make the problem smaller, the calls never
+end.  Emacs stops them when they nest too deeply (the limit is the
+variable =max-lisp-eval-depth=).
+
+#+NAME: error-runaway-recursion
+#+begin_src emacs-lisp
+(defun robots-forever (n)
+  "Call yourself with a bigger N, forever.  A mistake on purpose."
+  (robots-forever (1+ n)))
+
+(robots-forever 0)
+#+end_src
+
+** Recursion with a list
+Book: [[info:eintr#Recursion with list][Recursion with list]]
+
+A list is a natural thing to recurse on: deal with the =car=, recurse
+on the =cdr=, and stop when the list is empty.
+
+#+begin_src emacs-lisp
+(defun birds-show-recursively (list)
+  "Show each element of LIST in the echo area, using recursion."
+  (when list                                ; do-again-test
+    (message "Element: %s" (car list))
+    (birds-show-recursively (cdr list))))   ; recursive call, next step
+
+(birds-show-recursively '(wren robin heron owl))
+#+end_src
+
+** Recursion in place of a counter
+Book: [[info:eintr#Recursive triangle function][Recursive triangle function]], [[info:eintr#Recursive Example arg of 1 or 2][Recursive Example arg of 1 or 2]], [[info:eintr#Recursive Example arg of 3 or 4][Recursive Example arg of 3 or 4]]
+
+Think of the triangle this way: a triangle of N rows is a triangle of
+N-1 rows plus one more row of N pebbles.  A triangle of 1 row has 1
+pebble.  That is the whole definition, and it turns straight into
+code.
+
+#+begin_src emacs-lisp
+(defun pebbles-recursive (rows)
+  "Count the pebbles in a triangle of ROWS rows, recursively."
+  (if (<= rows 1)                               ; do-again-test
+      rows
+    (+ rows (pebbles-recursive (1- rows)))))     ; next step: 1- rows
+
+(list (pebbles-recursive 1) (pebbles-recursive 4) (pebbles-recursive 7))
+#+end_src
+
+Trace =(pebbles-recursive 3)= by hand: it is 3 plus =(pebbles-recursive
+2)=, which is 2 plus =(pebbles-recursive 1)=, which is 1.  So
+3 + 2 + 1 = 6.  Each call waits for the one below it to answer.
+
+** Recursion with cond
+Book: [[info:eintr#Recursion with cond][Recursion with cond]]
+
+=cond= picks the first of several clauses whose test is true, and runs
+its body.  Each clause is a list: =(TEST BODY...)=.  A last clause
+with the test =t= catches everything else.  =cond= suits recursion
+well: one clause for each way to stop, one for the recursive call.
+
+#+begin_src emacs-lisp
+(defun pebbles-cond (rows)
+  "Count the pebbles in a triangle of ROWS rows, with `cond'."
+  (cond ((<= rows 0) 0)
+        ((= rows 1) 1)
+        (t (+ rows (pebbles-cond (1- rows))))))
+
+(list (pebbles-cond 0) (pebbles-cond 1) (pebbles-cond 4))
+#+end_src
+
+** Recursive patterns
+Book: [[info:eintr#Recursive Patterns][Recursive Patterns]], [[info:eintr#Every][Every]], [[info:eintr#Accumulate][Accumulate]], [[info:eintr#Keep][Keep]]
+
+Three patterns come up again and again when you recurse down a list.
+
+/Every/: do something to every element and =cons= the results into a
+new list.
+
+#+begin_src emacs-lisp
+(defun robots-double-each (numbers)
+  "Return a list of each of NUMBERS times two."
+  (if (null numbers)
+      nil
+    (cons (* 2 (car numbers))
+          (robots-double-each (cdr numbers)))))
+
+(robots-double-each '(1 2 3 10))
+#+end_src
+
+/Accumulate/: combine every element with the result for the rest, with
+=+= or some other function instead of =cons=.  The empty list gives a
+starting value (0 for adding).
+
+#+begin_src emacs-lisp
+(defun robots-add-up (numbers)
+  "Return the sum of NUMBERS."
+  (if (null numbers)
+      0
+    (+ (car numbers) (robots-add-up (cdr numbers)))))
+
+(robots-add-up '(1 2 3 10))
+#+end_src
+
+/Keep/: test each element, and keep only the ones that pass.
+
+#+begin_src emacs-lisp
+(defun robots-keep-odd (numbers)
+  "Return the odd numbers in NUMBERS."
+  (cond ((null numbers) nil)
+        ((= (% (car numbers) 2) 1)
+         (cons (car numbers) (robots-keep-odd (cdr numbers))))
+        (t (robots-keep-odd (cdr numbers)))))
+
+(robots-keep-odd '(1 2 3 10 11))
+#+end_src
+
+** Recursion without deferments
+Book: [[info:eintr#No Deferment][No Deferment]], [[info:eintr#No deferment solution][No deferment solution]]
+
+=pebbles-recursive= leaves work waiting: =(pebbles-recursive 7)= has to
+remember "add 7 to whatever comes back", the next call "add 6", and so
+on, until the bottom call answers.  With a large number, that is a lot
+to remember, and Emacs may hit its nesting limit.
+
+The fix is to carry the running total along as an argument, so that
+nothing waits.  This usually takes two functions: a short one that
+starts the job, and a /helper/ that does it.
+
+#+begin_src emacs-lisp
+(defun pebbles-tail-helper (total row rows)
+  "Add rows ROW to ROWS to TOTAL, and return the sum."
+  (if (> row rows)
+      total
+    (pebbles-tail-helper (+ total row) (1+ row) rows)))
+
+(defun pebbles-tail (rows)
+  "Count the pebbles in a triangle of ROWS rows, deferring nothing."
+  (pebbles-tail-helper 0 1 rows))
+
+(list (pebbles-tail 1) (pebbles-tail 4) (pebbles-tail 7))
+#+end_src
+
+Each call of the helper has all it needs in its three arguments: the
+last call's answer is the answer.  (Emacs Lisp still nests the calls,
+so this doesn't remove the depth limit, but the pattern matters in
+other Lisps and is worth knowing.)
+
+* Summary
+Book: [[info:eintr#Loops & Recursion][Loops & Recursion]]
+
+- =while= repeats its body while its test is true.  Something in the
+  body must make the test false in the end.
+- Loops usually walk down a list (=(setq list (cdr list))=) or move a
+  counter up or down.
+- =dolist= walks a list and =dotimes= counts, without the bookkeeping.
+- A recursive function has a do-again-test, a next-step-expression and
+  a recursive call.
+- Common patterns: /every/ (=cons= a result for each element),
+  /accumulate/ (combine them), /keep/ (only those that pass a test).
+- A helper that carries a running total avoids deferred work.
+
+* Exercises
+Book: [[info:eintr#Looping exercise][Looping exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+Exercises 11.1, 11.2, 11.4, 11.5 and 11.7 are the book's; the others
+are extra practice.
+
+** Exercise 11.1: A triangle of squares
+Write a function =my-square-triangle= that takes a number of rows and
+adds up the rows like =pebbles-up=, except that row N counts N
+squared: =(my-square-triangle 3)= is 1 + 4 + 9 = 14.  Zero rows
+give 0.  Use a =while= loop.
+
+#+NAME: ex-11.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.1")
+#+end_src
+
+** Exercise 11.2: A triangle that multiplies
+Write a function =my-product-triangle= that multiplies the row numbers
+instead of adding them: =(my-product-triangle 4)= is
+1 * 2 * 3 * 4 = 24.  Use any loop you like.
+
+#+NAME: ex-11.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.2")
+#+end_src
+
+** Exercise 11.3: Total length with dolist
+Write a function =my-total-length= that takes a list of strings and
+returns the total number of characters in them, using =dolist=.
+=(my-total-length '("ab" "cde"))= is 5; an empty list gives 0.
+
+#+NAME: ex-11.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.3")
+#+end_src
+
+** Exercise 11.4: Both triangles, recursively
+Write =my-square-triangle-r= and =my-product-triangle-r=: the same as
+11.1 and 11.2, but recursive, with no =while=, =dolist= or =dotimes=.
+(A helper function that calls itself is fine too.)
+
+#+NAME: ex-11.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.4")
+#+end_src
+
+** Exercise 11.5: Both triangles, with cond
+Write =my-square-triangle-c= and =my-product-triangle-c=: recursive
+again, but this time with =cond= deciding when to stop.  Zero rows
+give 0 for the squares and 1 for the product.
+
+#+NAME: ex-11.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.5")
+#+end_src
+
+** Exercise 11.6: Keep the long words
+Use the /keep/ pattern: write a recursive function =my-keep-long= that
+takes a list of strings and returns, in the same order, those with
+more than 3 characters.  =(my-keep-long '("an" "apple" "is" "tasty"))=
+is =("apple" "tasty")=.  No loops.
+
+#+NAME: ex-11.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.6")
+#+end_src
+
+** Exercise 11.7: Index the definitions in a paragraph
+In Texinfo, the language this book is written in, =@dfn{term}= marks
+the place where a term is defined, and a line =@cindex term= before a
+paragraph puts the term in the index.
+
+Write a command =my-index-dfns= (no arguments) that finds every
+=@dfn{...}= in the paragraph around point and inserts one =@cindex=
+line for each, in the order they appear, just before the paragraph's
+first line.  Paragraphs are separated by blank lines, and point may be
+anywhere in the paragraph's text.  Other paragraphs stay as they were;
+a paragraph with no =@dfn= is left alone.  For example, with point in
+the middle paragraph:
+
+#+begin_example
+@node Lists
+
+A @dfn{list} holds @dfn{atoms}
+and other lists.
+
+More text.
+#+end_example
+
+becomes
+
+#+begin_example
+@node Lists
+
+@cindex list
+@cindex atoms
+A @dfn{list} holds @dfn{atoms}
+and other lists.
+
+More text.
+#+end_example
+
+Hints: =forward-paragraph= and =backward-paragraph= find the edges (if
+you use only =forward-paragraph=, =C-h f= tells you how to make it go
+backwards); a =re-search-forward= bounded by the end of the paragraph
+finds the terms, and =match-string= returns what =\\(...\\)= matched.
+
+#+NAME: ex-11.7
+#+begin_src emacs-lisp
+(defun my-index-dfns ()
+  "Add a @cindex line before this paragraph for each @dfn in it."
+  (interactive)
+  ;; Write your code here.
+  )
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "11.7")
+#+end_src
+
+To use it on real Texinfo files, you could bind it in Texinfo mode:
+
+#+NAME: manual-bind-index-dfns
+#+begin_src emacs-lisp
+(with-eval-after-load 'texinfo
+  (keymap-set texinfo-mode-map "C-c i" #'my-index-dfns))
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-11.1
+#+begin_src emacs-lisp
+(defun my-square-triangle (rows)
+  "Add up the squares of 1 to ROWS."
+  (let ((total 0)
+        (row 1))
+    (while (<= row rows)
+      (setq total (+ total (* row row)))
+      (setq row (1+ row)))
+    total))
+#+end_src
+
+#+NAME: answer-11.2
+#+begin_src emacs-lisp
+(defun my-product-triangle (rows)
+  "Multiply the numbers 1 to ROWS."
+  (let ((product 1))
+    (while (> rows 0)
+      (setq product (* product rows))
+      (setq rows (1- rows)))
+    product))
+#+end_src
+
+#+NAME: answer-11.3
+#+begin_src emacs-lisp
+(defun my-total-length (strings)
+  "Return the total length of STRINGS."
+  (let ((total 0))
+    (dolist (s strings total)
+      (setq total (+ total (length s))))))
+#+end_src
+
+#+NAME: answer-11.4
+#+begin_src emacs-lisp
+(defun my-square-triangle-r (rows)
+  "Add up the squares of 1 to ROWS, recursively."
+  (if (<= rows 0)
+      0
+    (+ (* rows rows) (my-square-triangle-r (1- rows)))))
+
+(defun my-product-triangle-r (rows)
+  "Multiply the numbers 1 to ROWS, recursively."
+  (if (<= rows 1)
+      1
+    (* rows (my-product-triangle-r (1- rows)))))
+#+end_src
+
+#+NAME: answer-11.5
+#+begin_src emacs-lisp
+(defun my-square-triangle-c (rows)
+  "Add up the squares of 1 to ROWS, with `cond'."
+  (cond ((<= rows 0) 0)
+        (t (+ (* rows rows) (my-square-triangle-c (1- rows))))))
+
+(defun my-product-triangle-c (rows)
+  "Multiply the numbers 1 to ROWS, with `cond'."
+  (cond ((<= rows 1) 1)
+        (t (* rows (my-product-triangle-c (1- rows))))))
+#+end_src
+
+#+NAME: answer-11.6
+#+begin_src emacs-lisp
+(defun my-keep-long (strings)
+  "Return the STRINGS longer than 3 characters."
+  (cond ((null strings) nil)
+        ((> (length (car strings)) 3)
+         (cons (car strings) (my-keep-long (cdr strings))))
+        (t (my-keep-long (cdr strings)))))
+#+end_src
+
+#+NAME: answer-11.7
+#+begin_src emacs-lisp
+(defun my-index-dfns ()
+  "Add a @cindex line before this paragraph for each @dfn in it."
+  (interactive)
+  (save-excursion
+    (let ((end (progn (forward-paragraph) (point)))
+          (terms nil))
+      (backward-paragraph)
+      (when (looking-at "[ \t]*$")
+        (forward-line 1))
+      (let ((start (point)))
+        (while (re-search-forward "@dfn{\\([^}]*\\)}" end t)
+          (setq terms (cons (match-string 1) terms)))
+        (goto-char start)
+        (dolist (term (reverse terms))
+          (insert "@cindex " term "\n"))))))
+#+end_src

@@ -1,0 +1,609 @@
+#+TITLE: 3. Writing Function Definitions
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Writing Defuns][Writing Defuns]] (=C-c C-o= on a link opens the book there).
+
+When Lisp evaluates a list, it looks at the first symbol and runs the
+/function definition/ attached to it.  This chapter is about attaching
+your own: =defun=, making a function a command with =interactive=,
+local variables with =let=, decisions with =if=, what counts as true,
+and =save-excursion=, which puts point back where it was.
+
+The example functions here all start with =defuns-=, so they can't
+clash with anything in Emacs.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.
+
+* 3.1 The defun Macro
+Book: [[info:eintr#Primitive Functions][Primitive Functions]], [[info:eintr#defun][defun]]
+
+A few functions are /primitives/, written in C; the rest are written
+in Lisp, on top of them.  You call both kinds the same way, and you
+can't tell them apart without looking.
+
+You define a function with =defun=.  It has five slots:
+
+#+begin_example
+(defun NAME (ARGUMENTS...)
+  "DOCUMENTATION."
+  (interactive ...)          ; optional: makes it a command
+  BODY...)
+#+end_example
+
+Here is one with one argument.  Inside the body, =number= stands for
+whatever value the caller passed in.  The name is private to this
+function: other functions can use =number= for something else.
+
+#+begin_src emacs-lisp
+(defun defuns-multiply-by-five (number)
+  "Multiply NUMBER by five."
+  (* 5 number))
+#+end_src
+
+The documentation string is what =C-h f= shows.  Make its first line
+a whole sentence: some commands show only that line.
+
+* 3.2 Install a Function Definition
+Book: [[info:eintr#Install][Install]], [[info:eintr#Effect of installation][Effect of installation]], [[info:eintr#Change a defun][Change a defun]]
+
+Writing a =defun= doesn't tell Emacs anything; /evaluating/ it does.
+That /installs/ the function, and the =defun= returns the function's
+name.  Run the block in 3.1 if you haven't, then this one.
+
+#+begin_src emacs-lisp
+(defuns-multiply-by-five 3)
+#+end_src
+
+A function nobody has installed is just a =void-function= error:
+
+#+NAME: error-not-installed
+#+begin_src emacs-lisp
+(defuns-multiply-by-nine 3)
+#+end_src
+
+Try it: =C-h f defuns-multiply-by-five RET= shows the documentation
+string you wrote.  (=q= closes the help window.)
+
+To change a function, edit the =defun= and evaluate it again: the new
+version replaces the old one.  This one adds instead of multiplying,
+and has a /comment/: Lisp ignores everything from a =;= to the end of
+the line.
+
+#+begin_src emacs-lisp
+(defun defuns-multiply-by-five (number)   ; Second version.
+  "Multiply NUMBER by five."
+  (+ number number number number number))
+#+end_src
+
+#+begin_src emacs-lisp
+(defuns-multiply-by-five 3)
+#+end_src
+
+That's the whole cycle: write, install, try, fix, install again.
+
+* 3.3 Make a Function Interactive
+Book: [[info:eintr#Interactive][Interactive]], [[info:eintr#Interactive multiply-by-seven][Interactive multiply-by-seven]], [[info:eintr#multiply-by-seven in detail][multiply-by-seven in detail]]
+
+Put an =(interactive ...)= form right after the documentation and the
+function becomes a /command/: you can run it with =M-x= or bind it to a
+key.  The string ="p"= says "pass the prefix argument (=C-u 6= or
+=M-6=) as the first argument, as a number".  Without a prefix it's 1.
+
+A command's return value isn't shown when you run it with =M-x=
+(commands are usually run for what they /do/), so this version shows
+its result with =message=.
+
+#+begin_src emacs-lisp
+(defun defuns-multiply-by-five (number)   ; Interactive version.
+  "Multiply NUMBER by five and show the result."
+  (interactive "p")
+  (message "The result is %d" (* 5 number)))
+#+end_src
+
+From Lisp, you still call it with an argument:
+
+#+begin_src emacs-lisp
+(defuns-multiply-by-five 6)
+#+end_src
+
+As a command, after running the =defun=: type =M-6 M-x
+defuns-multiply-by-five RET= (or =C-u 6 M-x ...=).  The echo area says
+=The result is 30=.  The block below does the same from Lisp:
+=call-interactively= runs a function the way =M-x= does.
+
+#+NAME: manual-call-interactively
+#+begin_src emacs-lisp
+(let ((current-prefix-arg 6))
+  (call-interactively #'defuns-multiply-by-five))
+#+end_src
+
+* 3.4 Different Options for interactive
+Book: [[info:eintr#Interactive Options][Interactive Options]]
+
+The letters in the =interactive= string say where each argument comes
+from.  A few of the twenty-odd codes:
+
+| Code | Argument                                           |
+|------+----------------------------------------------------|
+| =p=  | the prefix argument, as a number                   |
+| =r=  | point and mark, smaller first (two arguments!)     |
+| =s=  | a string read in the minibuffer, after a prompt    |
+| =b=  | the name of an existing buffer, read with a prompt |
+| =f=  | the name of an existing file, read with a prompt   |
+| =c=  | a single character                                 |
+
+For several arguments, separate the parts with =\n=: ="p\nsName: "=
+gives the first argument from the prefix and the second from a
+prompt.  Whatever follows a prompting code (=Name: =) is the prompt.
+
+#+begin_src emacs-lisp
+(defun defuns-shout (times word)
+  "Show WORD in capitals, TIMES times."
+  (interactive "p\nsWord to shout: ")
+  (message "%s" (mapconcat #'identity
+                           (make-list times (upcase word)) " ")))
+#+end_src
+
+#+begin_src emacs-lisp
+(defuns-shout 3 "hey")
+#+end_src
+
+Try it: =M-3 M-x defuns-shout RET=, then type a word.
+
+The ="r"= code fills /two/ arguments with the start and end of the
+region:
+
+#+begin_src emacs-lisp
+(defun defuns-region-words (start end)
+  "Show how many words are between START and END."
+  (interactive "r")
+  (message "%d words" (count-words start end)))
+#+end_src
+
+Try it: select some text, then =M-x defuns-region-words=.
+
+A command with no arguments has a bare =(interactive)=.  And when no
+letter code fits, =interactive= can take a Lisp list that works out
+the arguments: chapter 4's =append-to-buffer= does that.  In fact
+=zap-to-char= (=M-z=), which the book shows with the string
+="p\ncZap to char: "=, uses a list in today's Emacs.  Have a look:
+
+#+NAME: manual-zap-to-char
+#+begin_src emacs-lisp
+(find-function 'zap-to-char)
+#+end_src
+
+* 3.5 Install Code Permanently
+Book: [[info:eintr#Permanent Installation][Permanent Installation]]
+
+A =defun= you evaluate lasts until you quit Emacs.  To have it every
+time:
+- put it in your init file (=~/.emacs.d/init.el= or =~/.emacs=), which
+  Emacs evaluates when it starts; or
+- put it in a file of its own and =load= that file from your init
+  file; or
+- for everyone on a machine, put it in =site-init.el= when Emacs is
+  built.
+And if it's useful to everyone, share it, under a free license.
+
+* 3.6 let
+Book: [[info:eintr#let][let]], [[info:eintr#Prevent confusion][Prevent confusion]], [[info:eintr#Parts of let Expression][Parts of let Expression]], [[info:eintr#Sample let Expression][Sample let Expression]], [[info:eintr#Uninitialized let Variables][Uninitialized let Variables]]
+
+=let= makes /local variables/: names that mean something only inside
+the =let=, whatever they mean outside it.  That stops two pieces of
+code from trampling on each other's variables just because they chose
+the same name.
+
+#+begin_example
+(let ((VARIABLE VALUE)
+      (VARIABLE VALUE)
+      ...)
+  BODY...)
+#+end_example
+
+The first part is the /varlist/.  Each variable is bound to its value,
+then the body runs, and the =let= returns the body's last value.
+
+#+begin_src emacs-lisp
+(let ((fruit "apples")
+      (count 12))
+  (message "We have %d %s." count fruit))
+#+end_src
+
+A variable listed on its own, without a value, starts as =nil=:
+
+#+begin_src emacs-lisp
+(let ((size 'large)
+      colour
+      shape)
+  (list size colour shape))
+#+end_src
+
+Outside the =let=, the names go back to whatever they were before:
+
+#+begin_src emacs-lisp
+(setq defuns-weather "rain")
+(list (let ((defuns-weather "sun")) defuns-weather)
+      defuns-weather)
+#+end_src
+
+** How let binds variables
+Book: [[info:eintr#How let Binds Variables][How let Binds Variables]], [[info:eintr#Lexical & Dynamic Binding Differences][Lexical & Dynamic Binding Differences]], [[info:eintr#Lexical vs Dynamic Binding Example][Lexical vs Dynamic Binding Example]]
+
+There are two rules for which code can see a =let='s variables.
+- /Lexical binding/: only code written inside the =let= sees them.  A
+  function defined elsewhere and called from the body does not.
+- /Dynamic binding/: everything that runs while the =let= is running
+  sees them, wherever it was written.
+
+Lexical binding is the one to use: start each Lisp file with
+=;;; -*- lexical-binding: t -*-=.  Org's code blocks can do either,
+with the =:lexical= header argument.  Run these three blocks.
+
+#+begin_src emacs-lisp
+(setq defuns-x 1)
+(defun defuns-get-x ()
+  "Return the value of `defuns-x' as this function sees it."
+  defuns-x)
+#+end_src
+
+#+begin_src emacs-lisp :lexical yes
+(let ((defuns-x 2))
+  (defuns-get-x))
+#+end_src
+
+#+begin_src emacs-lisp :lexical no
+(let ((defuns-x 2))
+  (defuns-get-x))
+#+end_src
+
+The lexical =let= gives 1: =defuns-get-x= was written outside it, so
+it sees the global =defuns-x=.  The dynamic one gives 2.  (Variables
+made with =defvar=, like =fill-column=, are always dynamic.)
+
+* 3.7 The if Special Form
+Book: [[info:eintr#if][if]], [[info:eintr#if in more detail][if in more detail]], [[info:eintr#type-of-animal in detail][type-of-animal in detail]]
+
+=if= decides.  It evaluates its first argument, the /test/; if the
+result is true, it evaluates the second, the /then-part/.  If not,
+the then-part is skipped and =if= returns =nil=.
+
+#+begin_example
+(if TEST
+    THEN-PART)
+#+end_example
+
+#+begin_src emacs-lisp
+(if (> 10 3)
+    (message "10 is bigger than 3."))
+#+end_src
+
+The test is only interesting when it depends on something you don't
+know in advance, such as a function's argument.  =equal= tests
+whether two values are the same:
+
+#+begin_src emacs-lisp
+(defun defuns-weather-advice (sky)
+  "Show advice for SKY.
+If SKY is the string \"sunny\", suggest the beach."
+  (if (equal sky "sunny")
+      (message "Go to the beach!")))
+#+end_src
+
+#+begin_src emacs-lisp
+(defuns-weather-advice "sunny")
+#+end_src
+
+#+begin_src emacs-lisp
+(defuns-weather-advice "cloudy")
+#+end_src
+
+* 3.8 If-then-else Expressions
+Book: [[info:eintr#else][else]]
+
+A third argument, the /else-part/, runs when the test is false.  It's
+indented less than the then-part, so you can tell them apart.  (=TAB=
+in Lisp code indents it the standard way.)
+
+#+begin_example
+(if TEST
+    THEN-PART
+  ELSE-PART)
+#+end_example
+
+#+begin_src emacs-lisp
+(defun defuns-weather-advice (sky)   ; Second version.
+  "Show advice for SKY.
+If SKY is the string \"sunny\", suggest the beach; else a book."
+  (if (equal sky "sunny")
+      (message "Go to the beach!")
+    (message "Stay in and read a book.")))
+#+end_src
+
+#+begin_src emacs-lisp
+(list (defuns-weather-advice "sunny")
+      (defuns-weather-advice "cloudy"))
+#+end_src
+
+Careful: ="SUNNY"= or ="very sunny"= get the book too.  Code meets
+arguments you didn't plan for, so think about what they'll do.
+
+* 3.9 Truth and Falsehood in Emacs Lisp
+Book: [[info:eintr#Truth & Falsehood][Truth & Falsehood]], [[info:eintr#nil explained][nil explained]]
+
+There's no special "false" value: false is =nil=, and /everything
+else/ is true, including 0, the empty string, and a buffer.  =nil= is
+also the empty list: =()= and =nil= are the same thing.  (People write
+=nil= when they mean false and =()= when they mean an empty list.)
+
+#+begin_src emacs-lisp
+(list (if 0 'true 'false)
+      (if "" 'true 'false)
+      (if nil 'true 'false)
+      (if () 'true 'false))
+#+end_src
+
+When a test has nothing more useful to return for "true", it returns
+=t=:
+
+#+begin_src emacs-lisp
+(list (> 5 4) (> 4 5) (eq () nil))
+#+end_src
+
+* 3.10 save-excursion
+Book: [[info:eintr#save-excursion][save-excursion]], [[info:eintr#Point and mark][Point and mark]], [[info:eintr#Template for save-excursion][Template for save-excursion]]
+
+/Point/ is where the cursor is.  The /mark/ is another position you
+set with =C-SPC=; =C-x C-x= swaps point and mark, and older marks are
+kept on the /mark ring/ (=C-u C-SPC= jumps back through them).  The
+text between point and mark is the /region/.
+
+Code often has to move point to do its job, and people don't like
+their cursor jumping about.  =save-excursion= runs its body, then puts
+point back where it was, and makes the same buffer current again, even
+if the body fails with an error.  It returns the body's last value.
+
+#+begin_example
+(save-excursion
+  FIRST-EXPRESSION
+  ...
+  LAST-EXPRESSION)
+#+end_example
+
+This block reads the first line of this file without moving your
+cursor: run it, and the cursor stays in the block.
+
+#+begin_src emacs-lisp
+(save-excursion
+  (goto-char (point-min))
+  (buffer-substring (point) (line-end-position)))
+#+end_src
+
+You'll often see it inside a =let=, which keeps values it needs:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "one two three")
+  (let ((before (point)))
+    (save-excursion
+      (goto-char (point-min))
+      (forward-word))
+    (list before (point))))
+#+end_src
+
+* Summary
+Book: [[info:eintr#Review][Review]]
+
+- =(defun NAME (ARGS) "DOC" (interactive ...) BODY)=; evaluate it to
+  install it.
+- =interactive= makes a command; its string says where the arguments
+  come from: =p= prefix, =r= region, =s= string, =b= buffer, =f= file.
+- =let= binds local variables; =if= chooses; only =nil= is false.
+- =save-excursion= restores point and the current buffer.
+- Comparisons: ~<~, ~>~, ~<=~, ~>=~ and ~=~ for numbers; ~string<~
+  and ~string=~ for strings; =equal= for "same contents", =eq= for
+  "the very same object".
+
+#+begin_src emacs-lisp
+(list (<= 3 3) (string< "apple" "banana") (string= "abc" "abc")
+      (equal (list 1 2) (list 1 2)) (eq (list 1 2) (list 1 2)))
+#+end_src
+
+* Exercises
+Book: [[info:eintr#defun Exercises][defun Exercises]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  Exercises 3.1, 3.2 and 3.4 are the book's.
+
+** Exercise 3.1: Double it
+Write a function =my-double= that returns its argument, a number,
+times two.  It doesn't need to be interactive.
+
+#+NAME: ex-3.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.1")
+#+end_src
+
+** Exercise 3.2: Double it, as a command
+Now make =my-double= a command: it takes the prefix argument as its
+number, and shows the doubled number in the echo area.  So =M-5 M-x
+my-double= shows a message with 10 in it.
+
+#+NAME: ex-3.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.2")
+#+end_src
+
+** Exercise 3.3: Say hello
+Write a command =my-greet= that asks for a name in the minibuffer and
+shows =Hello, NAME!= in the echo area.  Called from Lisp, =(my-greet
+"Ada")= shows =Hello, Ada!=.
+
+#+NAME: ex-3.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.3")
+#+end_src
+
+** Exercise 3.4: Compare with fill-column
+Write a function =my-compare-fill-column= that takes a number.  If
+=fill-column= is greater than that number, it shows a message saying
+so.  Otherwise it shows nothing.
+
+#+NAME: ex-3.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.4")
+#+end_src
+
+** Exercise 3.5: Which side of zero?
+Write a function =my-sign= that returns the string ="positive"=,
+="negative"= or ="zero"= for a number.  (An =if= can be the else-part
+of another =if=.)
+
+#+NAME: ex-3.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.5")
+#+end_src
+
+** Exercise 3.6: True or false?
+Write a function =my-true-or-false= that returns the symbol =true= if
+its argument counts as true in Lisp, and =false= if it doesn't.  Think
+about =0=, =""= and =()= before you run the check.
+
+#+NAME: ex-3.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.6")
+#+end_src
+
+** Exercise 3.7: How big is the region?
+Write a command =my-region-size= that takes the region as its two
+arguments, shows the number of characters in it in the echo area, and
+also returns that number.  (=let= can keep the number while you show
+it.)
+
+#+NAME: ex-3.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.7")
+#+end_src
+
+** Exercise 3.8: The first line, staying put
+Write a function =my-first-line= that returns the text of the first
+line of the buffer (without its newline), and leaves point where it
+was.  =(line-end-position)= gives the position at the end of the line
+point is on.
+
+#+NAME: ex-3.8
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "3.8")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-3.1
+#+begin_src emacs-lisp
+(defun my-double (number)
+  "Return NUMBER times two."
+  (* 2 number))
+#+end_src
+
+#+NAME: answer-3.2
+#+begin_src emacs-lisp
+(defun my-double (number)
+  "Show NUMBER times two.  NUMBER is the prefix argument."
+  (interactive "p")
+  (message "The result is %d" (* 2 number)))
+#+end_src
+
+#+NAME: answer-3.3
+#+begin_src emacs-lisp
+(defun my-greet (name)
+  "Say hello to NAME."
+  (interactive "sYour name: ")
+  (message "Hello, %s!" name))
+#+end_src
+
+#+NAME: answer-3.4
+#+begin_src emacs-lisp
+(defun my-compare-fill-column (number)
+  "Say so if `fill-column' is greater than NUMBER."
+  (if (> fill-column number)
+      (message "fill-column (%d) is greater than %d."
+               fill-column number)))
+#+end_src
+
+#+NAME: answer-3.5
+#+begin_src emacs-lisp
+(defun my-sign (number)
+  "Return \"positive\", \"negative\" or \"zero\" for NUMBER."
+  (if (> number 0)
+      "positive"
+    (if (< number 0)
+        "negative"
+      "zero")))
+#+end_src
+
+#+NAME: answer-3.6
+#+begin_src emacs-lisp
+(defun my-true-or-false (value)
+  "Return `true' if VALUE counts as true, else `false'."
+  (if value 'true 'false))
+#+end_src
+
+#+NAME: answer-3.7
+#+begin_src emacs-lisp
+(defun my-region-size (start end)
+  "Show and return the number of characters between START and END."
+  (interactive "r")
+  (let ((size (- end start)))
+    (message "The region has %d characters." size)
+    size))
+#+end_src
+
+#+NAME: answer-3.8
+#+begin_src emacs-lisp
+(defun my-first-line ()
+  "Return the first line of the buffer, leaving point alone."
+  (save-excursion
+    (goto-char (point-min))
+    (buffer-substring (point) (line-end-position))))
+#+end_src

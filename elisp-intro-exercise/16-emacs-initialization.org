@@ -1,0 +1,753 @@
+#+TITLE: 16. Your Init File
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Emacs Initialization][Emacs Initialization]], [[info:eintr#Default Configuration][Default Configuration]]
+
+Plain Emacs is a general tool that guesses nothing about you.  Most
+people shape it with an /init file/: a file of Emacs Lisp that Emacs
+runs when it starts (=~/.emacs=, =~/.emacs.el= or
+=~/.emacs.d/init.el=).  Anything you can evaluate, you can put there,
+so everything in the earlier chapters applies.  This chapter walks
+through the kinds of things people put in one: settings, hooks, key
+bindings, loading and autoloading, small commands, colors and the
+mode line.
+
+*This chapter never touches your real init file.*  The examples use
+variables, hooks and keymaps with names of their own (=my-init-...=),
+temporary buffers and temporary files.  Lines meant for your init
+file are shown as plain examples, not blocks to run: copy them there
+yourself if you want them.
+
+Running a block works as before: =C-c C-c= runs the whole block,
+=C-x C-e= after a closing parenthesis runs one expression.
+
+You can see whether this Emacs read an init file:
+
+#+begin_src emacs-lisp
+(if init-file-user
+    "This Emacs read an init file."
+  "This Emacs started with -q or -Q: no init file.")
+#+end_src
+
+* 16.1 Site-wide Initialization Files
+Book: [[info:eintr#Site-wide Init][Site-wide Init]]
+
+Besides your own file, Emacs may load files that the people who
+installed it wrote for everyone on the machine.  =site-start.el= runs
+/before/ your init file, so yours can override it; =default.el= runs
+/after/ yours, so it wins (unless your file sets
+=inhibit-default-init=).  =site-load.el= and =site-init.el= are built
+into Emacs itself when it is compiled.
+
+Their names live in variables:
+
+#+begin_src emacs-lisp
+(list site-run-file inhibit-default-init)
+#+end_src
+
+The files that run start-up are Lisp too.  Try it: =M-x find-library
+RET startup RET= opens =startup.el=; search it for =site-run-file= to
+see where the site file is loaded.
+
+* 16.2 Specifying Variables using defcustom
+Book: [[info:eintr#defcustom][defcustom]]
+
+=defcustom= is =defvar= for /user options/: variables people are
+expected to set.  It takes the same first three arguments (name,
+initial value, documentation), and like =defvar= it leaves a variable
+alone if it already has a value.  After those come keyword/value
+pairs: =:type= says what kind of value is allowed (and how the
+Customize screen shows it), =:group= says where in Customize it
+lives, =:options= suggests values.
+
+#+begin_src emacs-lisp
+(defgroup my-init-demo nil
+  "Options for the examples in this chapter."
+  :group 'convenience)
+
+(defcustom my-init-demo-greeting "Good morning"
+  "What the examples in this chapter say first."
+  :type 'string
+  :group 'my-init-demo)
+
+(list my-init-demo-greeting
+      (custom-variable-p 'my-init-demo-greeting)
+      (get 'my-init-demo-greeting 'custom-type))
+#+end_src
+
+=M-x customize= opens a menu of every group.  When you change an
+option there and choose "Save for future sessions", Emacs writes a
+=(custom-set-variables ...)= form into your init file (or into the
+file named by =custom-file=).  Faces get a =custom-set-faces= form.
+You can also set options with =setq= in the init file yourself; then
+Customize warns that the value was changed outside it.  Either way
+works, as long as you remember which one has the last word: the form
+later in the file wins.
+
+Try it: =M-x customize-variable RET my-init-demo-greeting RET=.
+Change the value and choose "Set for current session" (not "Save"),
+then evaluate =my-init-demo-greeting= again.
+
+Two more definers, for completeness: =defsubst= defines a function
+the byte compiler copies inline where it is called, and =defconst=
+defines a value that is not meant to change.
+
+#+begin_src emacs-lisp
+(defconst my-init-demo-answer 42
+  "Not meant to change.")
+
+(defsubst my-init-demo-double (n)
+  "Twice N, inlined when compiled."
+  (* 2 n))
+
+(my-init-demo-double my-init-demo-answer)
+#+end_src
+
+* 16.3 Beginning an Init File
+Book: [[info:eintr#Beginning init File][Beginning init File]]
+
+An init file is just Lisp expressions, mostly =setq=s and =defun=s.
+=emacs -q= starts Emacs without it, which is handy when a change in
+the file has gone wrong.
+
+Comments start with =;= and run to the end of the line.  By habit,
+=;;;;= starts a section, =;;;= an entry, =;;= a comment on its own
+line, and =;= a comment after code.  An init file often starts like
+this:
+
+#+begin_example
+;;;; My init file
+;;; Help
+;; C-h C-h lists the help commands; C-h m describes the
+;; modes of the current buffer.
+(setq my-init-demo-greeting "Hello") ; a value of my own
+#+end_example
+
+Try it: =C-h m= in this buffer describes Org mode and the minor
+modes that are on; =C-h C-h= shows every help command.
+
+* 16.4 Text and Auto Fill Mode
+Book: [[info:eintr#Text and Auto-fill][Text and Auto-fill]]
+
+Two lines from many writers' init files:
+
+#+begin_example
+(setq-default major-mode 'text-mode)
+(add-hook 'text-mode-hook #'turn-on-auto-fill)
+#+end_example
+
+The first makes new buffers with no other mode start in Text mode.
+Emacs still picks a mode from the file name (=.c= gives C mode), from
+a =-*- mode -*-= line or from local variables at the end of the file;
+this only changes the fallback.  The second runs =turn-on-auto-fill=
+every time Text mode starts, so lines wrap as you type.
+
+Why =setq-default=?  Some variables are /buffer-local/: each buffer
+can have its own value.  =setq= sets the current buffer's own value;
+=setq-default= sets the default, which every buffer without its own
+value sees.  Here is a buffer-local variable of our own:
+
+#+begin_src emacs-lisp
+(defvar-local my-init-demo-width 70
+  "A buffer-local variable for the examples.")
+
+(with-temp-buffer
+  (setq my-init-demo-width 50)        ; this buffer only
+  (list my-init-demo-width
+        (default-value 'my-init-demo-width)))
+#+end_src
+
+A /hook/ is a variable holding a list of functions to run at some
+moment.  =add-hook= adds one; =run-hooks= runs them all.  A mode runs
+its hook when it starts.  With a hook of our own:
+
+#+begin_src emacs-lisp
+(defvar my-init-demo-hook nil
+  "A hook for the examples.")
+
+(defun my-init-demo-narrow ()
+  (setq my-init-demo-width 40))
+
+(add-hook 'my-init-demo-hook #'my-init-demo-narrow)
+
+(with-temp-buffer
+  (run-hooks 'my-init-demo-hook)
+  my-init-demo-width)
+#+end_src
+
+Text mode also changes what counts as a word: an apostrophe is part
+of a word there, so =M-f= goes over =it's= in one step.  In Emacs Lisp
+mode it stops at the apostrophe.
+
+#+begin_src emacs-lisp
+(mapcar (lambda (mode)
+          (with-temp-buffer
+            (funcall mode)
+            (insert "it's here")
+            (goto-char (point-min))
+            (forward-word)
+            (list mode (point))))
+        '(text-mode emacs-lisp-mode))
+#+end_src
+
+Auto Fill mode breaks a line between words when it gets wider than
+=fill-column=; without it, long lines run on past the window edge.
+The book also sets =colon-double-space= so the fill commands put two
+spaces after a colon.
+
+* 16.5 Mail Aliases
+Book: [[info:eintr#Mail Aliases][Mail Aliases]]
+
+Setting =mail-aliases= to =t= asks the mail-sending modes to expand
+short names into full addresses.  The aliases live in =~/.mailrc=, one
+per line, as =alias NAME ADDRESS=.  The idea is a lookup table, which
+in Lisp is an alist:
+
+#+begin_src emacs-lisp
+(let ((aliases '(("geo" . "george@example.org")
+                 ("ann" . "ann@example.org"))))
+  (mapcar (lambda (name) (or (cdr (assoc name aliases)) name))
+          '("geo" "bob@example.org" "ann")))
+#+end_src
+
+* 16.6 Indent Tabs Mode
+Book: [[info:eintr#Indent Tabs Mode][Indent Tabs Mode]]
+
+When Emacs indents, it uses tab characters where it can, unless
+=indent-tabs-mode= is =nil=.  Tabs look different in different
+programs (and TeX ignores them), so many people put this in their
+init file:
+
+#+begin_example
+(setq-default indent-tabs-mode nil)
+#+end_example
+
+=indent-tabs-mode= is buffer-local, hence =setq-default=: it changes
+every buffer that hasn't set its own value.  The difference, in two
+temporary buffers:
+
+#+begin_src emacs-lisp
+(mapcar (lambda (tabs)
+          (with-temp-buffer
+            (setq-local indent-tabs-mode tabs)
+            (indent-to 12)
+            (buffer-string)))
+        '(t nil))
+#+end_src
+
+The first string has a tab and four spaces; the second has twelve
+spaces.
+
+* 16.7 Some Key Bindings
+Book: [[info:eintr#Key Bindings][Key Bindings]]
+
+A key binding ties a key sequence to a command.  In an init file:
+
+#+begin_example
+(keymap-global-set "C-c w" #'compare-windows)
+(keymap-global-set "C-c o" #'occur)
+(keymap-global-unset "C-x f")
+(keymap-global-set "C-x C-b" #'buffer-menu)
+#+end_example
+
+Keys are written the way Emacs shows them: ="C-c w"= is Control-c,
+then w.  The command is quoted, so it is passed as a name rather than
+evaluated.  =C-c= followed by a plain letter is reserved for you:
+Emacs and packages never take those keys, so they are safe to use.
+
+=keymap-global-unset= removes a binding (the book removes =C-x f=,
+=set-fill-column=, because it was too easy to hit by accident).
+Binding a key that already does something just replaces it.
+
+Older init files use =global-set-key= and =global-unset-key=, which
+write keys as strings like ="\C-cw"= (no spaces), or through =kbd=.
+They name the same keys:
+
+#+begin_src emacs-lisp
+(list (key-valid-p "C-c w")
+      (equal "\C-cw" (kbd "C-c w"))
+      (key-description "\C-cw"))
+#+end_src
+
+=keymap-lookup= tells you what a key runs, like =C-h k= does:
+
+#+begin_src emacs-lisp
+(keymap-lookup global-map "C-x C-f")
+#+end_src
+
+* 16.8 Keymaps
+Book: [[info:eintr#Keymaps][Keymaps]]
+
+A /keymap/ is a table from keys to commands.  The global map is used
+everywhere; each major mode has its own map (=text-mode-map=,
+=emacs-lisp-mode-map=...) whose bindings win over the global ones in
+that mode's buffers.  =keymap-set= binds a key in a given map; the
+older =define-key= does the same with the older key strings.
+
+A fresh map of our own, so nothing real changes:
+
+#+begin_src emacs-lisp
+(defvar my-init-demo-map (make-sparse-keymap)
+  "A keymap for the examples.")
+
+(keymap-set my-init-demo-map "C-c C-c g" #'my-init-demo-insert-group)
+(define-key my-init-demo-map (kbd "C-c C-c e") #'end-of-buffer)
+
+(list (keymap-lookup my-init-demo-map "C-c C-c g")
+      (keymap-lookup my-init-demo-map "C-c C-c e")
+      (keymap-lookup my-init-demo-map "C-c C-c x"))
+#+end_src
+
+A binding can name a command that doesn't exist yet; it only has to
+exist when you press the key.  The book's example is a tiny command
+that inserts a Texinfo line.  Ours:
+
+#+begin_src emacs-lisp
+(defun my-init-demo-insert-group ()
+  "Insert the line @group at the start of this line."
+  (interactive)
+  (beginning-of-line)
+  (insert "@group\n"))
+
+(with-temp-buffer
+  (insert "some text")
+  (my-init-demo-insert-group)
+  (buffer-string))
+#+end_src
+
+Try it: =C-h b= lists every binding active in this buffer, map by
+map.
+
+* 16.9 Loading Files
+Book: [[info:eintr#Loading Files][Loading Files]]
+
+=load= evaluates a whole file of Lisp, installing every function and
+variable in it.  Given a name without a directory, it searches the
+directories in =load-path=, trying =NAME.elc= (the compiled file)
+before =NAME.el=.  So people add their own directory to the path:
+
+#+begin_example
+(add-to-list 'load-path "~/emacs")
+(load "slowsplit")
+#+end_example
+
+Here is the whole cycle on a temporary file (deleted at the end):
+
+#+begin_src emacs-lisp
+(let* ((dir (make-temp-file "my-init-demo-" t))
+       (file (expand-file-name "my-init-demo-lib.el" dir)))
+  (unwind-protect
+      (progn
+        (with-temp-file file
+          (insert "(defun my-init-demo-from-file () \"loaded!\")\n"))
+        (let ((load-path (cons dir load-path)))
+          (load "my-init-demo-lib" nil t))
+        (my-init-demo-from-file))
+    (delete-directory dir t)))
+#+end_src
+
+=M-x load-library= asks for a library name and calls =load=;
+=M-x load-file= asks for a file name instead.  Try it: =M-x
+find-function RET load-library RET= shows how small it is: an
+=interactive= form that reads a name with completion, then =(load
+library)=.
+
+* 16.10 Autoloading
+Book: [[info:eintr#Autoload][Autoload]]
+
+An /autoload/ is a promise: "this function exists, in that file".
+Emacs records the name and the file but loads nothing until the
+function is first called.  That keeps start-up fast.  Most of Emacs's
+rarely used commands are autoloaded:
+
+#+begin_src emacs-lisp
+(autoloadp (symbol-function 'zone))
+#+end_src
+
+(If you have run =M-x zone= in this session, it is loaded and the
+answer is =nil=.)
+
+=(autoload FUNCTION FILE DOC INTERACTIVE TYPE)= makes one.  =FILE= is
+looked up in =load-path=.  =DOC= stands in for the documentation until
+the file is loaded, =INTERACTIVE= non-nil makes it callable with =M-x=,
+and =TYPE= says if it is a macro or keymap rather than a function.
+
+#+begin_src emacs-lisp
+(let* ((dir (make-temp-file "my-init-demo-" t))
+       (load-path (cons dir load-path)))
+  (unwind-protect
+      (progn
+        (with-temp-file (expand-file-name "my-init-demo-late.el" dir)
+          (insert "(defun my-init-demo-late () \"now loaded\")\n"))
+        (autoload 'my-init-demo-late "my-init-demo-late" "Say so.")
+        (list (autoloadp (symbol-function 'my-init-demo-late))
+              (my-init-demo-late)
+              (autoloadp (symbol-function 'my-init-demo-late))))
+    (delete-directory dir t)))
+#+end_src
+
+If you use an autoloaded package all the time, =require= or =load= it
+from your init file instead.
+
+* 16.11 A Simple Extension
+Book: [[info:eintr#Simple Extension][Simple Extension]]
+
+A small command is often the best customization.  The book's moves
+the current line to the top of the window, doing what =C-u 0 C-l=
+does:
+
+#+begin_src emacs-lisp
+(defun my-init-demo-line-to-top ()
+  "Scroll so that the line point is on is at the top."
+  (interactive)
+  (recenter 0))
+#+end_src
+
+and binds it to a function key.  Function keys are written in angle
+brackets:
+
+#+begin_example
+(keymap-global-set "<f6>" #'my-init-demo-line-to-top)
+#+end_example
+
+If one init file serves several Emacs versions, test the version
+before using something new:
+
+#+begin_src emacs-lisp
+(cond ((>= emacs-major-version 29) "keymap-set and friends exist")
+      (t "use define-key and global-set-key"))
+#+end_src
+
+Often it's better to test for the feature itself, which also works on
+versions you didn't think of:
+
+#+begin_src emacs-lisp
+(if (fboundp 'keymap-set) "use keymap-set" "use define-key")
+#+end_src
+
+The book's init file then turns off things it dislikes: the blinking
+cursor, the tool bar, tooltips.  Those are minor modes, turned off by
+calling them with a negative argument, for example
+=(blink-cursor-mode -1)=.
+
+* 16.12 X11 Colors
+Book: [[info:eintr#X11 Colors][X11 Colors]]
+
+On a graphical display you can set colors from the init file:
+
+#+begin_example
+(set-background-color "darkblue")
+(set-foreground-color "white")
+(set-face-background 'region "blue")
+#+end_example
+
+A /face/ is a named set of display attributes (colors, font, weight)
+used for some kind of text: =region=, =highlight=, =mode-line=...
+You can ask a face for its attributes:
+
+#+begin_src emacs-lisp
+(list (face-attribute 'bold :weight)
+      (and (facep 'region) t))
+#+end_src
+
+Today most people choose a theme instead (=M-x load-theme=), or use
+Customize, which writes =custom-set-faces=.  Try it: =M-x
+list-colors-display= shows every color name; =M-x list-faces-display=
+shows every face.
+
+* 16.13 Miscellaneous Settings
+Book: [[info:eintr#Miscellaneous][Miscellaneous]]
+
+A few more ideas from the book: set frame size and colors all at once
+with =default-frame-alist=, an alist of frame parameters; turn off
+the blinking cursor only if the command exists; set the default =grep=
+command; and choose a language environment and input method.
+
+#+begin_example
+(setq default-frame-alist '((width . 80) (height . 50)))
+(if (fboundp 'blink-cursor-mode) (blink-cursor-mode -1))
+(setq grep-command "grep -i -nH -e ")
+#+end_example
+
+Reading an alist like =default-frame-alist= is a job for =alist-get=:
+
+#+begin_src emacs-lisp
+(let ((frame-settings
+       '((width . 80) (height . 50) (cursor-type . box))))
+  (list (alist-get 'width frame-settings)
+        (alist-get 'cursor-type frame-settings)
+        (alist-get 'font frame-settings "the default font")))
+#+end_src
+
+Remapping keys at the keyboard level (Caps Lock as Control, say)
+usually belongs to your operating system's settings, not to Emacs.
+
+* 16.14 A Modified Mode Line
+Book: [[info:eintr#Mode Line][Mode Line]]
+
+The mode line is drawn from =mode-line-format=, a list of strings,
+variables and =%= codes.  =%b= is the buffer name, =%l= the line
+number, =%P= how far down the buffer the window is, =%n= "Narrow"
+when narrowed.  A =(:eval FORM)= element is evaluated each time the
+mode line is redrawn.  Since it is buffer-local, set it with
+=setq-default= to change every buffer while letting modes like Info
+override it.
+
+The book shows the machine name, cut at its first dot.  The trick is
+that =string-match= returns where the match starts, or =nil=, and
+=substring= with =nil= as the end takes the rest of the string:
+
+#+begin_src emacs-lisp
+(let ((host "rattlesnake.example.org"))
+  (substring host 0 (string-match "\\." host)))
+#+end_src
+
+Strings in the format can carry /text properties/: =#("-" 0 1
+(help-echo "Hello"))= is the string ="-"= with the property =help-echo=
+on characters 0 to 1, which shows a tooltip when the mouse is over
+it.
+
+#+begin_src emacs-lisp
+(let ((s (propertize "-" 'help-echo "Hello")))
+  (list s (get-text-property 0 'help-echo s)))
+#+end_src
+
+Try it: evaluate =mode-line-format= to see the real thing, and =C-h v
+mode-line-format= for every =%= code.  To experiment, set it /in one
+buffer/ with =setq-local= (in a scratch buffer, say), not with
+=setq-default=.
+
+* Summary
+Book: [[info:eintr#Emacs Initialization][Emacs Initialization]]
+
+- Your init file is ordinary Emacs Lisp, run at start-up.  Site files
+  may run before and after it.
+- =defcustom= defines user options for Customize; =setq= sets them
+  too, but the last setting in the file wins.
+- =setq-default= sets the default value of a buffer-local variable.
+- =add-hook= runs your function whenever a mode (or anything else)
+  runs its hook.
+- Keymaps map keys to commands: =keymap-global-set= for the global
+  map, =keymap-set= for a given map, =keymap-unset= to remove.
+- =load= runs a file found in =load-path=; =autoload= promises a
+  function and loads its file on first call.
+- Faces hold colors; =mode-line-format= builds the mode line.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what
+is still wrong.  Nothing here changes your real settings: the checks
+use variables, keymaps and files of their own.
+
+** Exercise 16.1: A default for every buffer
+=my-init-tabs= is a buffer-local variable (the block below defines
+it; run it first).  Write one expression that makes its /default/
+value =nil=, the way you'd turn off =indent-tabs-mode= in an init
+file.  The check runs your code in a buffer that has its own value,
+so =setq= won't do.
+
+#+begin_src emacs-lisp
+(defvar-local my-init-tabs t
+  "Stand-in for `indent-tabs-mode' in Exercise 16.1.")
+#+end_src
+
+#+NAME: ex-16.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.1")
+#+end_src
+
+** Exercise 16.2: The short host name
+Write a function =my-init-short-host= that takes a host name and
+returns the part before the first dot, or the whole name if it has
+no dot: ="rattlesnake.example.org"= gives ="rattlesnake"=, and
+="localhost"= gives ="localhost"=.
+
+#+NAME: ex-16.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.2")
+#+end_src
+
+** Exercise 16.3: A user option
+Define =my-init-greeting= with =defcustom=: initial value ="Hello"=,
+a documentation string, =:type 'string= and =:group 'convenience=.
+Then the check sets it to something else and runs your code again:
+the value must stay as it was set, as =defcustom= promises.
+
+#+NAME: ex-16.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.3")
+#+end_src
+
+** Exercise 16.4: A keymap of your own
+Make a variable =my-init-map= holding a new, empty keymap
+(=make-sparse-keymap=).  In it, bind =C-c w= to =compare-windows=
+and =<f6>= to a command of your own, =my-init-line-to-top=, which
+puts the current line at the top of the window with =(recenter 0)=.
+Leave the global map alone.
+
+#+NAME: ex-16.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.4")
+#+end_src
+
+** Exercise 16.5: Unbind and rebind
+The block below makes =my-init-old-keys=, a keymap where =C-x f= runs
+=set-fill-column= and =C-x C-b= runs =list-buffers=, like the global
+map.  Write code that, in =my-init-old-keys= only, unbinds =C-x f=
+and makes =C-x C-b= run =buffer-menu=.
+
+#+begin_src emacs-lisp
+(defvar my-init-old-keys nil
+  "A keymap for Exercise 16.5.")
+(setq my-init-old-keys (make-sparse-keymap))
+(keymap-set my-init-old-keys "C-x f" #'set-fill-column)
+(keymap-set my-init-old-keys "C-x C-b" #'list-buffers)
+#+end_src
+
+#+NAME: ex-16.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.5")
+#+end_src
+
+** Exercise 16.6: A hook function
+Write a function =my-init-prose-setup= that turns on Auto Fill mode
+in the current buffer and sets that buffer's =fill-column= to 66.
+Then add it to the hook =my-init-prose-hook= (a stand-in for
+=text-mode-hook=) with =add-hook=.  The check runs the hook in a fresh
+buffer and checks that other buffers' =fill-column= didn't change.
+
+#+begin_src emacs-lisp
+(defvar my-init-prose-hook nil
+  "Stand-in for `text-mode-hook' in Exercise 16.6.")
+#+end_src
+
+#+NAME: ex-16.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.6")
+#+end_src
+
+** Exercise 16.7: Add to the load path
+Write a function =my-init-add-to-path= that takes a directory name and
+puts it at the front of =load-path=, unless it is already in the list
+(then =load-path= stays as it is).  The check calls it with a
+temporary directory holding a library, then loads that library.
+
+#+NAME: ex-16.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.7")
+#+end_src
+
+** Exercise 16.8: An autoload
+The check makes a library =my-init-greet-lib= in a temporary
+directory on =load-path=.  It defines a command =my-init-greet=.
+Write an =autoload= expression so that =my-init-greet= is known, and
+callable with =M-x=, but the library is only loaded when the command
+is first called.
+
+#+NAME: ex-16.8
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "16.8")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-16.1
+#+begin_src emacs-lisp
+(setq-default my-init-tabs nil)
+#+end_src
+
+#+NAME: answer-16.2
+#+begin_src emacs-lisp
+(defun my-init-short-host (name)
+  "The part of host NAME before its first dot."
+  (substring name 0 (string-match "\\." name)))
+#+end_src
+
+#+NAME: answer-16.3
+#+begin_src emacs-lisp
+(defcustom my-init-greeting "Hello"
+  "How to say hello."
+  :type 'string
+  :group 'convenience)
+#+end_src
+
+#+NAME: answer-16.4
+#+begin_src emacs-lisp
+(defun my-init-line-to-top ()
+  "Move the line point is on to the top of the window."
+  (interactive)
+  (recenter 0))
+
+(defvar my-init-map (make-sparse-keymap)
+  "My own keys.")
+(keymap-set my-init-map "C-c w" #'compare-windows)
+(keymap-set my-init-map "<f6>" #'my-init-line-to-top)
+#+end_src
+
+#+NAME: answer-16.5
+#+begin_src emacs-lisp
+(keymap-unset my-init-old-keys "C-x f")
+(keymap-set my-init-old-keys "C-x C-b" #'buffer-menu)
+#+end_src
+
+#+NAME: answer-16.6
+#+begin_src emacs-lisp
+(defun my-init-prose-setup ()
+  "Settings for writing prose."
+  (auto-fill-mode 1)
+  (setq fill-column 66))
+
+(add-hook 'my-init-prose-hook #'my-init-prose-setup)
+#+end_src
+
+#+NAME: answer-16.7
+#+begin_src emacs-lisp
+(defun my-init-add-to-path (dir)
+  "Put DIR at the front of `load-path' unless it is there."
+  (unless (member dir load-path)
+    (setq load-path (cons dir load-path))))
+#+end_src
+
+#+NAME: answer-16.8
+#+begin_src emacs-lisp
+(autoload 'my-init-greet "my-init-greet-lib" "Say hello." t)
+#+end_src

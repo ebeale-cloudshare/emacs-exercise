@@ -1,0 +1,366 @@
+#+TITLE: 13. Counting via Repetition and Regexps
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Counting Words][Counting Words]], [[info:eintr#Why Count Words][Why Count Words]] (=C-c C-o= on a link opens the book there).
+
+This chapter puts the last two together: a loop (or recursion) plus a
+regexp search makes a command that counts the words in the region.
+Emacs has one already, =count-words-region= (and ~M-=~), but writing
+your own shows how to keep a search inside the region, and what goes
+wrong when you don't.
+
+Two ways to run code here:
+- =C-c C-c= with the cursor in a block runs the whole block and shows
+  its value under it, after =#+RESULTS:=.
+- =C-x C-e= right after a closing parenthesis evaluates just that one
+  expression and shows the value in the echo area.
+
+The examples count words in temporary buffers, so this file stays as
+it is.  The exercises are at the end.
+
+* 13.1 Counting Words with while
+Book: [[info:eintr#count-words-example][count-words-example]], [[info:eintr#Design count-words-example][Design count-words-example]]
+
+The plan:
+- It counts the region, so it takes the region's two ends as
+  arguments, and =(interactive "r")= passes them in when you run it
+  with =M-x=.
+- It starts at the beginning of the region (=goto-char=), inside
+  =save-excursion= so point comes back afterwards.
+- A =while= loop jumps forward one word at a time and adds 1 to a
+  counter each time.
+- At the end it tells you the count with =message=, using =cond= so
+  that it never says "1 words".
+
+How to jump one word?  A regexp search for a word plus whatever
+non-word characters follow it: ="\\w+\\W*"=.  =\w= is any /word
+constituent/ (letters and digits, in most modes; the buffer's /syntax
+table/ decides) and =\W= anything else.  Each successful search leaves
+point at the start of the next word.
+
+Here is a first try.  The book's version is =count-words-example=;
+this one is ours, and it also returns the count, so we can see it.
+
+#+begin_src emacs-lisp
+(defun tally-words-first-try (beginning end)
+  "Count the words in the region.  (Has a bug!)"
+  (interactive "r")
+  (save-excursion
+    (goto-char beginning)
+    (let ((count 0))
+      (while (< (point) end)
+        (re-search-forward "\\w+\\W*")
+        (setq count (1+ count)))
+      (cond ((zerop count) (message "The region has no words."))
+            ((= count 1) (message "The region has 1 word."))
+            (t (message "The region has %d words." count)))
+      count)))
+
+(with-temp-buffer
+  (insert "one two three")
+  (tally-words-first-try (point-min) (point-max)))
+#+end_src
+
+To try it as a command, mark some words in a buffer of your own and
+type =M-x tally-words-first-try=.
+
+** The whitespace bug
+Book: [[info:eintr#Whitespace Bug][Whitespace Bug]]
+
+Now give it a region that holds only spaces.  The answer should be
+zero.  Here the region is the three spaces before "one":
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "   one two")
+  (tally-words-first-try 1 4))
+#+end_src
+
+It says 1.  The loop's test passes (point is before the end), and the
+search finds "one", which is outside the region.  At the end of the
+buffer it is worse: there is no word to find at all, so the search
+fails with an error.
+
+#+NAME: error-whitespace-at-end
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "one two   ")
+  (tally-words-first-try 8 11))
+#+end_src
+
+Both come from the same thing: the search goes beyond the region.  The
+fix takes three steps, and each step alone isn't enough:
+1. Pass =end= as the search's BOUND.  Now the search stops at the end
+   of the region, but a failed search is still an error.
+2. Pass =t= as NOERROR too.  Now a failed search returns =nil=, but it
+   doesn't move point, so =(< (point) end)= stays true, the counter
+   keeps growing and the loop never ends (=C-g= to get out):
+
+   #+begin_example
+   (while (< (point) end)
+     (re-search-forward "\\w+\\W*" end t)   ; fails, returns nil...
+     (setq count (1+ count)))               ; ...and counts anyway
+   #+end_example
+
+3. So put the search into the loop's test, joined with =and=: go round
+   only while point is in the region /and/ the search found a word.
+
+#+begin_src emacs-lisp
+(defun tally-words (beginning end)
+  "Count the words in the region and say how many there are."
+  (interactive "r")
+  (save-excursion
+    (goto-char beginning)
+    (let ((count 0))
+      (while (and (< (point) end)
+                  (re-search-forward "\\w+\\W*" end t))
+        (setq count (1+ count)))
+      (cond ((zerop count) (message "The region has no words."))
+            ((= count 1) (message "The region has 1 word."))
+            (t (message "The region has %d words." count)))
+      count)))
+
+(with-temp-buffer
+  (insert "   one two   ")
+  (list (tally-words 1 4)
+        (tally-words 11 14)
+        (tally-words (point-min) (point-max))))
+#+end_src
+
+Once more the search is the test of a loop: it says whether it worked,
+and it moves point as a side effect.
+
+* 13.2 Count Words Recursively
+Book: [[info:eintr#recursive-count-words][recursive-count-words]]
+
+A recursive version needs two functions.  If one function did
+everything, every recursive call would print a message.  So:
+- a recursive function that only counts, and returns the number;
+- a command that sets things up, calls it, and shows the message.
+
+The counting function follows the recipe from the last chapter.  Its
+do-again-test is the same =and= as the loop's test.  Its
+next-step-expression is the search itself, which moves point forward a
+word.  And the counting happens on the way back: one word here, plus
+however many the rest of the region holds.  When the test fails there
+are no words left, so the answer is 0.
+
+#+begin_src emacs-lisp
+(defun tally-words-from-here (end)
+  "Return the number of words between point and END.  Moves point."
+  (if (and (< (point) end)
+           (re-search-forward "\\w+\\W*" end t))
+      (1+ (tally-words-from-here end))
+    0))
+
+(defun tally-words-recursively (beginning end)
+  "Count the words in the region, recursively, and say how many."
+  (interactive "r")
+  (let ((count (save-excursion
+                 (goto-char beginning)
+                 (tally-words-from-here end))))
+    (cond ((zerop count) (message "The region has no words."))
+          ((= count 1) (message "The region has 1 word."))
+          (t (message "The region has %d words." count)))
+    count))
+
+(with-temp-buffer
+  (insert "   one two   ")
+  (list (tally-words-recursively 1 4)
+        (tally-words-recursively 11 14)
+        (tally-words-recursively (point-min) (point-max))))
+#+end_src
+
+Notice that the real work, the counting, happens in the =let=: its
+variable is bound to the value of the recursive call.
+
+To compare with Emacs's own command, mark this paragraph and press
+~M-=~ (=count-words-region=), then run =M-x tally-words= on the same
+region.
+
+* Summary
+Book: [[info:eintr#Counting Words][Counting Words]]
+
+- A regexp search in a loop, ="\\w+\\W*"=, steps over a word and the
+  space after it.
+- Keep every search inside the region: give it a BOUND, and NOERROR
+  =t=.
+- When a search can fail, make it part of the loop's test, with =and=,
+  or the loop may never end.
+- A recursive counter returns =(1+ (itself ...))= when it finds
+  something and 0 when it doesn't; a separate command shows the
+  message.
+- =(interactive "r")= passes the region's beginning and end.
+
+* Exercises
+Book: [[info:eintr#Counting Exercise][Counting Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+The checks call your functions on text of their own, in temporary
+buffers.  In every exercise, point should be where it was when your
+function returns.  Exercises 13.4 and 13.5 are the book's; the others
+are extra practice.
+
+** Exercise 13.1: Count words with while
+Write your own =my-word-count=, taking the region's BEGINNING and END,
+that returns the number of words between them (no message needed).
+Use a =while= loop, and make sure regions of only spaces, in the
+middle or at the end of the buffer, give 0 without an error.
+
+#+NAME: ex-13.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "13.1")
+#+end_src
+
+** Exercise 13.2: Count words recursively
+Write =my-word-count-r=, with the same arguments and value as
+=my-word-count=, but recursive: no =while=, =dolist= or =dotimes=.
+(You will want a helper function.)
+
+#+NAME: ex-13.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "13.2")
+#+end_src
+
+** Exercise 13.3: Say it properly
+Write a command =my-word-count-command= that works on the region (with
+=(interactive "r")=) and shows a message saying how many words it
+holds.  The message must say =no words= when there are none, =1 word=
+(not "1 words") for one, and =N words= otherwise, like =3 words=.  You
+may use your =my-word-count= from 13.1, but then define it again in
+this block, so that the block works on its own.
+
+#+NAME: ex-13.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "13.3")
+#+end_src
+
+** Exercise 13.4: Count punctuation with while
+Write =my-count-punctuation=, taking BEGINNING and END, that returns
+how many punctuation marks are in the region: periods, commas,
+semicolons, colons, exclamation marks and question marks
+(=. , ; : ! ?=).  Use a =while= loop.  For example,
+="Hi, there! Is it; ok: yes? No."= has 6.
+
+#+NAME: ex-13.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "13.4")
+#+end_src
+
+** Exercise 13.5: Count punctuation recursively
+Write =my-count-punctuation-r=, the same as =my-count-punctuation= but
+recursive, with no =while=, =dolist= or =dotimes=.
+
+#+NAME: ex-13.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "13.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-13.1
+#+begin_src emacs-lisp
+(defun my-word-count (beginning end)
+  "Return the number of words between BEGINNING and END."
+  (save-excursion
+    (goto-char beginning)
+    (let ((count 0))
+      (while (and (< (point) end)
+                  (re-search-forward "\\w+\\W*" end t))
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+#+NAME: answer-13.2
+#+begin_src emacs-lisp
+(defun my-word-count-r-helper (end)
+  "Count the words from point to END.  Moves point."
+  (if (and (< (point) end)
+           (re-search-forward "\\w+\\W*" end t))
+      (1+ (my-word-count-r-helper end))
+    0))
+
+(defun my-word-count-r (beginning end)
+  "Return the number of words between BEGINNING and END, recursively."
+  (save-excursion
+    (goto-char beginning)
+    (my-word-count-r-helper end)))
+#+end_src
+
+#+NAME: answer-13.3
+#+begin_src emacs-lisp
+(defun my-word-count (beginning end)
+  "Return the number of words between BEGINNING and END."
+  (save-excursion
+    (goto-char beginning)
+    (let ((count 0))
+      (while (and (< (point) end)
+                  (re-search-forward "\\w+\\W*" end t))
+        (setq count (1+ count)))
+      count)))
+
+(defun my-word-count-command (beginning end)
+  "Say how many words the region holds."
+  (interactive "r")
+  (let ((count (my-word-count beginning end)))
+    (cond ((zerop count) (message "The region has no words."))
+          ((= count 1) (message "The region has 1 word."))
+          (t (message "The region has %d words." count)))))
+#+end_src
+
+#+NAME: answer-13.4
+#+begin_src emacs-lisp
+(defun my-count-punctuation (beginning end)
+  "Return the number of . , ; : ! ? between BEGINNING and END."
+  (save-excursion
+    (goto-char beginning)
+    (let ((count 0))
+      (while (re-search-forward "[.,;:!?]" end t)
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+#+NAME: answer-13.5
+#+begin_src emacs-lisp
+(defun my-count-punctuation-r-helper (end)
+  "Count the punctuation marks from point to END.  Moves point."
+  (if (re-search-forward "[.,;:!?]" end t)
+      (1+ (my-count-punctuation-r-helper end))
+    0))
+
+(defun my-count-punctuation-r (beginning end)
+  "Return the number of . , ; : ! ? between BEGINNING and END."
+  (save-excursion
+    (goto-char beginning)
+    (my-count-punctuation-r-helper end)))
+#+end_src

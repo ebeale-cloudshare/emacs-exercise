@@ -1,0 +1,747 @@
+#+TITLE: 19. Appendix: A Graph with Labeled Axes
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#Full Graph][Full Graph]] (=C-c C-o= on a link opens the book there), [[info:eintr#Labeled Example][Labeled Example]]
+
+Chapter 15 drew the body of a bar graph.  Without axes you can't tell
+its scale, so this appendix adds them: numbers up the left side (the
+Y axis) and numbered tic marks along the bottom (the X axis).  The
+finished graph looks like this:
+
+#+begin_example
+10 -
+
+
+         *
+        **   *
+ 5 -   ****  *
+       **** ***
+     * *********
+     ************
+ 1 - *************
+     |   |    |    |
+     1   5   10   15
+#+end_example
+
+The Y axis has a label on the bottom row and on every fifth row.  The
+X axis has a tic under the first column and under every fifth column,
+with the column's number below it.  (The book's version also leaves an
+empty line between the bars and the X axis; this one doesn't.)
+
+Text fills a buffer rightwards and downwards from point, so the order
+of work is: the Y axis first, then the body beside it, then the X axis
+underneath.  As an outline:
+
+#+begin_example
+(defun lgraph-draw (numbers)
+  (let (...values worked out once...)
+    (insert the Y axis)
+    (insert the body)
+    (insert the X axis)))
+#+end_example
+
+The functions here are named =lgraph-= ("labelled graph").  They are
+this chapter's own versions of the book's =print-graph= and its
+helpers, written a little differently: most helpers return strings or
+lists, which are easy to look at and test, and only a few insert text.
+
+Two ways to run code here:
+- =C-c C-c= with the cursor in a block runs the whole block and shows
+  its value under it, after =#+RESULTS:=.
+- =C-x C-e= right after a closing parenthesis evaluates just that one
+  expression and shows the value in the echo area.
+
+The exercises are at the end.  Each has a block for your code and a
+check block under it: run your code, then run the check.  Run the
+example blocks in order as you read: later ones use functions that
+earlier ones define.
+
+** The body, again
+First, the graph body from chapter 15, so this chapter stands on its
+own.  The only change: the caller passes the height, because the axes
+need it too and it should be worked out in one place.
+
+#+begin_src emacs-lisp
+(defvar lgraph-symbol "*"
+  "String that fills one cell of a bar.")
+
+(defvar lgraph-blank " "
+  "String for an empty cell; as wide as `lgraph-symbol'.")
+
+(defun lgraph-column (height value)
+  "Return HEIGHT strings for one column, the last VALUE filled."
+  (append (make-list (- height value) lgraph-blank)
+          (make-list value lgraph-symbol)))
+
+(defun lgraph-body (numbers height)
+  "Insert bars for NUMBERS, HEIGHT rows high, at point.
+Point stays where it was."
+  (let ((indent-tabs-mode nil))
+    (save-excursion
+      (dolist (n numbers)
+        (save-excursion
+          (insert-rectangle (lgraph-column height n)))
+        (forward-char (length lgraph-blank))))))
+
+(defun lgraph-picture (function &rest args)
+  "Call FUNCTION with ARGS in a fresh buffer; return its text."
+  (with-temp-buffer
+    (apply function args)
+    (buffer-string)))
+#+end_src
+
+#+begin_src emacs-lisp
+(lgraph-picture #'lgraph-body '(3 1 2) 4)
+#+end_src
+
+* 19.1 What the Graph Needs to Know
+Book: [[info:eintr#print-graph Varlist][print-graph Varlist]]
+
+Some values are needed by more than one part of the graph: the height
+(by the Y axis and the body) and the width of a column (by the body
+and the X axis).  Work them out once, in the =let= of the main
+function, and pass them on.  A first try:
+
+#+begin_src emacs-lisp
+(let ((numbers '(3 2 5 6 7 5 3 4 6 4 3 2 1)))
+  (let ((height (apply #'max numbers))
+        (symbol-width (length lgraph-blank)))
+    (list height symbol-width)))
+#+end_src
+
+That height turns out to be not quite right, as the next section shows.
+
+* 19.2 The Y Axis
+Book: [[info:eintr#print-Y-axis][print-Y-axis]], [[info:eintr#print-Y-axis in Detail][print-Y-axis in Detail]], [[info:eintr#Height of label][Height of label]]
+
+The Y axis is a column of labels like =10 - =, one per row, mostly
+blank.  Which rows get a number?  Not simply every fifth row counting
+from the bottom: the bottom row is 1, and the labels go 1, 5, 10, 15.
+So the rule is: the bottom row, and every row whose number is a
+multiple of five.
+
+How high should the axis be?  If the tallest bar is 7, a top label of
+=7 -= or =5 -= looks odd; the usual choice is the next multiple of five
+above it, =10 -=.  So the height is the largest number /rounded up/ to
+a multiple of the label spacing.
+
+** Remainders and rounding up
+Book: [[info:eintr#Compute a Remainder][Compute a Remainder]]
+
+=%= gives the remainder of dividing its first argument by its second.
+(You won't find it with =M-x apropos= for "remainder": its name is just
+the sign.)  =zerop= tests for zero.  A number is a multiple of five
+when its remainder by five is zero.
+
+#+begin_src emacs-lisp
+(list (% 7 5) (% 10 5) (zerop (% 7 5)) (zerop (% 10 5)))
+#+end_src
+
+Integer division =/= drops the fraction: five goes into twelve twice.
+One more than that, times five, is the next multiple of five above
+twelve.
+
+#+begin_src emacs-lisp
+(list (/ 12 5) (* (1+ (/ 12 5)) 5))
+#+end_src
+
+Put together, with the spacing in a variable rather than written as
+5 everywhere:
+
+#+begin_src emacs-lisp
+(defvar lgraph-y-spacing 5
+  "Number of rows from one Y axis label to the next.")
+
+(defun lgraph-round-up (n step)
+  "Return N if it is a multiple of STEP, else the next multiple above."
+  (if (zerop (% n step))
+      n
+    (* (1+ (/ n step)) step)))
+#+end_src
+
+#+begin_src emacs-lisp
+(mapcar (lambda (n) (lgraph-round-up n lgraph-y-spacing))
+        '(7 10 12 1))
+#+end_src
+
+(=mapcar= calls a function on each element of a list; =lambda= makes
+a function without a name.  Both are explained in section 19.4.)
+
+So the =let= of the main function uses =let*=, where each value can
+use the ones before it: first the largest number, then that rounded
+up.
+
+#+begin_src emacs-lisp
+(let* ((numbers '(3 2 5 6 7 5 3 4 6 4 3 2 1))
+       (biggest (apply #'max numbers))
+       (height (lgraph-round-up biggest lgraph-y-spacing)))
+  (list biggest height))
+#+end_src
+
+** One label
+Book: [[info:eintr#Y Axis Element][Y Axis Element]]
+
+A label is the number, then a tic string such as " - ".  The labels
+must line up, so short numbers get spaces in front: with a top label
+=10 - =, the label for 5 is = 5 - =.  The width of every label is the
+width of the top one.
+
+=number-to-string= turns a number into a string, and =length= counts
+its characters.  =make-string= makes a string of one character
+repeated; =?\s= is the space character (the book writes it =? =, a
+question mark and a space).
+
+#+begin_src emacs-lisp
+(list (number-to-string 35)
+      (length (number-to-string 100))
+      (make-string 3 ?\s)
+      (make-string 3 ?x))
+#+end_src
+
+#+begin_src emacs-lisp
+(defvar lgraph-y-tic " - "
+  "String that follows the number in a Y axis label.")
+
+(defun lgraph-y-label (number width)
+  "Return the Y axis label for NUMBER, padded on the left to WIDTH."
+  (let ((text (concat (number-to-string number) lgraph-y-tic)))
+    (concat (make-string (- width (length text)) ?\s) text)))
+#+end_src
+
+#+begin_src emacs-lisp
+(let ((width (length (concat (number-to-string 10) lgraph-y-tic))))
+  (list (lgraph-y-label 10 width) (lgraph-y-label 5 width)))
+#+end_src
+
+** The column of labels
+Book: [[info:eintr#Y-axis-column][Y-axis-column]]
+
+Now a list of strings, one per row from the top: a label where the
+rule says so, spaces elsewhere.  This version walks up from row 1 and
+pushes each string onto the front of the list, so the top row ends up
+first.  (The book walks down from the top and reverses at the end.)
+
+The optional STEP is for big numbers: a graph of values up to 1000
+can't be 1000 rows high, so each row stands for STEP units, and the
+labels show row times STEP.  The book adds this in its final version,
+section 19.4; it's here from the start.
+
+#+begin_src emacs-lisp
+(defun lgraph-y-column (height width &optional step)
+  "Return HEIGHT strings, top row first, for the Y axis.
+Row 1 and every row that is a multiple of `lgraph-y-spacing' get a
+label WIDTH wide; the others are WIDTH spaces.  A label shows the row
+number times STEP (default 1)."
+  (let ((step (or step 1))
+        column)
+    (dotimes (i height)
+      (let ((row (1+ i)))
+        (setq column
+              (cons (if (or (= row 1) (zerop (% row lgraph-y-spacing)))
+                        (lgraph-y-label (* row step) width)
+                      (make-string width ?\s))
+                    column))))
+    column))
+#+end_src
+
+#+begin_src emacs-lisp
+(lgraph-y-column 10 5)
+#+end_src
+
+** Inserting the axis
+Book: [[info:eintr#print-Y-axis Penultimate][print-Y-axis Penultimate]]
+
+Inserting is =insert-rectangle= again.  Afterwards, point goes back to
+the top row and moves right past the labels, ready for the body.
+
+#+begin_src emacs-lisp
+(defun lgraph-y-axis (height width &optional step)
+  "Insert the Y axis at point, HEIGHT rows of WIDTH-wide labels.
+Leave point on the top row, just right of the labels."
+  (let ((indent-tabs-mode nil)
+        (start (point)))
+    (insert-rectangle (lgraph-y-column height width step))
+    (goto-char start)
+    (forward-char width)))
+#+end_src
+
+#+begin_src emacs-lisp
+(lgraph-picture #'lgraph-y-axis 10 5)
+#+end_src
+
+Try it: the book calls its version with a height of 12 and sees a top
+label of 10, as if the graph were cut off.  That is because the
+rounding up to 15 happens in the main function, not in the axis.
+
+#+begin_src emacs-lisp
+(lgraph-picture #'lgraph-y-axis 12 5)
+#+end_src
+
+* 19.3 The X Axis
+Book: [[info:eintr#print-X-axis][print-X-axis]], [[info:eintr#Similarities differences][Similarities differences]], [[info:eintr#X Axis Tic Marks][X Axis Tic Marks]]
+
+The X axis is two lines: tic marks, and numbers under them.
+
+#+begin_example
+|   |    |    |
+1   5   10   15
+#+end_example
+
+Both lines start with as many spaces as the Y labels are wide, so the
+first tic is under the first column.  Then there is a tic under column
+1 and under every fifth column, up to the first multiple of five at or
+past the end of the graph.  Each number sits under its tic, ending in
+the same column: that's why =10= starts one place to the left.
+
+The book builds each line from pieces: leading spaces, the first tic,
+then "spaces plus tic" elements.  This version works out which columns
+get a label, and places each label in a line so that it /ends/ in its
+column.  Columns are counted from 1 for the graph, while a string
+counts its characters from 0.  These assume columns one character
+wide; the book also handles wider ones.
+
+#+begin_src emacs-lisp
+(defvar lgraph-x-spacing 5
+  "Number of columns from one X axis label to the next.")
+
+(defvar lgraph-x-tic "|"
+  "String that marks a column on the X axis.")
+
+(defun lgraph-x-columns (count)
+  "Return the columns that get an X axis label, for COUNT columns."
+  (delete-dups
+   (cons 1 (number-sequence lgraph-x-spacing
+                            (lgraph-round-up count lgraph-x-spacing)
+                            lgraph-x-spacing))))
+
+(defun lgraph-put (line text end)
+  "Return LINE with TEXT added so that TEXT ends at index END.
+LINE is padded with spaces, or cut short, to make room."
+  (let ((start (- (1+ end) (length text))))
+    (concat (if (< start (length line))
+                (substring line 0 (max start 0))
+              (concat line (make-string (- start (length line)) ?\s)))
+            text)))
+#+end_src
+
+#+begin_src emacs-lisp
+(list (lgraph-x-columns 13)
+      (lgraph-put "ab" "xyz" 6)
+      (lgraph-put "abcdef" "Z" 3))
+#+end_src
+
+#+begin_src emacs-lisp
+(defun lgraph-x-tic-line (count indent)
+  "Return the line of X axis tics for COUNT columns, after INDENT."
+  (let ((line (make-string indent ?\s)))
+    (dolist (col (lgraph-x-columns count))
+      (setq line (lgraph-put line lgraph-x-tic (+ indent col -1))))
+    line))
+
+(defun lgraph-x-number-line (count indent &optional step)
+  "Return the line of X axis numbers for COUNT columns, after INDENT.
+Each number is its column times STEP (default 1)."
+  (let ((line (make-string indent ?\s))
+        (step (or step 1)))
+    (dolist (col (lgraph-x-columns count))
+      (setq line (lgraph-put line (number-to-string (* col step))
+                             (+ indent col -1))))
+    line))
+#+end_src
+
+The book's test: 16 columns, after 5 spaces.
+
+#+begin_src emacs-lisp
+(concat (lgraph-x-tic-line 16 5) "\n" (lgraph-x-number-line 16 5))
+#+end_src
+
+The book's =print-X-axis= inserts both lines, with a newline between.
+Here that is left to the main function.
+
+* 19.4 Printing the Whole Graph
+Book: [[info:eintr#Print Whole Graph][Print Whole Graph]], [[info:eintr#The final version][The final version]], [[info:eintr#Test print-graph][Test print-graph]]
+
+Now the main function.  Its =let*= works out, once: the height
+(rounded up), the vertical step, and the width of the Y labels, which
+is the width of the top label.  Then it inserts the Y axis, the body
+beside it, and the two X axis lines below the last row.  The optional
+VSTEP and HSTEP say how many units each row and each column stand for.
+
+#+begin_src emacs-lisp
+(defun lgraph-draw (numbers &optional vstep hstep)
+  "Insert a bar graph of NUMBERS at point, with labelled axes.
+Each row stands for VSTEP units and each column for HSTEP; both
+default to 1."
+  (let* ((vstep (or vstep 1))
+         (height (lgraph-round-up (apply #'max numbers)
+                                  lgraph-y-spacing))
+         (width (length (concat (number-to-string (* height vstep))
+                                lgraph-y-tic)))
+         (start (point)))
+    (lgraph-y-axis height width vstep)
+    (lgraph-body numbers height)
+    ;; Go to the end of the last row, and add the X axis.
+    (goto-char start)
+    (forward-line (1- height))
+    (end-of-line)
+    (insert "\n" (lgraph-x-tic-line (length numbers) width)
+            "\n" (lgraph-x-number-line (length numbers) width hstep)
+            "\n")))
+#+end_src
+
+#+begin_src emacs-lisp
+(lgraph-picture #'lgraph-draw '(3 2 5 6 7 5 3 4 6 4 3 2 1))
+#+end_src
+
+With a vertical step of 2, each row is two units:
+
+#+begin_src emacs-lisp
+(lgraph-picture #'lgraph-draw '(3 2 5 6 7 5 3 4 6 4 3 2 1) 2)
+#+end_src
+
+The book asks: is the =2= at the bottom a bug or a feature?  The
+bottom row is row 1, which stands for 2 units.  If you would rather
+it said 1 (or 0), you can change =lgraph-y-column=.
+
+Try it: draw into a buffer you can see.
+
+#+NAME: manual-draw-in-buffer
+#+begin_src emacs-lisp
+(with-current-buffer (get-buffer-create "*graph*")
+  (erase-buffer)
+  (lgraph-draw '(3 2 5 6 7 5 3 4 6 4 3 2 1))
+  (display-buffer (current-buffer)))
+#+end_src
+
+** Graphing the lengths of definitions
+Book: [[info:eintr#Graphing words in defuns][Graphing words in defuns]]
+
+This is what chapter 14 was for: a graph of how many definitions have
+fewer than 10 words and symbols, how many 10 to 19, and so on.  The
+book counted the definitions in its copy of Emacs's sources and got
+these counts per band of ten (the last one is everything from 300 up):
+
+#+begin_src emacs-lisp
+(defvar lgraph-book-counts
+  '(537 1027 955 785 594 483 349 292 224 199 166 120 116 99
+    90 80 67 48 52 45 41 33 28 26 25 20 12 28 11 13 220)
+  "Definitions per band of ten words, as counted in the book.")
+#+end_src
+
+A graph 1027 rows high won't fit on any screen.  Divide every number
+by 50 and it is about 20 rows high.  That needs two new tools.
+
+** lambda: a function without a name
+Book: [[info:eintr#lambda][lambda]]
+
+A =lambda= expression is a function with no name: the word =lambda=,
+the argument list and the body, just like a =defun= without the name.
+You can call it directly, in the place of a function name:
+
+#+begin_src emacs-lisp
+(list ((lambda (number) (* 7 number)) 3)
+      ((lambda (arg) (/ arg 50)) 100))
+#+end_src
+
+It is most useful as an argument to functions that take a function,
+like =mapcar=.
+
+** mapcar: apply a function to each element
+Book: [[info:eintr#mapcar][mapcar]]
+
+=mapcar= calls a function on each element of a list and returns a
+list of the results.  Compare =apply=, which calls a function /once/,
+with all the elements as its arguments.
+
+#+begin_src emacs-lisp
+(list (mapcar #'1+ '(2 4 6))
+      (apply #'+ '(2 4 6))
+      (mapcar (lambda (n) (* n n)) '(1 2 3)))
+#+end_src
+
+So dividing all the counts by 50 is:
+
+#+begin_src emacs-lisp
+(mapcar (lambda (n) (/ n 50)) lgraph-book-counts)
+#+end_src
+
+Some information is lost: a band with fewer than 50 definitions shows
+as 0, though it isn't empty.
+
+** Another bug, most insidious
+Book: [[info:eintr#Another Bug][Another Bug]], [[info:eintr#Final printed graph][Final printed graph]]
+
+The book's =print-graph= could scale rows (VSTEP) but not columns, and
+here each column is a band of ten words.  It couldn't label the X axis
+10, 50, 100.  That is a /bug of omission/: no line of code is wrong,
+a feature is simply missing, and only trying the program on the real
+job shows it.  The book then adds a horizontal step, taking care that
+the wider numbers still line up under their tics.
+
+The functions here were written with both steps from the start (we had
+the book's hindsight).  The final graph: rows of 50 definitions,
+columns of 10 words.
+
+#+begin_src emacs-lisp
+(lgraph-picture #'lgraph-draw
+                (mapcar (lambda (n) (/ n 50)) lgraph-book-counts)
+                50 10)
+#+end_src
+
+Most functions have between 10 and 30 words and symbols.
+
+* Summary
+Book: [[info:eintr#Full Graph][Full Graph]]
+
+- Work out shared values once, in a =let*=, and pass them on.
+- =%= gives a remainder; =zerop= tests for 0; =/= on integers drops
+  the fraction.  Together they round up to a multiple.
+- =number-to-string=, =length= and =make-string= pad labels so they
+  line up.
+- Helpers that return strings or lists are easy to test; keep the
+  inserting to a few functions.
+- =lambda= makes a function without a name; =mapcar= calls a function
+  on each element of a list; =apply= calls it once on all of them.
+- Bugs of omission don't show in the code: try programs early on real
+  work.
+
+* Exercises
+Book: [[info:eintr#Full Graph][Full Graph]]
+
+The book has no exercises in this appendix; these build its labelling
+functions step by step.  Later ones may use earlier ones: a check runs
+the code of the exercises before it when it needs their functions.
+They use the chapter's variables =lgraph-y-spacing=, =lgraph-y-tic=,
+=lgraph-x-spacing= and =lgraph-x-tic= (the checks change them).
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+** Exercise 19.1: Scale down
+Write a function =my-scale= that takes a list of numbers and a
+divisor, and returns a new list of each number divided by the divisor
+(dropping fractions).  Use =mapcar= and a =lambda=.
+=(my-scale '(100 249 50) 50)= gives =(2 4 1)=.
+
+#+NAME: ex-19.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.1")
+#+end_src
+
+** Exercise 19.2: Round up
+Write a function =my-round-up= that takes a number N and a step, and
+returns N if it is a multiple of the step, or else the next multiple
+of the step above N.  =(my-round-up 7 5)= gives 10;
+=(my-round-up 10 5)= gives 10.
+
+#+NAME: ex-19.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.2")
+#+end_src
+
+** Exercise 19.3: A Y axis label
+Write a function =my-y-label= that takes a number and a width, and
+returns the number followed by =lgraph-y-tic=, with spaces in front to
+make it WIDTH characters long.  =(my-y-label 5 5)= gives =" 5 - "=.
+
+#+NAME: ex-19.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.3")
+#+end_src
+
+** Exercise 19.4: The Y axis column
+Write a function =my-y-column= that takes a height, a width and an
+optional step (default 1), and returns a list of HEIGHT strings, top
+row first.  Row 1 (the bottom) and each row whose number is a multiple
+of =lgraph-y-spacing= get a label as in 19.3, for the row number times
+the step; the other rows get WIDTH spaces.  =(my-y-column 5 4)= gives
+=("5 - " "    " "    " "    " "1 - ")=.
+
+#+NAME: ex-19.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.4")
+#+end_src
+
+** Exercise 19.5: The tic line
+Write a function =my-x-tic-line= that takes the number of columns in
+the graph and an indent, and returns the X axis tic line as a string:
+INDENT spaces, then =lgraph-x-tic= under column 1 and under every
+column that is a multiple of =lgraph-x-spacing=, up to the first such
+multiple at or past the last column.  =(my-x-tic-line 13 2)= gives
+="  |   |    |    |"=.  The check ignores spaces at the end.
+
+#+NAME: ex-19.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.5")
+#+end_src
+
+** Exercise 19.6: The number line
+Write a function =my-x-number-line= that takes the number of columns,
+an indent and an optional step (default 1), and returns the line of X
+axis numbers: for each column that gets a tic in 19.5, the column
+number times the step, placed so that its last digit is under the
+tic.  =(my-x-number-line 13 2)= gives ="  1   5   10   15"=, and
+=(my-x-number-line 13 2 10)= gives =" 10  50  100  150"=.
+
+#+NAME: ex-19.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.6")
+#+end_src
+
+** Exercise 19.7: The whole graph
+Write a function =my-labeled-graph= that takes a list of numbers and
+optional vertical and horizontal steps, and inserts at point the whole
+graph, laid out like the one under "About this chapter":
+- the height is the largest number rounded up to a multiple of
+  =lgraph-y-spacing=;
+- each row starts with its Y label from 19.4, all as wide as the top
+  label (the top row's number times the vertical step, then
+  =lgraph-y-tic=);
+- then come the bars, using =lgraph-symbol= and =lgraph-blank=;
+- right under the bottom row, the tic line and the number line from
+  19.5 and 19.6, indented by the width of the labels.
+
+=(my-labeled-graph '(3 2 5 6 7 5 3 4 6 4 3 2 1))= should draw the same
+as =lgraph-draw= does in section 19.4.
+
+#+NAME: ex-19.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "19.7")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-19.1
+#+begin_src emacs-lisp
+(defun my-scale (numbers divisor)
+  "Return NUMBERS, each divided by DIVISOR."
+  (mapcar (lambda (n) (/ n divisor)) numbers))
+#+end_src
+
+#+NAME: answer-19.2
+#+begin_src emacs-lisp
+(defun my-round-up (n step)
+  "Return N, or the next multiple of STEP above it."
+  (if (zerop (% n step))
+      n
+    (* (1+ (/ n step)) step)))
+#+end_src
+
+#+NAME: answer-19.3
+#+begin_src emacs-lisp
+(defun my-y-label (number width)
+  "Return NUMBER and `lgraph-y-tic', padded on the left to WIDTH."
+  (let ((text (concat (number-to-string number) lgraph-y-tic)))
+    (concat (make-string (- width (length text)) ?\s) text)))
+#+end_src
+
+#+NAME: answer-19.4
+#+begin_src emacs-lisp
+(defun my-y-column (height width &optional step)
+  "Return HEIGHT Y axis strings, WIDTH wide, top row first."
+  (let ((step (or step 1))
+        (row height)
+        column)
+    (while (> row 0)
+      (setq column
+            (cons (if (or (= row 1) (zerop (% row lgraph-y-spacing)))
+                      (my-y-label (* row step) width)
+                    (make-string width ?\s))
+                  column))
+      (setq row (1- row)))
+    (nreverse column)))
+#+end_src
+
+#+NAME: answer-19.5
+#+begin_src emacs-lisp
+(defun my-x-tic-line (count indent)
+  "Return the X axis tic line for COUNT columns after INDENT spaces."
+  (let ((line (make-string indent ?\s))
+        (col 1)
+        (last (my-round-up count lgraph-x-spacing)))
+    (while (<= col last)
+      (when (or (= col 1) (zerop (% col lgraph-x-spacing)))
+        (setq line (concat line
+                           (make-string (- (+ indent col)
+                                           (length line)
+                                           (length lgraph-x-tic))
+                                        ?\s)
+                           lgraph-x-tic)))
+      (setq col (1+ col)))
+    line))
+#+end_src
+
+#+NAME: answer-19.6
+#+begin_src emacs-lisp
+(defun my-x-number-line (count indent &optional step)
+  "Return the X axis numbers for COUNT columns after INDENT spaces."
+  (let* ((last (my-round-up count lgraph-x-spacing))
+         (line (make-string (+ indent last) ?\s))
+         (step (or step 1))
+         (col 1))
+    (while (<= col last)
+      (when (or (= col 1) (zerop (% col lgraph-x-spacing)))
+        (let ((text (number-to-string (* col step))))
+          (setq line (concat (substring line 0 (- (+ indent col)
+                                                  (length text)))
+                             text
+                             (substring line (+ indent col))))))
+      (setq col (1+ col)))
+    (string-trim-right line)))
+#+end_src
+
+#+NAME: answer-19.7
+#+begin_src emacs-lisp
+(defun my-labeled-graph (numbers &optional vstep hstep)
+  "Insert a graph of NUMBERS at point, with labelled axes."
+  (let* ((indent-tabs-mode nil)
+         (vstep (or vstep 1))
+         (height (my-round-up (apply #'max numbers) lgraph-y-spacing))
+         (width (length (concat (number-to-string (* height vstep))
+                                lgraph-y-tic)))
+         (rows (my-y-column height width vstep)))
+    (dotimes (i height)
+      (let ((row (- height i)))
+        (insert (nth i rows))
+        (dolist (n numbers)
+          (insert (if (>= n row) lgraph-symbol lgraph-blank)))
+        (insert "\n")))
+    (insert (my-x-tic-line (length numbers) width) "\n"
+            (my-x-number-line (length numbers) width hstep) "\n")))
+#+end_src

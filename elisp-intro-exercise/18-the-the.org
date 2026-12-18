@@ -1,0 +1,278 @@
+#+TITLE: 18. Appendix: Finding Duplicated Words
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#the-the][the-the]]
+
+When you type fast you sometimes write a word twice, like "the the".
+The book's first appendix builds a small command, =the-the=, that
+searches for such doubles.  Most of the work is choosing a regular
+expression; the command around it is a few lines.  Here we look at
+why the obvious regexps fail, then you write your own finder and a
+few tools built on it.
+
+Running a block works as before: =C-c C-c= runs the whole block,
+=C-x C-e= after a closing parenthesis runs one expression.
+
+All the examples search this text, which has two doubles, one of
+them across a line break:
+
+#+begin_src emacs-lisp
+(defvar dup-demo-text "one two two three four five\nfive six seven"
+  "Test text for this chapter.")
+#+end_src
+
+* 18.1 Doubled Words and Back References
+Book: [[info:eintr#the-the][the-the]]
+
+The key tool is the /back reference/.  In a regexp, =\(...\)= makes a
+group, and =\1= matches /the same text/ that group 1 matched.  (In a
+Lisp string each backslash is doubled, so you write ="\\(...\\)"= and
+="\\1"=.)  So "a word, some space, the same word again" looks like a
+group around a word followed by =\1=.
+
+A helper for the examples: it runs a regexp over the test text and
+returns every match.
+
+#+begin_src emacs-lisp
+(defun dup-demo-matches (regexp text)
+  "Every match of REGEXP in TEXT, as a list of strings."
+  (with-temp-buffer
+    (insert text)
+    (goto-char (point-min))
+    (let (found)
+      (while (re-search-forward regexp nil t)
+        (push (match-string 0) found))
+      (nreverse found))))
+#+end_src
+
+A first try: a word and the whitespace after it, then the same again.
+
+#+begin_src emacs-lisp
+(dup-demo-matches "\\(\\w+[ \t\n]+\\)\\1" dup-demo-text)
+#+end_src
+
+It finds "two two " but misses "five five": the first "five" is
+followed by a newline, the second by a space, so the group's text
+(word /and/ whitespace) isn't repeated exactly.
+
+* 18.2 Choosing a Regexp
+Book: [[info:eintr#the-the][the-the]]
+
+Moving the whitespace out of the group fixes that, but there is a new
+problem: nothing says the group must be a /whole/ word.  =\w+= can
+match the end of one word, and =\1= the start of the next:
+
+#+begin_src emacs-lisp
+(dup-demo-matches "\\(\\w+\\)\\W+\\1" "go with the theory")
+#+end_src
+
+Here "th" (end of "with") is followed by "th" (start of "the").
+Word boundaries fix it: =\<= matches only where a word starts, =\>=
+only where a word ends, and =\b= at either.  With a boundary before
+the group and one after =\1=, both copies must be whole words.
+
+#+begin_src emacs-lisp
+(list (dup-demo-matches "\\<the\\>" "the theory, the end")
+      (dup-demo-matches "the" "the theory, the end"))
+#+end_src
+
+What counts as a word character (=\w=) depends on the buffer's
+syntax table, so the same regexp may behave a little differently in
+different modes.  The book's own choice is a group of "anything but
+spaces, tabs, newlines and =@=", between =\b='s, which also catches
+doubled things like "1.5 1.5".  Its node shows that regexp; in
+Exercise 18.1 you build your own.
+
+* 18.3 A Command to Find Them
+Book: [[info:eintr#the-the][the-the]]
+
+The command itself is simple.  The book's version:
+
+- says what it is doing with =message=;
+- calls =push-mark=, so =C-u C-SPC= takes you back to where you
+  started;
+- calls =re-search-forward= with =nil= as the bound (search to the
+  end) and ='move= as the third argument: when nothing is found,
+  point goes to the end of the buffer instead of staying put;
+- reports what happened.
+
+The ='move= argument, on text with no doubles:
+
+#+begin_src emacs-lisp
+(with-temp-buffer
+  (insert "no doubles here")
+  (goto-char (point-min))
+  (list (re-search-forward "\\<\\(zz\\)\\>" nil 'move)
+        (point)
+        (point-max)))
+#+end_src
+
+The book binds its command to =C-c \= globally.  In your init file
+that would look like this (=C-c= plus a punctuation key is also yours
+to use):
+
+#+begin_example
+(keymap-global-set "C-c \\" #'my-dup-next)
+#+end_example
+
+Try it, once you have written =my-dup-next= in Exercise 18.2: run it
+here with =M-x my-dup-next= a few times.  Then change the regexp in
+it to the ones in 18.1 and 18.2 and see what each one finds in
+=dup-demo-text=.
+
+* Summary
+Book: [[info:eintr#the-the][the-the]]
+
+- =\(...\)= groups part of a regexp; =\1= matches the same text again.
+- =\<=, =\>= and =\b= match at word boundaries, so a match can't
+  start or end in the middle of a word.
+- =re-search-forward= with ='move= leaves point at the end when the
+  search fails.
+- =match-string= and =match-beginning=/=match-end= tell you what the
+  last search found and where.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what
+is still wrong.  The checks try your code on sample texts in a
+temporary buffer.
+
+** Exercise 18.1: The regexp
+Write an expression whose value is a regexp (a string) that matches a
+doubled word: a whole word, then one or more spaces, tabs or
+newlines, then the same whole word.  Group 1 must be the word.  It
+should find "two" in "one two two three" and "six" in "six\nsix", but
+nothing in "with the", "the theory" or "this is".
+
+#+NAME: ex-18.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.1")
+#+end_src
+
+** Exercise 18.2: Find the next double
+Write a command =my-dup-next= that searches forward from point for a
+doubled word.  If it finds one, it leaves point just after the second
+copy and returns the word.  If not, it moves point to the end of the
+buffer, says so with =message=, and returns =nil=.  It should also
+=push-mark= before searching, like the book's.
+
+#+NAME: ex-18.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.2")
+#+end_src
+
+** Exercise 18.3: List them all
+Write a function =my-dup-list= that returns a list of every doubled
+word in the buffer, in order, wherever point is, and leaves point
+where it was.  For "the the cat sat sat on\non the mat" it returns
+=("the" "sat" "on")=.
+
+#+NAME: ex-18.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.3")
+#+end_src
+
+** Exercise 18.4: Remove them
+Write a command =my-dup-remove= that goes through the whole buffer
+and deletes the second copy of every doubled word, together with the
+whitespace before it, so "one two two three" becomes "one two three".
+It returns how many it removed.
+
+#+NAME: ex-18.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.4")
+#+end_src
+
+** Exercise 18.5: Any case
+"The the" is a double too.  Write a function =my-dup-in-string= that
+returns the first doubled word in a string, ignoring case, as the
+first copy is written (so "The the cat" gives "The"), or =nil= if
+there is none.  Bind =case-fold-search= yourself: the check sets it
+to =nil= before calling your function.
+
+#+NAME: ex-18.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-18.1
+#+begin_src emacs-lisp
+"\\<\\(\\w+\\)[ \t\n]+\\1\\>"
+#+end_src
+
+#+NAME: answer-18.2
+#+begin_src emacs-lisp
+(defun my-dup-next ()
+  "Move forward to just after the next doubled word."
+  (interactive)
+  (push-mark)
+  (if (re-search-forward "\\<\\(\\w+\\)[ \t\n]+\\1\\>" nil 'move)
+      (progn (message "Doubled: %s" (match-string 1))
+             (match-string 1))
+    (message "No doubled words after this point")
+    nil))
+#+end_src
+
+#+NAME: answer-18.3
+#+begin_src emacs-lisp
+(defun my-dup-list ()
+  "Every doubled word in the buffer, in order."
+  (save-excursion
+    (goto-char (point-min))
+    (let (words)
+      (while (re-search-forward "\\<\\(\\w+\\)[ \t\n]+\\1\\>" nil t)
+        (push (match-string 1) words))
+      (nreverse words))))
+#+end_src
+
+#+NAME: answer-18.4
+#+begin_src emacs-lisp
+(defun my-dup-remove ()
+  "Delete the second copy of each doubled word; return how many."
+  (interactive)
+  (save-excursion
+    (goto-char (point-min))
+    (let ((count 0))
+      (while (re-search-forward "\\<\\(\\w+\\)[ \t\n]+\\1\\>" nil t)
+        (delete-region (match-end 1) (match-end 0))
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+#+NAME: answer-18.5
+#+begin_src emacs-lisp
+(defun my-dup-in-string (string)
+  "The first doubled word in STRING, ignoring case, or nil."
+  (let ((case-fold-search t))
+    (when (string-match "\\<\\(\\w+\\)[ \t\n]+\\1\\>" string)
+      (match-string 1 string))))
+#+end_src

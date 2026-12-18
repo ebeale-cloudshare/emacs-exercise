@@ -1,0 +1,393 @@
+#+TITLE: 7. car, cdr, cons: Fundamental Functions
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "elisp-intro.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[info:eintr#car cdr & cons][car cdr & cons]], [[info:eintr#Strange Names][Strange Names]] (=C-c C-o= on a link opens the book there).
+
+Three functions do most of the work with lists: =car= and =cdr= take
+a list apart, =cons= builds one.  This chapter covers them, their
+relatives =nthcdr=, =nth= and =length=, and =setcar= and =setcdr=,
+which change a list in place.
+
+The names are history: =cons= is short for "construct", while =car=
+and =cdr= (say "could-er") come from parts of a machine word on the
+IBM 704, where Lisp was first written.
+
+As before, =C-c C-c= runs a block and =C-x C-e= after a closing
+parenthesis evaluates one expression.  The exercises are at the end.
+
+* 7.1 car and cdr
+Book: [[info:eintr#car & cdr][car & cdr]]
+
+=car= returns the first element of a list; =cdr= returns the rest,
+which is itself a list.
+
+#+begin_src emacs-lisp
+(car '(rose violet daisy buttercup))
+#+end_src
+
+#+begin_src emacs-lisp
+(cdr '(rose violet daisy buttercup))
+#+end_src
+
+In a list of lists, the first element is a list, so that is what
+=car= returns.
+
+#+begin_src emacs-lisp
+(car '((lion tiger cheetah)
+       (gazelle antelope zebra)
+       (whale dolphin seal)))
+#+end_src
+
+#+begin_src emacs-lisp
+(cdr '((lion tiger cheetah)
+       (gazelle antelope zebra)
+       (whale dolphin seal)))
+#+end_src
+
+Neither one changes the list: they only report on it.  This is what
+"non-destructive" means.
+
+#+begin_src emacs-lisp
+(setq flowers '(rose violet daisy buttercup))
+(list (car flowers) (cdr flowers) flowers)
+#+end_src
+
+=car= and =cdr= split lists, and nothing else.  A string or a vector
+has parts too, but other functions get at them; to =car= it is an
+atom, and an error.
+
+#+NAME: error-car-of-atom
+#+begin_src emacs-lisp
+(car "rose")
+#+end_src
+
+The empty list is the exception that makes life easy: its =car= and
+=cdr= are both =nil=, which is the empty list itself.
+
+#+begin_src emacs-lisp
+(list (car nil) (cdr nil) (cdr '(maple)))
+#+end_src
+
+* 7.2 cons
+Book: [[info:eintr#cons][cons]], [[info:eintr#Build a list][Build a list]]
+
+=cons= takes an element and a list and returns a new list: the element
+followed by the elements of the old one.  It is the opposite of =car=
+and =cdr=: the =car= of the result is the element, its =cdr= the list.
+
+#+begin_src emacs-lisp
+(cons 'pine '(fir oak maple))
+#+end_src
+
+To build a list from nothing, start from the empty list, written
+=()= or =nil=.  Each =cons= adds one element at the front.
+
+#+begin_src emacs-lisp
+(cons 'buttercup ())
+#+end_src
+
+#+begin_src emacs-lisp
+(cons 'daisy '(buttercup))
+#+end_src
+
+#+begin_src emacs-lisp
+(cons 'rose (cons 'violet (cons 'daisy (cons 'buttercup ()))))
+#+end_src
+
+People say =cons= "pushes onto" a list, but it doesn't change the
+list it is given: the old list is still there, as it was.
+
+#+begin_src emacs-lisp
+(setq trees '(fir oak maple))
+(list (cons 'pine trees) trees)
+#+end_src
+
+(If the second argument isn't a list, =cons= still works, but builds
+a "dotted pair": try =(cons 'a 'b)=.  Chapter 9 explains what is going
+on underneath.)
+
+** 7.2.1 length
+Book: [[info:eintr#length][length]]
+
+=length= counts the elements of a list.  The empty list has none.
+
+#+begin_src emacs-lisp
+(list (length '(buttercup))
+      (length (cons 'violet '(daisy buttercup)))
+      (length ()))
+#+end_src
+
+Leave out the argument altogether and you get an error, naming the
+function and how many arguments it got: =(wrong-number-of-arguments
+length 0)=.
+
+#+NAME: error-length-no-argument
+#+begin_src emacs-lisp
+(length)
+#+end_src
+
+* 7.3 nthcdr
+Book: [[info:eintr#nthcdr][nthcdr]]
+
+Taking the =cdr= of a =cdr= drops two elements:
+
+#+begin_src emacs-lisp
+(cdr (cdr '(pine fir oak maple)))
+#+end_src
+
+=(nthcdr N LIST)= does that N times.  Zero times gives the whole list;
+running off the end gives =nil=, not an error.
+
+#+begin_src emacs-lisp
+(mapcar (lambda (n) (nthcdr n '(pine fir oak maple)))
+        '(0 1 2 3 4 5))
+#+end_src
+
+* 7.4 nth
+Book: [[info:eintr#nth][nth]]
+
+=(nth N LIST)= is the =car= of =(nthcdr N LIST)=: one element.  It
+counts from zero, so =(nth 0 ...)= is the first element, the =car=.
+
+#+begin_src emacs-lisp
+(list (nth 0 '("one" "two" "three"))
+      (nth 1 '("one" "two" "three"))
+      (nth 5 '("one" "two" "three")))
+#+end_src
+
+=nth= is written in C, for speed, but you could write it yourself in
+one line from =car= and =nthcdr=.  Like them, it leaves the list alone.
+
+* 7.5 setcar
+Book: [[info:eintr#setcar][setcar]]
+
+=setcar= and =setcdr= are different: they /change/ the list they are
+given.  So make the list with =list=, which builds a fresh one each
+time, not with a quote.  A quoted list is part of your program's text,
+and changing it changes the program.
+
+#+begin_src emacs-lisp
+(setq animals (list 'antelope 'giraffe 'lion 'tiger))
+#+end_src
+
+=(setcar LIST NEW)= replaces the first element:
+
+#+begin_src emacs-lisp
+(setcar animals 'hippopotamus)
+#+end_src
+
+#+begin_src emacs-lisp
+animals
+#+end_src
+
+Nothing was added, as =cons= would have done: =antelope= was replaced.
+Every variable that holds this list sees the change, because they
+share it.  Run the three blocks again to start over.
+
+* 7.6 setcdr
+Book: [[info:eintr#setcdr][setcdr]]
+
+=(setcdr LIST NEW-REST)= replaces everything after the first element.
+
+#+begin_src emacs-lisp
+(setq domesticated-animals (list 'horse 'cow 'sheep 'goat))
+#+end_src
+
+#+begin_src emacs-lisp
+(setcdr domesticated-animals (list 'cat 'dog))
+#+end_src
+
+The value of =setcdr= is the new rest, =(cat dog)=.  The point of
+calling it, though, is what happened to the list:
+
+#+begin_src emacs-lisp
+domesticated-animals
+#+end_src
+
+Together with =nthcdr=, =setcdr= can cut a list short or change its
+tail; chapter 8 uses that for the kill ring.
+
+* Summary
+Book: [[info:eintr#car cdr & cons][car cdr & cons]]
+
+- =car= is the first element of a list, =cdr= the rest.
+- =cons= makes a new list with one more element at the front.  Build
+  lists starting from =()=.
+- =length= counts elements; =nthcdr= takes the =cdr= N times; =nth=
+  returns element N, counting from zero.
+- All of these leave their lists unchanged.  =setcar= and =setcdr=
+  change a list in place: use them on lists made with =list= or
+  =cons=, not on quoted ones.
+
+* Exercises
+Book: [[info:eintr#cons Exercise][cons Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+Exercises 7.2 to 7.5 are the book's, one step each.
+
+** Exercise 7.1: The second element
+Define =(my-second LIST)=: the second element of =LIST=, or =nil= if
+it has fewer than two.  Use =car= and =cdr=.
+
+#+NAME: ex-7.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.1")
+#+end_src
+
+** Exercise 7.2: Four birds
+Set the variable =birds= to a list of four birds, built with =cons=:
+start from the empty list and add one bird at a time.  It can be one
+nested expression or several =setq= expressions.  (No quoted lists
+with things in them.)
+
+#+NAME: ex-7.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.2")
+#+end_src
+
+** Exercise 7.3: A list consed onto itself
+What happens when you =cons= a list onto itself?  Try
+=(cons birds birds)= after 7.2, and look at its =car= and =cdr=.  Then
+define =(my-cons-onto-itself LIST)= that returns =LIST= consed onto
+itself: for =(a b)= that is =((a b) a b)=.
+
+#+NAME: ex-7.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.3")
+#+end_src
+
+** Exercise 7.4: A fish among the birds
+Write an expression that replaces the first element of the list in
+=birds= with a fish, changing that list itself.  Any symbol that
+isn't one of the birds will do as a fish.  The check first sets
+=birds= to a fresh =(robin wren jay owl)=; run this to do the same:
+
+#+begin_src emacs-lisp
+(setq birds (list 'robin 'wren 'jay 'owl))
+#+end_src
+
+#+NAME: ex-7.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.4")
+#+end_src
+
+** Exercise 7.5: More fish
+Write an expression that replaces the /rest/ of the list in =birds=
+(everything after the first element) with a list of other fish,
+again changing that list itself.  The check first sets =birds= to a
+fresh =(trout wren jay owl)=:
+
+#+begin_src emacs-lisp
+(setq birds (list 'trout 'wren 'jay 'owl))
+#+end_src
+
+#+NAME: ex-7.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.5")
+#+end_src
+
+** Exercise 7.6: The last element
+Define =(my-last LIST)=: the last element of =LIST=, or =nil= for the
+empty list.  Use =length= and =nthcdr= (or =nth=); no loops needed.
+
+#+NAME: ex-7.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.6")
+#+end_src
+
+** Exercise 7.7: Change the last element
+Define =(my-set-last LIST NEW)=, which changes the last element of
+=LIST= (a list with at least one element) to =NEW=, in place, and
+returns =LIST=.
+
+#+NAME: ex-7.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.7")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-7.1
+#+begin_src emacs-lisp
+(defun my-second (list)
+  "The second element of LIST."
+  (car (cdr list)))
+#+end_src
+
+#+NAME: answer-7.2
+#+begin_src emacs-lisp
+(setq birds (cons 'robin
+                  (cons 'wren
+                        (cons 'jay
+                              (cons 'owl ())))))
+#+end_src
+
+#+NAME: answer-7.3
+#+begin_src emacs-lisp
+(defun my-cons-onto-itself (list)
+  "LIST consed onto itself."
+  (cons list list))
+#+end_src
+
+#+NAME: answer-7.4
+#+begin_src emacs-lisp
+(setcar birds 'trout)
+#+end_src
+
+#+NAME: answer-7.5
+#+begin_src emacs-lisp
+(setcdr birds (list 'salmon 'pike 'carp))
+#+end_src
+
+#+NAME: answer-7.6
+#+begin_src emacs-lisp
+(defun my-last (list)
+  "The last element of LIST."
+  (car (nthcdr (1- (length list)) list)))
+#+end_src
+
+#+NAME: answer-7.7
+#+begin_src emacs-lisp
+(defun my-set-last (list new)
+  "Change the last element of LIST to NEW; return LIST."
+  (setcar (nthcdr (1- (length list)) list) new)
+  list)
+#+end_src
