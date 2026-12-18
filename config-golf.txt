@@ -1,0 +1,440 @@
+                    C O N F I G   G O L F
+                    =====================
+
+  Emacs golf for YOUR setup: every hole is cheapest with something
+  ~/.emacs.d/config.org adds.  That means consult, embark, orderless,
+  vertico and avy, and the hydras.  Turn the START text into the
+  TARGET text in as few keystrokes as you can.
+
+  ----------------------------------------------------------------------
+  SCORING RULES
+  ----------------------------------------------------------------------
+  * Each key press counts as 1, as in emacs-golf.txt:
+        M-s l          1        M-g g        2
+        C-.            1        M-x ,dtw RET 1 + 4 + 1 = 6
+  * Play in your normal Emacs, with your config loaded.  Any binding
+    or package your config provides is fair game.
+  * The cursor starts at the very beginning of the buffer, which is in
+    fundamental-mode.
+  * Pars assume an empty M-x history.  savehist puts commands you have
+    run before at the top of M-x, so a replay can come in cheaper.
+  * Hole buffers indent with spaces, never tabs.
+  * Holes marked (GUI) use C-. (embark-act), which a terminal can't
+    send.  Play them in graphical Emacs.
+
+  ----------------------------------------------------------------------
+  HOW TO PLAY
+  ----------------------------------------------------------------------
+    1. Load the harness:  M-> C-r END-OF-HARNESS RET C-x C-e
+    2. Start a hole:      M-x cgolf-hole RET 1 RET
+       The hole's buffer is *cgolf-01*; the TARGET appears beside it.
+       If the hole has a KILL RING block, the harness swaps it in for
+       your own kill ring, which comes back when you start a hole
+       without one or run M-x cgolf-quit.
+    3. Edit until the buffer matches the TARGET.  You may work through
+       other buffers on the way (an embark export, for instance).
+    4. Press C-c C-x, from any buffer, to check your score.  It checks
+       the hole's buffer, wherever you are.
+    5. To start over, run M-x cgolf-hole again.  M-x cgolf-quit ends
+       the game and gives your kill ring back.
+
+  The check key is C-c C-x, not C-c C-c, because C-c C-c finishes an
+  occur-edit or wgrep session and you will want it for that.
+
+  Solutions are at the very bottom of this file, after the SPOILERS
+  line.
+
+  A KILL RING block lists the kills newest first, one per line.
+
+
+==[ HOLE 01: Initials ]==  Par: 6
+Remove the trailing spaces from every line.  (They are there: try
+M-x whitespace-mode.)
+--- START ---
+alpha
+beta
+gamma
+delta
+--- TARGET ---
+alpha
+beta
+gamma
+delta
+--- END ---
+
+
+==[ HOLE 02: Yank by Name ]==  Par: 7
+Fill in the empty bullet with the kill about groceries.
+--- KILL RING ---
+Remember to water the plants.
+Book the car in for a service.
+Return the library books.
+The meeting moved to Thursday.
+Reply to Sam about the invoice.
+Pay the electricity bill.
+Pick up the parcel from the depot.
+Buy bananas, oats and milk.
+Renew the passport before May.
+Call the plumber about the leak.
+--- START ---
+Saturday:
+- Call the plumber about the leak.
+- 
+- Pay the electricity bill.
+--- TARGET ---
+Saturday:
+- Call the plumber about the leak.
+- Buy bananas, oats and milk.
+- Pay the electricity bill.
+--- END ---
+
+
+==[ HOLE 03: Odd Cat Out ]==  Par: 10
+Kill the only line that mentions a cat but not "the".
+--- START ---
+the cat sat on a mat
+the red cat ate the fish
+a red fox on a log
+the old cat sleeps
+my cat likes the red wool
+the dog and the cat
+a red cat on a mat
+the cat sat on the red mat
+a fox on a red log
+--- TARGET ---
+the cat sat on a mat
+the red cat ate the fish
+a red fox on a log
+the old cat sleeps
+my cat likes the red wool
+the dog and the cat
+the cat sat on the red mat
+a fox on a red log
+--- END ---
+
+
+==[ HOLE 04: Upside Down ]==  Par: 4   (GUI)
+Reverse the order of the lines.
+--- START ---
+one
+two
+three
+four
+five
+six
+--- TARGET ---
+six
+five
+four
+three
+two
+one
+--- END ---
+
+
+==[ HOLE 05: Sorted and Unique ]==  Par: 9   (GUI)
+Sort the lines, and keep one copy of each.
+--- START ---
+pear
+apple
+fig
+apple
+kiwi
+pear
+banana
+fig
+--- TARGET ---
+apple
+banana
+fig
+kiwi
+pear
+--- END ---
+
+
+==[ HOLE 06: Line Up ]==  Par: 6   (GUI)
+Align the = signs.
+--- START ---
+name = cgolf
+version = 1.0
+license = GPL
+dependencies = consult embark
+--- TARGET ---
+name         = cgolf
+version      = 1.0
+license      = GPL
+dependencies = consult embark
+--- END ---
+
+
+==[ HOLE 07: Edit the Matches ]==  Par: 14
+Change "colour" to "color", but only on the lines that mention paint.
+--- START ---
+wall colour: white
+paint colour: white
+trim colour: grey
+paint the door colour blue
+floor colour: oak
+colour of paint for the shed: green
+roof colour: slate
+fence colour: brown, paint it later
+gate colour: black
+window colour: white
+colour chart for paint: page 4
+ceiling colour: white
+shutter colour: green
+paint sample colour: teal
+porch colour: grey
+--- TARGET ---
+wall colour: white
+paint color: white
+trim colour: grey
+paint the door color blue
+floor colour: oak
+color of paint for the shed: green
+roof colour: slate
+fence color: brown, paint it later
+gate colour: black
+window colour: white
+color chart for paint: page 4
+ceiling colour: white
+shutter colour: green
+paint sample color: teal
+porch colour: grey
+--- END ---
+
+
+
+
+(progn
+  (defvar cgolf-file nil)
+  (setq cgolf-file (or buffer-file-name cgolf-file))
+  (defvar cgolf-current nil)
+  (defvar cgolf-buffer nil)
+  (defvar cgolf-check-keys 0)
+  (defvar cgolf--saved-kill-ring nil)
+  (defvar cgolf--kill-ring-swapped nil)
+  (defun cgolf--read-hole (n)
+    (with-temp-buffer
+      (insert-file-contents cgolf-file)
+      (goto-char (point-min))
+      (unless (re-search-forward
+               (format "^==\\[ HOLE %02d: \\(.*?\\) \\]== +Par: +\\([0-9]+\\)" n)
+               nil t)
+        (user-error "No hole %d in %s" n cgolf-file))
+      (let ((title (match-string 1))
+            (par (string-to-number (match-string 2)))
+            (next (save-excursion (if (re-search-forward "^--- START ---\n" nil t)
+                                      (point) (point-max))))
+            beg start kills)
+        (when (re-search-forward "^--- KILL RING ---\n" next t)
+          (setq beg (point))
+          (re-search-forward "^--- START ---\n")
+          (setq kills (split-string (buffer-substring-no-properties
+                                     beg (match-beginning 0))
+                                    "\n" t))
+          (goto-char beg))
+        (re-search-forward "^--- START ---\n")
+        (setq beg (point))
+        (re-search-forward "^--- TARGET ---\n")
+        (setq start (buffer-substring-no-properties beg (match-beginning 0)))
+        (setq beg (point))
+        (re-search-forward "^--- END ---$")
+        (list n title par start
+              (buffer-substring-no-properties beg (match-beginning 0))
+              kills))))
+  (defun cgolf--count-keys (events)
+    (let ((n 0) (i 0) (len (length events)) (tty (not (display-graphic-p))))
+      (while (< i len)
+        (let ((e (aref events i)))
+          (setq n (1+ n) i (1+ i))
+          (when (and tty (eq e 27) (< i len))
+            (let ((nx (aref events i)))
+              (cond ((eq nx 79) (setq i (min len (+ i 2))))
+                    ((eq nx 91)
+                     (setq i (1+ i))
+                     (while (and (< i len)
+                                 (not (and (integerp (aref events i))
+                                           (<= 64 (aref events i) 126))))
+                       (setq i (1+ i)))
+                     (setq i (1+ i)))
+                    (t (setq i (1+ i))))))))
+      n))
+  (defun cgolf--restore-kill-ring ()
+    (when cgolf--kill-ring-swapped
+      (setq kill-ring cgolf--saved-kill-ring
+            kill-ring-yank-pointer kill-ring
+            cgolf--kill-ring-swapped nil)))
+  (defun cgolf--clean-up ()
+    (dolist (b (buffer-list))
+      (when (string-match-p "\\`\\*\\(?:Embark \\(?:Export\\|Collect\\)\\|Occur\\)" (buffer-name b))
+        (kill-buffer b))))
+  (define-minor-mode cgolf-mode
+    "Global minor mode while playing config golf.  C-c C-x checks."
+    :global t
+    :lighter " CGolf"
+    :keymap (list (cons (kbd "C-c C-x") (quote cgolf-check))))
+  (defun cgolf-hole (n)
+    "Start config golf hole N."
+    (interactive "nHole number: ")
+    (let* ((hole (cgolf--read-hole n))
+           (buf (get-buffer-create (format "*cgolf-%02d*" n)))
+           (tbuf (get-buffer-create (format "*cgolf-%02d-target*" n))))
+      (cgolf--clean-up)
+      (if (nth 5 hole)
+          (progn
+            (unless cgolf--kill-ring-swapped
+              (setq cgolf--saved-kill-ring kill-ring
+                    cgolf--kill-ring-swapped t))
+            (setq kill-ring (copy-sequence (nth 5 hole))
+                  kill-ring-yank-pointer kill-ring))
+        (cgolf--restore-kill-ring))
+      (with-current-buffer tbuf
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (insert (nth 4 hole))
+          (goto-char (point-min))
+          (setq buffer-read-only t)
+          (setq header-line-format
+                (format " TARGET  hole %d: %s  (par %d)"
+                        n (nth 1 hole) (nth 2 hole)))))
+      (delete-other-windows)
+      (switch-to-buffer buf)
+      (display-buffer tbuf (quote (display-buffer-pop-up-window
+                                   (inhibit-same-window . t))))
+      (let ((inhibit-read-only t)) (erase-buffer))
+      (fundamental-mode)
+      (setq-local indent-tabs-mode nil)
+      (insert (nth 3 hole))
+      (goto-char (point-min))
+      (set-buffer-modified-p nil)
+      (setq buffer-undo-list nil)
+      (deactivate-mark)
+      (cgolf-mode 1)
+      (setq cgolf-current hole
+            cgolf-buffer buf
+            cgolf-check-keys 0)
+      (clear-this-command-keys)
+      (setq header-line-format
+            (format " CONFIG GOLF  hole %d: %s  (par %d)   C-c C-x to check"
+                    n (nth 1 hole) (nth 2 hole)))
+      (message "Hole %d: %s.  Par %d.  Go!" n (nth 1 hole) (nth 2 hole))))
+  (defun cgolf-check ()
+    "Check the config golf buffer against its target and show the score."
+    (interactive)
+    (unless (and cgolf-current (buffer-live-p cgolf-buffer))
+      (user-error "No config golf hole in play.  Use M-x cgolf-hole"))
+    (setq cgolf-check-keys
+          (+ cgolf-check-keys (length (this-command-keys-vector))))
+    (let* ((events (recent-keys))
+           (keys (- (cgolf--count-keys events) cgolf-check-keys))
+           (par (nth 2 cgolf-current))
+           (n (nth 0 cgolf-current)))
+      (if (not (string= (with-current-buffer cgolf-buffer
+                          (buffer-substring-no-properties (point-min) (point-max)))
+                        (nth 4 cgolf-current)))
+          (message "Hole %d: not a match yet (%d keys so far).  Keep going."
+                   n keys)
+        (message "Hole %d SOLVED in %d keystrokes.  Par %d.  %s"
+                 n keys par
+                 (cond ((< keys par) "Under par!  Brilliant.")
+                       ((= keys par) "Par.  Well played.")
+                       ((<= keys (+ par 2)) "Close.  Try again?")
+                       (t "Solved.  Now find a shorter way."))))
+      (when (>= (length events) (lossage-size))
+        (message "More than %d keys: the count is only a minimum.  M-x cgolf-hole to retry."
+                 (lossage-size)))))
+  (defun cgolf-quit ()
+    "Stop playing config golf and give back your kill ring."
+    (interactive)
+    (cgolf--restore-kill-ring)
+    (cgolf--clean-up)
+    (cgolf-mode -1)
+    (setq cgolf-current nil)
+    (message "Config golf over.  Your kill ring is back."))
+  (message "Config golf harness loaded from %s.  M-x cgolf-hole to play." cgolf-file))
+END-OF-HARNESS
+
+
+SPOILERS BELOW.  Scroll down only when you want to see the solutions.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+SOLUTIONS
+=========
+Each line gives the hole, the key count in brackets, and the keys.
+All were checked against the bindings in ~/.emacs.d/config.org.
+
+HOLE 01 [6]  M-x ,dtw RET
+             Orderless reads a component that starts with a comma as
+             an initialism: ",dtw" matches the commands whose words
+             start d, t, w in order, and delete-trailing-whitespace
+             comes out on top.  The other dispatch characters: !
+             (must not match), = (literal), ^ (prefix), ~ (flex),
+             % (ignore accents), & (match the annotation).
+             Without M-x: C-M-% SPC + $ RET RET ! scores 7 (in
+             graphical Emacs; a terminal can't send C-M-%).
+
+HOLE 02 [7]  C-n C-n C-e M-y ba RET
+             With your config, M-y is consult-yank-pop: it lists the
+             whole kill ring in the minibuffer, so you type a scrap of
+             the kill you want instead of cycling.  "ba" first matches
+             the groceries.  In plain Emacs, where M-y cycles, the same
+             spot costs 11 (C-y, then M-y seven times).
+             Also 7: C-n C-n C-e M-y M-' j s.  M-' is vertico-quick-exit:
+             it labels the visible candidates and picks one by its
+             label.  The first six get one key (a s d f g h), later
+             ones two (j s is the eighth).
+
+HOLE 03 [10] M-s l c SPC ! h RET C-a C-k C-k
+             consult-line with two orderless components: "c" (a line
+             with a c) and "!h" (without an h, so without "the").  The
+             first line matching both is the red cat.  consult-line
+             leaves the cursor at the first match ("c" in "cat"), so
+             C-a goes back to the start of the line.
+             Ties at 10: C-s cat SPC o RET C-a C-k C-k (isearch for the
+             shortest text that only this line has), and C-s a SPC . *
+             c RET C-a C-k C-k (your C-s is a regexp search).  The
+             orderless route is the one that still works when no short
+             text is unique to the line.
+
+HOLE 04 [4]  C-x h C-. r
+             embark-act (C-.) with an active region offers region
+             actions under one key each: r is reverse-region.
+             M-x reverse-region on the region costs more: C-x h, M-x,
+             a few letters to pick it out, RET.
+
+HOLE 05 [9]  C-x h C-. s l C-x h C-. d
+             In embark's region actions, s opens the sort map (l is
+             sort-lines) and d is delete-duplicate-lines.  Embark drops
+             the region after an action, so mark the buffer again.
+
+HOLE 06 [6]  C-x h C-. A = RET
+             A is align-regexp.  Its prompt takes the text to line up
+             on; RET accepts the rest.
+
+HOLE 07 [14] M-s l pa C-c C-o e M-% ou RET o RET !
+             "pa" matches exactly the paint lines.  C-c C-o
+             (embark-export) turns the matches into an occur buffer,
+             e makes it editable, and each edit there changes the
+             hole's buffer as you type, so there is no need to finish
+             with C-c C-c.  In the six exported lines, "ou" only
+             appears in "colour", so replacing ou with o is enough.
+             Answering query-replace y/n for all 15 colours costs 20.

@@ -5,7 +5,9 @@
 ;;   emacs --batch -Q -l build/verify/elisp/run.el              # everything
 ;;   emacs --batch -Q -l build/verify/elisp/run.el --no-pty     # skip the terminal test
 ;;   emacs --batch -Q -l build/verify/elisp/run.el golf 05 18   # one verifier, some holes
-;;   emacs --batch -Q -l build/verify/elisp/run.el --help
+;;   emacs --batch -Q -l build/verify/elisp/run.el help        # list the checks
+;;
+;; (Not --help: Emacs answers that one itself, before run.el sees it.)
 ;;
 ;; The exit code is 0 only when every check passed.
 ;;
@@ -60,10 +62,11 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
     ("org" "Org navigation clues" ,(lambda (_) (verify-nav "org")))
     ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
     ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
+    ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
     ("regexp" "regexp solutions [EXERCISE ...]" ,#'verify-regexp)
     ("golf" "text golf holes [HOLE ...]" ,#'verify-golf)
     ("dired-golf" "Dired golf holes [HOLE ...]" ,#'verify-dired-golf)
-    ("pty" "terminal key counting [golf] [dired-golf]" ,#'verify-pty))
+    ("pty" "terminal key counting [golf] [dired-golf] [config-golf]" ,#'verify-pty))
   "Each step: (NAME DESCRIPTION FUNCTION).  FUNCTION takes the extra
 command-line arguments and returns t on success.")
 
@@ -105,7 +108,7 @@ Return t when everything passed."
     (funcall (nth 2 step) args)))
 
 (defun verify--usage ()
-  (verify-out "Usage: emacs --batch -Q -l build/verify/elisp/run.el [--no-pty | NAME [ARG ...]]\n\nNAME is one of:\n")
+  (verify-out "Usage: emacs --batch -Q -l build/verify/elisp/run.el [--no-pty | help | NAME [ARG ...]]\n\nNAME is one of:\n")
   (pcase-dolist (`(,name ,desc ,_) verify-steps)
     (verify-out "  %-11s %s\n" name desc)))
 
@@ -113,7 +116,7 @@ Return t when everything passed."
   "Batch entry point: run what ARGS ask for; return t on success."
   (cond ((null args) (verify-all))
         ((equal args '("--no-pty")) (verify-all t))
-        ((member (car args) '("-h" "--help")) (verify--usage) t)
+        ((member (car args) '("-h" "help")) (verify--usage) t)
         ((assoc (car args) verify-steps) (verify-one (car args) (cdr args)))
         (t (verify--usage) nil)))
 

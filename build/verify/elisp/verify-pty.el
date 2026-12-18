@@ -12,6 +12,7 @@
 ;; for a moment, so a slow machine waits longer instead of failing.
 
 (require 'verify-common)
+(require 'config-env)
 
 (defconst verify-pty--esc "\e")
 (defconst verify-pty--f3 "\eOR")
@@ -23,17 +24,17 @@
 
 (defvar verify-pty--last-output 0.0)
 
-(defun verify-pty--start (path)
-  "Start `emacs -nw -Q PATH' in a 40x120 pty and wait for it to settle."
+(defun verify-pty--start (path &optional extra-args)
+  "Start `emacs -nw -Q EXTRA-ARGS PATH' in a 40x120 pty and wait for it to settle."
   (let* ((process-environment
           ;; A bare name unsets it: the pty size must win over LINES/COLUMNS.
           (append '("TERM=xterm" "LINES" "COLUMNS") process-environment))
-         (p (make-process :name "verify-pty" :command (list (verify-emacs) "-nw" "-Q" path)
+         (p (make-process :name "verify-pty" :command (append (list (verify-emacs) "-nw" "-Q") extra-args (list path))
                           :connection-type 'pty :coding 'binary :noquery t
                           :filter (lambda (_p _s) (setq verify-pty--last-output (float-time)))
                           :sentinel #'ignore)))
     (set-process-window-size p 40 120)
-    (verify-pty--wait p 2.5)
+    (verify-pty--wait p (if extra-args 6 2.5))
     p))
 
 (defun verify-pty--wait (p secs)
@@ -49,8 +50,12 @@ Then keep reading until it has been quiet for 0.3 s, at most 5 s more."
       (accept-process-output p 0.05))))
 
 (defun verify-pty--send (p keys &optional wait)
-  "Type KEYS into P one byte at a time, then wait WAIT (default 0.6) seconds."
+  "Type KEYS into P one byte at a time, then wait WAIT (default 0.6) seconds.
+Before each RET, wait for the screen to settle: completion UIs such as
+vertico update after each key, and a RET typed before they catch up
+picks a stale candidate."
   (dolist (ch (string-to-list keys))
+    (when (eq ch ?\r) (verify-pty--wait p 0.3))
     (process-send-string p (string ch))
     (accept-process-output p 0.03))
   (verify-pty--wait p (or wait 0.6)))
@@ -117,12 +122,38 @@ Then keep reading until it has been quiet for 0.3 s, at most 5 s more."
                           "Finish editing first"
                           "Hole 12 SOLVED in 7 keystrokes.  Par 7."))))
 
+(defun verify-pty--config-golf ()
+  "Play the config golf holes a terminal can send, with your config loaded."
+  (if (not (config-env-available-p))
+      (verify-out "SKIP config-golf: no %s or %s\n" config-env-file config-env-packages)
+    (let ((e verify-pty--esc) msgs)
+      (verify-with-copy (work "config-golf.txt")
+        (let ((p (verify-pty--start
+                  work (list "-l" (expand-file-name "config-env.el" verify-dir)
+                             "--eval" "(config-env-load)"))))
+          (verify-pty--send p verify-pty--load 1.5)
+          (dolist (hole '(("1" . "\ex,dtw\r")
+                          ("2" . "\C-n\C-n\C-e\eyba\r")
+                          ("3" . "\eslc !h\r\C-a\C-k\C-k")
+                          ("7" . "\eslpa\C-c\C-oe\e%ou\ro\r!")))
+            (verify-pty--send p (concat e "xcgolf-hole\r" (car hole) "\r") 1.5)
+            (verify-pty--send p (cdr hole) 2)
+            (verify-pty--send p "\C-c\C-x" 1))                 ; C-c C-x
+          (setq msgs (verify-pty--messages p (concat work ".messages")))))
+      (verify-pty--expect "config-golf" msgs
+                          '("Hole 1 SOLVED in 6 keystrokes.  Par 6."
+                            "Hole 2 SOLVED in 7 keystrokes.  Par 7."
+                            "Hole 3 SOLVED in 10 keystrokes.  Par 10."
+                            "Hole 7 SOLVED in 14 keystrokes.  Par 14.")))))
+
 (defun verify-pty (&optional which)
-  "Run the terminal tests named in WHICH (\"golf\", \"dired-golf\"); default both."
-  (let ((which (or which '("golf" "dired-golf"))))
+  "Run the terminal tests named in WHICH; default all.
+Names: \"golf\", \"dired-golf\", \"config-golf\"."
+  (let ((which (or which '("golf" "dired-golf" "config-golf"))))
     (verify-with-report "pty-harness"
       (when (member "golf" which) (verify-pty--golf))
-      (when (member "dired-golf" which) (verify-pty--dired-golf)))))
+      (when (member "dired-golf" which) (verify-pty--dired-golf))
+      (when (member "config-golf" which) (verify-pty--config-golf)))))
 
 (provide 'verify-pty)
 ;;; verify-pty.el ends here

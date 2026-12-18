@@ -4,7 +4,7 @@
 The checks themselves live in ../elisp/ (check-*.el), shared with the
 Elisp port.
 
-Usage: run_elisp.py NAME      where NAME is info, org, babel or dired-nav
+Usage: run_elisp.py NAME      where NAME is one of the keys of TESTS below
 """
 
 import os
@@ -17,6 +17,7 @@ TESTS = {
     'org': 'org-mode-nav-exercise.org',
     'babel': 'org-babel-nav-exercise.org',
     'dired-nav': 'dired-nav-exercise.txt',
+    'config-golf': 'config-golf.txt',
 }
 
 

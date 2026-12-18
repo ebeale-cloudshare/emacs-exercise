@@ -19,19 +19,21 @@ heading in the Org files).
 
 * The files
 
-| File                         | Kind        | Teaches                                          |
-|------------------------------+-------------+--------------------------------------------------|
-| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                       |
-| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                       |
-| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks |
-| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                   |
-| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands          |
-| =emacs-golf.txt=             | Golf        | Fast text editing                                |
-| =dired-golf.txt=             | Golf        | Fast file management in Dired                    |
+| File                         | Kind        | Teaches                                           |
+|------------------------------+-------------+---------------------------------------------------|
+| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                        |
+| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                        |
+| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks  |
+| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                    |
+| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands           |
+| =emacs-golf.txt=             | Golf        | Fast text editing                                 |
+| =dired-golf.txt=             | Golf        | Fast file management in Dired                     |
+| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
 then Org, Org Babel, Dired navigation, the regexp exercises, and finally
-the two golf files.
+the golf files.  The files in this list after =dired-golf.txt= use
+your own =~/.emacs.d/config.org=; see [[*Exercises for your config]].
 
 * Requirements
 
@@ -209,6 +211,27 @@ that buffer) uses:
 
 The harness also loads =dired-x=.
 
+* Exercises for your config
+
+These files exercise what =~/.emacs.d/config.org= adds, so play them in
+your normal Emacs with your config loaded, not =emacs -Q=.  They name
+your bindings: if you change one in =config.org=, the checks in
+=build/verify/= fail, which tells you an exercise needs updating.
+
+** Config golf: =config-golf.txt=
+
+Seven holes, each cheapest with consult, embark, orderless or vertico.
+It plays like text golf, with these differences:
+- Start a hole with =M-x cgolf-hole=, check with =C-c C-x= from any
+  buffer (embark exports and occur-edit happen in other buffers, and
+  =C-c C-c= finishes those), and end with =M-x cgolf-quit=.
+- A hole can come with its own kill ring.  Yours is put aside while
+  you play it and comes back afterwards.
+- Holes marked =(GUI)= use =C-.= (=embark-act=), which a terminal can't
+  send.
+- Pars assume an empty =M-x= history.  Your =savehist= puts commands
+  you have run before at the top, so replays can come in cheaper.
+
 * The Dired sandbox
 
 Both Dired files work inside =dired-sandbox/=, created next to the
@@ -265,9 +288,15 @@ and exit non-zero on failure.
 | Regexp solutions      | every solution gives the expected text or count                                                   |
 | Text golf             | every solution reaches the target, and its key count equals the par                               |
 | Dired golf            | the same, checked against each hole's target file list                                            |
+| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config        |
 | Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows |
 
-The navigation checks are Elisp files (=build/verify/elisp/check-*.el=)
+The config checks load the sections of =~/.emacs.d/config.org= that the
+exercises use, with the packages elpaca built, and nothing else of
+your setup (=build/verify/elisp/config-env.el= lists them).  Set
+=EXERCISE_CONFIG= or =EXERCISE_PACKAGES= to point elsewhere.
+
+The navigation and config checks are Elisp files (=build/verify/elisp/check-*.el=)
 that both ports run, each in its own batch Emacs.
 
 ** Elisp port: =build/verify/elisp/=
@@ -277,7 +306,7 @@ Needs only Emacs.  Run from the project root:
 : emacs --batch -Q -l build/verify/elisp/run.el               # everything
 : emacs --batch -Q -l build/verify/elisp/run.el --no-pty      # skip the terminal test
 : emacs --batch -Q -l build/verify/elisp/run.el golf 05 18    # one check, some holes
-: emacs --batch -Q -l build/verify/elisp/run.el --help        # list the check names
+: emacs --batch -Q -l build/verify/elisp/run.el help          # list the check names
 
 From inside Emacs: =M-x load-file RET build/verify/elisp/run.el RET=,
 then =M-x verify-all= (=C-u M-x verify-all= skips the terminal test) or

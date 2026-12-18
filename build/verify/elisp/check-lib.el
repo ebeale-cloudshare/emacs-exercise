@@ -32,6 +32,11 @@
      (error (cl-incf verify-failures)
             (princ (format "BAD %s\n  error: %S\n" ,label err)))))
 
+(defun verify-skip (name why)
+  "Report NAME as skipped because of WHY, and exit successfully."
+  (princ (format "SKIP %s: %s\n" name why))
+  (kill-emacs 0))
+
 (defun verify-finish (name)
   (princ (format "%s: %s\n" name
                  (if (zerop verify-failures) "ALL OK"

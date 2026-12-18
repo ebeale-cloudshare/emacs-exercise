@@ -10,7 +10,8 @@
   '(("info" . "info-nav-exercise.info")
     ("org" . "org-mode-nav-exercise.org")
     ("babel" . "org-babel-nav-exercise.org")
-    ("dired-nav" . "dired-nav-exercise.txt"))
+    ("dired-nav" . "dired-nav-exercise.txt")
+    ("config-golf" . "config-golf.txt"))
   "Check name -> the exercise file it checks.")
 
 (defun verify-nav (name)

@@ -10,7 +10,7 @@ Lisp error was signalled after a check.
 
 Linux/macOS only (needs the pty module).
 
-Usage: pty_harness.py [golf] [dired-golf]       (default: both)
+Usage: pty_harness.py [golf] [dired-golf] [config-golf]   (default: all)
 """
 
 import os
@@ -24,7 +24,7 @@ import termios
 import time
 import fcntl
 
-from common import EMACS, Report, cleanup, scratch_copy
+from common import ELISP, EMACS, Report, cleanup, scratch_copy
 
 ESC = b'\x1b'
 F3, F4 = b'\x1bOR', b'\x1bOS'
@@ -34,26 +34,37 @@ ERRORS = re.compile(r"Symbol.s (value as variable|function definition) is void"
 
 
 class Term:
-    def __init__(self, path):
+    def __init__(self, path, extra_args=()):
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.environ['TERM'] = 'xterm'
-            os.execv(EMACS, [EMACS, '-nw', '-Q', path])
+            os.execv(EMACS, [EMACS, '-nw', '-Q', *extra_args, path])
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 120, 0, 0))
-        self.drain(2.5)
+        self.last_output = time.time()
+        self.drain(6 if extra_args else 2.5)
 
-    def drain(self, secs):
+    def drain(self, secs, quiet=0.3, limit=5):
+        """Read output for SECS, then until it has been quiet for QUIET s
+        (at most LIMIT s more)."""
         end = time.time() + secs
-        while time.time() < end:
+        while True:
+            now = time.time()
+            if now >= end and (now - self.last_output >= quiet or now >= end + limit):
+                return
             r, _, _ = select.select([self.fd], [], [], 0.05)
             if r:
                 try:
                     os.read(self.fd, 65536)
+                    self.last_output = time.time()
                 except OSError:
                     return
 
     def send(self, data, wait=0.6):
         for ch in data:
+            if ch == 13:
+                # Let completion UIs (vertico) catch up before RET, or
+                # RET picks a stale candidate.
+                self.drain(0.3)
             os.write(self.fd, bytes([ch]))
             time.sleep(0.03)
         self.drain(wait)
@@ -118,6 +129,38 @@ def dired_golf(rep):
     ])
 
 
+def config_available():
+    cfg = os.path.expanduser(os.environ.get('EXERCISE_CONFIG', '~/.emacs.d/config.org'))
+    pkgs = os.path.expanduser(os.environ.get('EXERCISE_PACKAGES', '~/.emacs.d/elpaca/builds/'))
+    return os.path.isfile(cfg) and os.path.isdir(pkgs)
+
+
+def config_golf(rep):
+    if not config_available():
+        print('SKIP config-golf: no config.org or elpaca builds dir')
+        return
+    work = scratch_copy('config-golf.txt')
+    try:
+        t = Term(work, ['-l', os.path.join(ELISP, 'config-env.el'), '--eval', '(config-env-load)'])
+        t.send(LOAD, 1.5)
+        for n, keys in (('1', ESC + b'x,dtw\r'),
+                        ('2', b'\x0e\x0e\x05' + ESC + b'yba\r'),          # C-n C-n C-e M-y ba RET
+                        ('3', ESC + b'slc !h\r\x01\x0b\x0b'),            # M-s l c !h RET C-a C-k C-k
+                        ('7', ESC + b'slpa\x03\x0fe' + ESC + b'%ou\ro\r!')):  # ... C-c C-o e M-% ...
+            t.send(ESC + b'xcgolf-hole\r' + n.encode() + b'\r', 1.5)
+            t.send(keys, 2)
+            t.send(b'\x03\x18', 1)                                   # C-c C-x
+        msgs = t.messages(work + '.messages')
+    finally:
+        cleanup(work)
+    expect(rep, 'config-golf', msgs, [
+        'Hole 1 SOLVED in 6 keystrokes.  Par 6.',
+        'Hole 2 SOLVED in 7 keystrokes.  Par 7.',
+        'Hole 3 SOLVED in 10 keystrokes.  Par 10.',
+        'Hole 7 SOLVED in 14 keystrokes.  Par 14.',
+    ])
+
+
 def expect(rep, name, msgs, wanted):
     if not msgs:
         rep.line(False, name, 'no *Messages* captured (Emacs did not start?)')
@@ -134,8 +177,10 @@ def main(which):
         golf(rep)
     if 'dired-golf' in which:
         dired_golf(rep)
+    if 'config-golf' in which:
+        config_golf(rep)
     return rep.finish()
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf']))
+    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf', 'config-golf']))
