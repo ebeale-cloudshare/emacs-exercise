@@ -1,0 +1,270 @@
+#+TITLE: Org Workflow: The Observatory Logbook
+#+STARTUP: overview
+
+* Read Me First
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+This logbook teaches the Org features that =~/.emacs.d/config.org= sets
+up: its TODO sequence, the =hydra-org= heading hydra, and Babel blocks
+in shell, awk and jq.  Open it in your normal Emacs, with your config
+loaded.  Two quick tests that it is:
+- =C-c C-t= on a TODO heading gives IN-PROGRESS, not DONE.
+- =C-c h= shows a hint for heading moves at the bottom of the frame.
+
+*How the hunt works.*  Each Lesson leads to a CODE WORD.  The first
+letters of the six code words spell the answer to the Final Lesson.
+
+*Running blocks.*  Your config sets =org-confirm-babel-evaluate= to nil,
+so =C-c C-c= runs a block without asking.  Every block here only
+prints; none changes files.
+
+| Key           | What it does                                         |
+|---------------+------------------------------------------------------|
+| =C-c h=       | =hydra-org=: heading moves that repeat (Lesson 1)    |
+| =C-c C-t=     | next TODO state                                      |
+| =S-RIGHT=     | next TODO state, like =C-c C-t=                      |
+| =S-LEFT=      | previous TODO state                                  |
+| =M-3 C-c C-t= | jump to the 3rd TODO state (any number works)        |
+| =C-u C-c C-t= | next TODO state, and write a note about the change   |
+| =C-x n s=     | show only this subtree (narrow); =C-x n w= undoes it |
+| =C-c / t=     | sparse tree of every open (not done) item            |
+| =C-c / T=     | sparse tree of one TODO keyword                      |
+| =C-c C-c=     | run the block at the cursor; in a sparse tree, clear |
+|               | the highlights                                       |
+| =C-c C-o=     | follow the link at the cursor                        |
+
+Your TODO sequence, from the =Org= section of =config.org=:
+
+: TODO -> IN-PROGRESS -> NEEDS-REVIEW  |  DONE -> DELEGATED -> CANCELED
+
+The states left of the bar are open; the ones right of it are done.
+
+The Contents heading lists every lesson.  toc-org, from your config,
+rewrites that list each time you save.  Put the cursor on an entry and
+press =C-c C-o= to go there.
+
+Press =S-TAB= until you see only the top-level headings.  Then open
+Lesson 1 with =TAB=.
+
+* Contents                                                            :TOC_1:
+- [[#read-me-first][Read Me First]]
+- [[#lesson-1-moving-with-hydra-org][Lesson 1: Moving with hydra-org]]
+- [[#lesson-2-your-todo-sequence][Lesson 2: Your TODO Sequence]]
+- [[#lesson-3-sparse-trees-by-keyword][Lesson 3: Sparse Trees by Keyword]]
+- [[#lesson-4-a-shell-block][Lesson 4: A Shell Block]]
+- [[#lesson-5-awk-over-a-table][Lesson 5: Awk over a Table]]
+- [[#lesson-6-jq-over-a-table][Lesson 6: Jq over a Table]]
+- [[#final-lesson-close-the-logbook][Final Lesson: Close the Logbook]]
+
+* Lesson 1: Moving with hydra-org
+Commands: =C-c h=, then =n= =p= =f= =b= =u= =TAB= =t= =q=
+
+=C-c h= starts the hydra.  While it is active, each of its keys is one
+command, and the hydra stays active, so you can press =f f f= instead of
+=C-c C-f C-c C-f C-c C-f=.  =n= / =p= go to the next / previous visible
+heading.  =f= / =b= go forward / back to a heading at the same level.
+=u= goes up to the parent.  =TAB= folds and unfolds, =t= changes the TODO
+state, and =q= (or any other key) leaves.
+
+*Exercise 1.*  Open the Star Catalogue below with =TAB TAB=, until you see
+all of its headings.  Put the cursor on the Deneb heading.  Press =C-c h=,
+then =b n n f=.  The letter of each heading you land on is in brackets.
+In order, the four letters spell the code word.  Then press =q=.
+
+Try =p= and =u= too.  They are not part of the code word.
+
+** The Star Catalogue
+*** Altair [Q]
+*** Capella [N]
+**** Capella's companion [O]
+*** Deneb [V]
+*** Electra [A]
+*** Fomalhaut [W]
+
+* Lesson 2: Your TODO Sequence
+Commands: =C-c C-t=, =S-RIGHT=, =S-LEFT=, =M-6 C-c C-t=, and =t= in =C-c h=
+
+=C-c C-t= moves a heading to the next state.  After CANCELED comes no
+state at all, and then TODO again.  =S-RIGHT= and =S-LEFT= go forward and
+back.  A number before =C-c C-t= jumps straight to that state, counting
+TODO as 1: =M-6 C-c C-t= is CANCELED.  (=C-u C-c C-t= also moves to the
+next state, and opens a buffer for a note about it, which =C-c C-c=
+saves into the entry.)
+
+*Exercise 2.*  Set the five headings of Tonight's Board as below, and
+use a different way each time:
+1. Align the finder scope: IN-PROGRESS, with =C-c C-t=.
+2. Recalibrate the clock drive: DELEGATED, with =S-RIGHT=.
+3. Photograph the Orion nebula: DONE, with =C-c h t=.
+4. Clean the mirror: TODO, with =S-LEFT=.
+5. Order a new eyepiece: CANCELED, with =M-6 C-c C-t=.
+
+Then run the block below with =C-c C-c=.  It reads the board, and when
+every state is right it prints the code word.
+
+#+NAME: board-check
+#+begin_src emacs-lisp
+(let ((want '(("Align the finder scope" . "IN-PROGRESS")
+              ("Recalibrate the clock drive" . "DELEGATED")
+              ("Photograph the Orion nebula" . "DONE")
+              ("Clean the mirror" . "TODO")
+              ("Order a new eyepiece" . "CANCELED")))
+      (wrong nil))
+  (save-excursion
+    (goto-char (point-min))
+    (re-search-forward "^\\*\\* Tonight's Board")
+    (org-map-entries
+     (lambda ()
+       (let ((want-state (cdr (assoc (org-get-heading t t t t) want))))
+         (unless (equal (org-get-todo-state) want-state)
+           (push (format "%s should be %s" (org-get-heading t t t t)
+                         (or want-state "no state"))
+                 wrong))))
+     nil 'tree))
+  (if wrong
+      (concat "Not yet: " (car (last wrong)))
+    (upcase (string-reverse "espilce"))))
+#+end_src
+
+** Tonight's Board
+*** TODO Align the finder scope
+*** IN-PROGRESS Recalibrate the clock drive
+*** NEEDS-REVIEW Photograph the Orion nebula
+*** DONE Clean the mirror
+*** TODO Order a new eyepiece
+
+* Lesson 3: Sparse Trees by Keyword
+Commands: =C-x n s=, =C-c / T=, =C-c C-c=, =C-x n w=
+
+A sparse tree folds everything except the headings that match, and
+highlights them.  =C-c / t= matches every open item.  =C-c / T= asks for
+one keyword (or several, as =KWD1|KWD2=).  It matches the keyword at the
+start of a heading only, never the same word in text.  =C-c C-c= clears
+the highlights.
+
+A sparse tree covers the whole buffer.  To search one subtree, narrow
+to it first with =C-x n s=.  =C-x n w= widens again.
+
+*Exercise 3.*  Put the cursor on the Night Log heading and narrow with
+=C-x n s=.  Show only its NEEDS-REVIEW items with =C-c / T NEEDS-REVIEW
+RET=.  The first letters of the headings left, top to bottom, spell the
+code word.  Then =C-c C-c= and =C-x n w=.
+
+** The Night Log
+*** DONE Set up the tripod
+*** NEEDS-REVIEW Bolide over the ridge
+*** TODO Log the humidity
+*** NEEDS-REVIEW Io's shadow on Jupiter
+*** CANCELED Meteor count (clouded out)
+*** NEEDS-REVIEW Nova candidate in Cygnus
+*** IN-PROGRESS Sketch the Moon's terminator
+The sketch goes to NEEDS-REVIEW when it is finished.
+*** NEEDS-REVIEW Aurora at 02:10
+*** Needs review: the dome motor
+*** DELEGATED Collimate the guide scope
+*** NEEDS-REVIEW Rings of Saturn edge-on
+*** TODO Back up the photos
+*** NEEDS-REVIEW Yellow glow on the horizon
+
+* Lesson 4: A Shell Block
+Commands: =C-c C-c=
+
+A =shell= block runs in your shell, in the folder of this file.
+=:results output= puts everything the block prints into the result.  A
+=:var= header becomes a shell variable.
+
+*Exercise 4.*  Run the block.  The code word is in the result.
+
+#+begin_src shell :results output :var word="hzoen"
+echo "$word" | tr 'a-z' 'n-za-m' | tr 'a-z' 'A-Z'
+#+end_src
+
+* Lesson 5: Awk over a Table
+Commands: =C-c C-c=, editing a header
+
+=:stdin NAME= sends a named table to awk, one row per line, with a tab
+between columns.  =:var limit=4= becomes =awk -v limit=4=.
+
+*Exercise 5.*  Run the block: it prints a letter for each star brighter
+than magnitude 4 (smaller numbers are brighter).  Only the stars
+brighter than magnitude 1.5 count.  Change =limit=4= to =limit=1.5= in
+the block's header and run it again.  That result is the code word.
+
+#+NAME: magnitudes
+| star     | magnitude | letter |
+|----------+-----------+--------|
+| Sirius   |     -1.46 | L      |
+| Polaris  |      1.98 | P      |
+| Arcturus |     -0.05 | U      |
+| Mizar    |      2.23 | T      |
+| Vega     |      0.03 | N      |
+| Altair   |      0.77 | A      |
+| Deneb    |      1.25 | R      |
+| Alcor    |      3.99 | S      |
+| Castor   |      1.58 | O      |
+
+#+begin_src awk :stdin magnitudes :var limit=4
+NR > 1 && $2 < limit { printf "%s", $3 }
+END { print "" }
+#+end_src
+
+* Lesson 6: Jq over a Table
+Commands: =C-c C-c=, editing a header
+
+jq comes from the jq-mode package in your config.  Given a table with
+=:stdin=, it turns the rows into a JSON array of objects, with the first
+row as the keys.  Printed strings keep their JSON quotes until you add
+=:cmd-line -r= to the header.
+
+*Exercise 6.*  Run the block: of the constellations you saw, it takes
+the first letter of each, in the order you saw them.  Then add
+=:cmd-line -r= to the header and run it again: the quotes go.
+
+#+NAME: sightings
+| name       | seen | time  |
+|------------+------+-------|
+| Orion      | yes  | 23:50 |
+| Cassiopeia | no   | 21:30 |
+| Lyra       | yes  | 21:40 |
+| Draco      | yes  | 23:20 |
+| Perseus    | no   | 22:30 |
+| Andromeda  | yes  | 21:05 |
+| Cygnus     | no   | 23:00 |
+| Eridanus   | yes  | 22:45 |
+| Bootes     | yes  | 22:10 |
+
+#+begin_src jq :stdin sightings
+map(select(.seen == "yes")) | sort_by(.time) | map(.name[0:1]) | join("")
+#+end_src
+
+* Final Lesson: Close the Logbook
+Commands: editing a =:var=, =C-c C-c=
+
+*Final Exercise.*  Take the first letter of each code word, Lessons 1
+to 6, in order.  Put that word between the quotes of =answer= in the
+header below, and run the block.
+
+#+NAME: logbook
+#+begin_src emacs-lisp :var answer=""
+(if (equal (md5 (upcase answer)) "f0fcd2bde58f4ae8d1dc5dec877ae246")
+    "Clear skies!  The logbook is complete."
+  "Clouds.  Check your code words.")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Read only when stuck.
+
+- Lesson 1: N (Capella), O (Capella's companion), V (Deneb),
+  A (Electra): NOVA.
+- Lesson 2: ECLIPSE.  =S-RIGHT= takes three presses from IN-PROGRESS
+  (NEEDS-REVIEW, DONE, DELEGATED), and =S-LEFT= three from DONE
+  (NEEDS-REVIEW, IN-PROGRESS, TODO).
+- Lesson 3: Bolide, Io's, Nova, Aurora, Rings, Yellow: BINARY.  "Needs
+  review: the dome motor" has no TODO keyword, so =C-c / T= skips it,
+  and so does the word in the Moon sketch's text.
+- Lesson 4: UMBRA (=tr 'a-z' 'n-za-m'= is ROT13).
+- Lesson 5: LPUTNARSO with limit 4, LUNAR with limit 1.5.
+- Lesson 6: "ALBEDO", then ALBEDO with =-r=.
+- Final: NEBULA.

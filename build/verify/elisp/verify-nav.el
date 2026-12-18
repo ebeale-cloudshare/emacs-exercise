@@ -12,7 +12,8 @@
     ("babel" . "org-babel-nav-exercise.org")
     ("dired-nav" . "dired-nav-exercise.txt")
     ("config-golf" . "config-golf.txt")
-    ("window-golf" . "window-golf.txt"))
+    ("window-golf" . "window-golf.txt")
+    ("org-workflow" . "org-workflow-exercise.org"))
   "Check name -> the exercise file it checks.")
 
 (defun verify-nav (name)

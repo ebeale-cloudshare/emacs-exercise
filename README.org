@@ -19,17 +19,18 @@ heading in the Org files).
 
 * The files
 
-| File                         | Kind        | Teaches                                             |
-|------------------------------+-------------+-----------------------------------------------------|
-| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                          |
-| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                          |
-| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks    |
-| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                      |
-| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands             |
-| =emacs-golf.txt=             | Golf        | Fast text editing                                   |
-| =dired-golf.txt=             | Golf        | Fast file management in Dired                       |
-| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless   |
-| =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore |
+| File                         | Kind        | Teaches                                                 |
+|------------------------------+-------------+---------------------------------------------------------|
+| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                              |
+| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                              |
+| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks        |
+| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                          |
+| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands                 |
+| =emacs-golf.txt=             | Golf        | Fast text editing                                       |
+| =dired-golf.txt=             | Golf        | Fast file management in Dired                           |
+| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless       |
+| =org-workflow-exercise.org=  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks |
+| =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore     |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
 then Org, Org Babel, Dired navigation, the regexp exercises, and finally
@@ -245,6 +246,14 @@ shows, not the sizes or where the cursor is.
   that isn't the hydra's does.
 - =M-x wgolf-quit= puts your own windows back.
 
+** Org workflow: =org-workflow-exercise.org=
+
+A code-word hunt like the other Org tutorials, about what your config
+adds to Org: the TODO sequence (TODO, IN-PROGRESS, NEEDS-REVIEW, then
+DONE, DELEGATED, CANCELED), =hydra-org= on =C-c h=, sparse trees, toc-org,
+and Babel blocks in shell, awk and jq.  Open it in Emacs with your config
+and start at "Read Me First".
+
 * The Dired sandbox
 
 Both Dired files work inside =dired-sandbox/=, created next to the
@@ -302,6 +311,7 @@ and exit non-zero on failure.
 | Text golf             | every solution reaches the target, and its key count equals the par                                        |
 | Dired golf            | the same, checked against each hole's target file list                                                     |
 | Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all |
+| Org workflow          | every lesson, with your config, by the keys each lesson names                                              |
 | Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                 |
 | Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows          |
 

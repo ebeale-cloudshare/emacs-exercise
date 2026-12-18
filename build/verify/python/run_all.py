@@ -25,6 +25,7 @@ STEPS = [
     ('dired-nav', ['run_elisp.py', 'dired-nav']),
     ('config-golf', ['run_elisp.py', 'config-golf']),
     ('window-golf', ['run_elisp.py', 'window-golf']),
+    ('org-workflow', ['run_elisp.py', 'org-workflow']),
     ('emacs-regexp', ['verify_regexp.py']),
     ('emacs-golf', ['verify_golf.py']),
     ('dired-golf', ['verify_dired_golf.py']),
