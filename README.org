@@ -17,24 +17,52 @@ Every file is self-contained, and every file has its answers or
 solutions at the end, after a spoiler warning (or in a folded =Answers=
 heading in the Org files).
 
+* TOC                                                               :TOC_2:
+- [[#the-files][The files]]
+- [[#requirements][Requirements]]
+- [[#loading-a-harness-or-helper][Loading a harness or helper]]
+- [[#navigation-tutorials][Navigation tutorials]]
+  - [[#info][Info]]
+  - [[#org][Org]]
+  - [[#org-babel][Org Babel]]
+  - [[#org-babel-tangling][Org Babel tangling]]
+  - [[#dired][Dired]]
+- [[#an-interactive-emacs-lisp-intro][An interactive Emacs Lisp Intro]]
+- [[#live-regexp-exercises][Live regexp exercises]]
+- [[#golf][Golf]]
+  - [[#text-golf][Text golf]]
+  - [[#dired-golf][Dired golf]]
+- [[#exercises-for-your-config][Exercises for your config]]
+  - [[#config-golf][Config golf]]
+  - [[#window-golf][Window golf]]
+  - [[#org-workflow][Org workflow]]
+  - [[#magit-tutorial][Magit tutorial]]
+  - [[#magit-golf][Magit golf]]
+  - [[#the-magit-sandbox][The Magit sandbox]]
+- [[#the-dired-sandbox][The Dired sandbox]]
+- [[#changing-the-info-tutorial][Changing the Info tutorial]]
+- [[#checking-the-exercises-after-a-change][Checking the exercises after a change]]
+  - [[#elisp-port][Elisp port]]
+  - [[#python-port][Python port]]
+
 * The files
 
-| File                         | Kind        | Teaches                                                             |
-|------------------------------+-------------+---------------------------------------------------------------------|
-| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                                          |
-| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                                          |
-| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks                    |
-| =org-babel-tangle-exercise/= | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs |
-| =elisp-intro-exercise/=      | Course      | The Emacs Lisp Intro, chapter by chapter, with checked exercises    |
-| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                                      |
-| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands                             |
-| =emacs-golf.txt=             | Golf        | Fast text editing                                                   |
-| =dired-golf.txt=             | Golf        | Fast file management in Dired                                       |
-| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless                   |
-| =org-workflow-exercise.org=  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks             |
-| =magit-nav-exercise.txt=     | Navigation  | Magit: status, staging lines, commit, log, blame, stash             |
-| =magit-golf.txt=             | Golf        | Fast git with Magit                                                 |
-| =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore                 |
+| File                       | Kind        | Teaches                                                             |
+|----------------------------+-------------+---------------------------------------------------------------------|
+| [[info:./info-nav-exercise.info][info-nav-exercise.info]]     | Navigation  | Moving around Info manuals                                          |
+| [[file:org-mode-nav-exercise.org][org-mode-nav-exercise.org]]  | Navigation  | Moving around Org outlines                                          |
+| [[file:org-babel-nav-exercise.org][org-babel-nav-exercise.org]] | Navigation  | Moving around, running and inspecting src blocks                    |
+| [[file:org-babel-tangle-exercise/][org-babel-tangle-exercise/]] | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs |
+| [[file:elisp-intro-exercise/][elisp-intro-exercise/]]      | Course      | The Emacs Lisp Intro, chapter by chapter, with checked exercises    |
+| [[file:dired-nav-exercise.txt][dired-nav-exercise.txt]]     | Navigation  | Moving around folders in Dired                                      |
+| [[file:emacs-regexp-exercise.txt][emacs-regexp-exercise.txt]]  | Live regexp | Emacs regexp syntax and regexp commands                             |
+| [[file:emacs-golf.txt][emacs-golf.txt]]             | Golf        | Fast text editing                                                   |
+| [[file:dired-golf.txt][dired-golf.txt]]             | Golf        | Fast file management in Dired                                       |
+| [[file:config-golf.txt][config-golf.txt]]            | Golf        | Using your own config: consult, embark, orderless                   |
+| [[file:org-workflow-exercise.org][org-workflow-exercise.org]]  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks             |
+| [[file:magit-nav-exercise.txt][magit-nav-exercise.txt]]     | Navigation  | Magit: status, staging lines, commit, log, blame, stash             |
+| [[file:magit-golf.txt][magit-golf.txt]]             | Golf        | Fast git with Magit                                                 |
+| [[file:window-golf.txt][window-golf.txt]]            | Golf        | Window layouts: hydra-window, ace-window, zygospore                 |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
 then Org, Org Babel, Org Babel tangling, Dired navigation, the regexp exercises, and finally
@@ -78,7 +106,9 @@ not change your configuration.
 
 * Navigation tutorials
 
-** Info: =info-nav-exercise.info=
+** Info
+
+[[info:./info-nav-exercise.info][info-nav-exercise.info]]
 
 Open it as an Info manual, not as a text file:
 
@@ -91,7 +121,9 @@ references, history (=l r L=), =g=, searching (=s=), the index (=i= and
 =,=) and more.  The code words spell the name of a secret node, which
 you open with =g=.  A =Cheat Sheet= node lists every key.
 
-** Org: =org-mode-nav-exercise.org=
+** Org
+
+[[file:org-mode-nav-exercise.org][org-mode-nav-exercise.org]]
 
 Open it normally (=C-x C-f=).  It starts folded.  Read =Briefing=,
 then work through Missions 1 to 9.  The places you explore are the Deck
@@ -106,7 +138,9 @@ headings further down:
 Mission 10 is a bonus on speed keys.  The final code word reveals a
 secret heading.
 
-** Org Babel: =org-babel-nav-exercise.org=
+** Org Babel
+
+[[file:org-babel-nav-exercise.org][org-babel-nav-exercise.org]]
 
 Open it normally.  Read =Read Me First=, then do Lessons 1 to 7.  Every
 source block is harmless Emacs Lisp.  Some code words only appear when
@@ -125,7 +159,9 @@ block tells you whether it is right.
 The file may be modified as you run blocks (results are added).  Use
 =M-x revert-buffer= before saving if you want to keep it pristine.
 
-** Org Babel tangling: =org-babel-tangle-exercise/=
+** Org Babel tangling
+
+[[file:org-babel-tangle-exercise/][org-babel-tangle-exercise/]]
 
 A folder.  Open =tangle-tutorial.org= in it, read =Read Me First= (and
 run its one setup block), then do Lessons 1 to 12.  Each lesson tangles
@@ -146,7 +182,29 @@ end deletes it.  Lessons 7 and 10 edit =tangle-tutorial.org= itself;
 =git checkout org-babel-tangle-exercise= undoes that.  It needs only
 Emacs and =sh=: it works in =emacs -Q= as well as with your config.
 
-* An interactive Emacs Lisp Intro: =elisp-intro-exercise/=
+** Dired
+
+[[file:dired-nav-exercise.txt][dired-nav-exercise.txt]]
+
+1. Load the helper (see the table above).
+2. =M-x dnav-start= builds a sandbox folder, =dired-sandbox/nav/=, next
+   to the exercise files and opens it in Dired.  Run it again at any
+   time to rebuild the sandbox from scratch.
+3. Keep the exercise file open in another window and follow Lessons 1
+   to 10:
+   - basics and jumping by name (=j=, =<=, =>=)
+   - =o= and =C-o=, and several folders in one buffer (=i=, =$=, =C-M-n=)
+   - sorting (=s=) and hidden files (=C-u s=)
+   - searching contents (=% g=, =M-}=, =A=) and =find-name-dired=
+   - =C-x C-j=, and marking and opening several files (=% m=, =F=)
+4. Check the final phrase with =M-x dnav-answer=.
+
+This tutorial uses your own Dired settings.  The lessons do not depend
+on exact line positions.
+
+* An interactive Emacs Lisp Intro
+
+[[file:elisp-intro-exercise/][elisp-intro-exercise/]]
 
 A companion to the manual that ships with Emacs, /An Introduction to
 Programming in Emacs Lisp/ (=C-h i m Emacs Lisp Intro RET=).  Start at
@@ -171,25 +229,9 @@ git ignores; =M-x ei-forget-progress= clears it, and
 It works in =emacs -Q= as well as with your config, and never touches
 your init files: the init-file chapter uses temporary files and keymaps.
 
-** Dired: =dired-nav-exercise.txt=
+* Live regexp exercises
 
-1. Load the helper (see the table above).
-2. =M-x dnav-start= builds a sandbox folder, =dired-sandbox/nav/=, next
-   to the exercise files and opens it in Dired.  Run it again at any
-   time to rebuild the sandbox from scratch.
-3. Keep the exercise file open in another window and follow Lessons 1
-   to 10:
-   - basics and jumping by name (=j=, =<=, =>=)
-   - =o= and =C-o=, and several folders in one buffer (=i=, =$=, =C-M-n=)
-   - sorting (=s=) and hidden files (=C-u s=)
-   - searching contents (=% g=, =M-}=, =A=) and =find-name-dired=
-   - =C-x C-j=, and marking and opening several files (=% m=, =F=)
-4. Check the final phrase with =M-x dnav-answer=.
-
-This tutorial uses your own Dired settings.  The lessons do not depend
-on exact line positions.
-
-* Live regexp exercises: =emacs-regexp-exercise.txt=
+[[file:emacs-regexp-exercise.txt][emacs-regexp-exercise.txt]]
 
 1. Load the helper (see the table above).
 2. =M-x regex-ex RET 4 RET= goes to exercise 4 and *narrows* the buffer
@@ -222,7 +264,9 @@ text counts per character).  The harness counts keys from Emacs's own
 record of your input (=C-h l=).  It works in graphical and terminal
 Emacs, and keys replayed by a keyboard macro do not count.
 
-** Text golf: =emacs-golf.txt=
+** Text golf
+
+[[file:emacs-golf.txt][emacs-golf.txt]]
 
 1. Load the harness (see the table above).
 2. =M-x golf-hole RET 1 RET= opens a buffer with the START text.  The
@@ -237,7 +281,9 @@ with counters.  Scores assume stock bindings.  A completion package
 (Vertico, Ivy and so on) can change the score of hole 20.  If your
 desktop takes =M-SPC= (GNOME does), press =ESC SPC= instead.
 
-** Dired golf: =dired-golf.txt=
+** Dired golf
+
+[[file:dired-golf.txt][dired-golf.txt]]
 
 1. Load the harness (see the table above).
 2. =M-x dgolf-hole RET 1 RET= creates =dired-sandbox/hole-01/= with the
@@ -273,7 +319,9 @@ your normal Emacs with your config loaded, not =emacs -Q=.  They name
 your bindings: if you change one in =config.org=, the checks in
 =build/verify/= fail, which tells you an exercise needs updating.
 
-** Config golf: =config-golf.txt=
+** Config golf
+
+[[file:config-golf.txt][config-golf.txt]]
 
 Seven holes, each cheapest with consult, embark, orderless or vertico.
 It plays like text golf, with these differences:
@@ -287,7 +335,9 @@ It plays like text golf, with these differences:
 - Pars assume an empty =M-x= history.  Your =savehist= puts commands
   you have run before at the top, so replays can come in cheaper.
 
-** Window golf: =window-golf.txt=
+** Window golf
+
+[[file:window-golf.txt][window-golf.txt]]
 
 Seven holes where you rearrange the windows of the frame.  Only the
 layout counts: how the frame is split and which buffer each window
@@ -299,7 +349,9 @@ shows, not the sizes or where the cursor is.
   that isn't the hydra's does.
 - =M-x wgolf-quit= puts your own windows back.
 
-** Org workflow: =org-workflow-exercise.org=
+** Org workflow
+
+[[file:org-workflow-exercise.org][org-workflow-exercise.org]]
 
 A code-word hunt like the other Org tutorials, about what your config
 adds to Org: the TODO sequence (TODO, IN-PROGRESS, NEEDS-REVIEW, then
@@ -307,7 +359,9 @@ DONE, DELEGATED, CANCELED), =hydra-org= on =C-c h=, sparse trees, toc-org,
 and Babel blocks in shell, awk and jq.  Open it in Emacs with your config
 and start at "Read Me First".
 
-** Magit tutorial: =magit-nav-exercise.txt=
+** Magit tutorial
+
+[[file:magit-nav-exercise.txt][magit-nav-exercise.txt]]
 
 A code-word hunt through a small git repository, like the Dired
 tutorial.  Load the helper (=M-> C-r END-OF-HELPER RET C-x C-e=), then
@@ -317,7 +371,9 @@ hunks and single lines, committing, the log, blame and stashes.
 =M-x mnav-check= checks the staging and commit lessons, and
 =M-x mnav-answer= the final word.
 
-** Magit golf: =magit-golf.txt=
+** Magit golf
+
+[[file:magit-golf.txt][magit-golf.txt]]
 
 Seven holes, each a repository to bring from START to TARGET.
 =M-x mgolf-hole= builds =magit-sandbox/hole-NN/= and opens its status
@@ -419,7 +475,9 @@ blame lessons.
 The navigation and config checks are Elisp files (=build/verify/elisp/check-*.el=)
 that both ports run, each in its own batch Emacs.
 
-** Elisp port: =build/verify/elisp/=
+** Elisp port
+
+[[file:build/verify/elisp/][build/verify/elisp/]]
 
 Needs only Emacs.  Run from the project root:
 
@@ -438,7 +496,9 @@ The Emacs being tested is the one running =run.el=.  Set =EMACS= to
 test a different one.  The Info build check uses =build-info.el=; the
 Python port's uses =build-info.py=.
 
-** Python port: =build/verify/python/=
+** Python port
+
+[[file:build/verify/python/][build/verify/python/]]
 
 Needs Python 3.  =run_all.py= runs everything (=--no-pty= skips the
 terminal test, which needs Linux or macOS).  Each script also runs on
