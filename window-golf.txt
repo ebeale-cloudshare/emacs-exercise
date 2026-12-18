@@ -1,0 +1,355 @@
+                    W I N D O W   G O L F
+                    =====================
+
+  Rearrange the windows of a frame into the TARGET layout in as few
+  keystrokes as you can.  The tools are in ~/.emacs.d/config.org:
+
+    C-c w     hydra-window.  Its keys repeat without the prefix:
+              h j k l move, H J K L resize, 2 3 split, 0 delete,
+              1 toggle the other windows, = balance, s swap,
+              t transpose, u / r winner undo / redo, o ace-window.
+              Any other key leaves the hydra (and still does its job).
+    C-x o     ace-window: with three or more windows, it labels them
+              (a s d f j k l ;) and you press a label.  C-u C-x o
+              swaps with the labelled window; C-u C-u C-x o deletes it.
+    C-x 1     zygospore: delete the other windows, and press it again
+              to bring them back.
+
+  ----------------------------------------------------------------------
+  SCORING RULES
+  ----------------------------------------------------------------------
+  * Each key press counts as 1, as in emacs-golf.txt.
+  * Only the layout counts: how the frame is split, and which buffer
+    each window shows.  Sizes and the cursor do not count.
+  * Play in your normal Emacs, with your config loaded.
+
+  ----------------------------------------------------------------------
+  HOW TO PLAY
+  ----------------------------------------------------------------------
+    1. Load the harness:  M-> C-r END-OF-HARNESS RET C-x C-e
+    2. Start a hole:      M-x wgolf-hole RET 1 RET
+       The harness saves your windows, then lays out the START with
+       buffers *wg-A*, *wg-B*, ...  Each buffer shows the hole and its
+       TARGET, so you can see what to aim for from any window.
+    3. Rearrange until the layout matches the TARGET.
+    4. Press C-c C-x to check.
+    5. M-x wgolf-hole again to retry.  M-x wgolf-quit puts your own
+       windows back.
+
+  Reading a layout: each box is a window, and the letter is the buffer
+  it shows (A for *wg-A*).  * marks the window that has the cursor at
+  the start.  Below the drawings, the harness's own notation:
+  (h X Y) is X left of Y, (v X Y) is X above Y.
+
+
+==[ HOLE 01: Back to the Grid ]==  Par: 2
+The hole starts zoomed in on A: someone pressed C-x 1.  Bring the
+other windows back.
+  START (zoomed)       TARGET
+  +-----------+        +-----+-----+
+  |           |        |  A  |     |
+  |    *A     |        +-----+  B  |
+  |           |        |  C  |     |
+  +-----------+        +-----+-----+
+--- START ---
+(h (v *A C) B) zoomed
+--- TARGET ---
+(h (v A C) B)
+--- END ---
+
+
+==[ HOLE 02: Quad ]==  Par: 6
+Four windows on A, two by two.
+  START                TARGET
+  +-----------+        +-----+-----+
+  |           |        |  A  |  A  |
+  |    *A     |        +-----+-----+
+  |           |        |  A  |  A  |
+  +-----------+        +-----+-----+
+--- START ---
+*A
+--- TARGET ---
+(h (v A A) (v A A))
+--- END ---
+
+
+==[ HOLE 03: Drop the Middle ]==  Par: 4
+Close the middle window.
+  START                TARGET
+  +---+---+---+        +-----+-----+
+  |*A | B | C |        |  A  |  C  |
+  +---+---+---+        +-----+-----+
+--- START ---
+(h *A B C)
+--- TARGET ---
+(h A C)
+--- END ---
+
+
+==[ HOLE 04: Sideways ]==  Par: 3
+Turn the layout on its side.
+  START                TARGET
+  +-----+-----+        +-----------+
+  |     |  B  |        |     A     |
+  | *A  +-----+        +-----+-----+
+  |     |  C  |        |  B  |  C  |
+  +-----+-----+        +-----+-----+
+--- START ---
+(h *A (v B C))
+--- TARGET ---
+(v A (h B C))
+--- END ---
+
+
+==[ HOLE 05: Swap ]==  Par: 3
+Swap the two windows.
+  START                TARGET
+  +-----+-----+        +-----+-----+
+  | *A  |  B  |        |  B  |  A  |
+  +-----+-----+        +-----+-----+
+--- START ---
+(h *A B)
+--- TARGET ---
+(h B A)
+--- END ---
+
+
+==[ HOLE 06: Corner Office ]==  Par: 5
+Keep only the bottom-right window.
+  START                TARGET
+  +-----+-----+        +-----------+
+  | *A  |  B  |        |           |
+  +-----+-----+        |     D     |
+  |  C  |  D  |        |           |
+  +-----+-----+        +-----------+
+--- START ---
+(v (h *A B) (h C D))
+--- TARGET ---
+D
+--- END ---
+
+
+==[ HOLE 07: Mirror ]==  Par: 4
+Split the right-hand window in two.
+  START                TARGET
+  +-----+-----+        +-----+-----+
+  |     |     |        |     |  B  |
+  | *A  |  B  |        |  A  +-----+
+  |     |     |        |     |  B  |
+  +-----+-----+        +-----+-----+
+--- START ---
+(h *A B)
+--- TARGET ---
+(h A (v B B))
+--- END ---
+
+
+
+(progn
+  (defvar wgolf-file nil)
+  (setq wgolf-file (or buffer-file-name wgolf-file))
+  (defvar wgolf-current nil)
+  (defvar wgolf-check-keys 0)
+  (defvar wgolf--saved-windows nil)
+  (defun wgolf--read-hole (n)
+    (with-temp-buffer
+      (insert-file-contents wgolf-file)
+      (goto-char (point-min))
+      (unless (re-search-forward
+               (format "^==\\[ HOLE %02d: \\(.*?\\) \\]== +Par: +\\([0-9]+\\)" n)
+               nil t)
+        (user-error "No hole %d in %s" n wgolf-file))
+      (let ((title (match-string 1))
+            (par (string-to-number (match-string 2)))
+            (text-beg (line-beginning-position))
+            text start)
+        (re-search-forward "^--- START ---\n")
+        (setq text (buffer-substring-no-properties text-beg (match-beginning 0)))
+        (setq start (buffer-substring-no-properties
+                     (point) (line-end-position)))
+        (re-search-forward "^--- TARGET ---\n")
+        (list n title par start
+              (buffer-substring-no-properties (point) (line-end-position))
+              text))))
+  (defun wgolf--buffer (letter text)
+    (let ((buf (get-buffer-create (format "*wg-%s*" letter))))
+      (with-current-buffer buf
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (insert (format "\n   %s\n\n" letter) text)
+          (goto-char (point-min))
+          (setq buffer-read-only t)))
+      buf))
+  (defun wgolf--build (spec win text)
+    "Lay out SPEC in WIN.  Return the window marked with *, if any."
+    (if (symbolp spec)
+        (let* ((name (symbol-name spec))
+               (selected (string-prefix-p "*" name)))
+          (set-window-buffer win (wgolf--buffer (if selected (substring name 1) name) text))
+          (and selected win))
+      (let ((wins (list win)) (w win) found)
+        (dotimes (_ (1- (length (cdr spec))))
+          (setq w (split-window w nil (if (eq (car spec) (quote h)) (quote right) (quote below))))
+          (setq wins (append wins (list w))))
+        (let ((kids (cdr spec)))
+          (dolist (w wins)
+            (let ((sel (wgolf--build (car kids) w text)))
+              (when sel (setq found sel)))
+            (setq kids (cdr kids))))
+        found)))
+  (defun wgolf--layout (&optional w)
+    "The frame's layout in the harness's notation, without the *.
+Hydra's hint window (buffer \" *LV*\") does not count."
+    (let ((w (or w (frame-root-window))))
+      (when (and (not (window-live-p w))
+                 (= (window-child-count w) 2)
+                 (window-live-p (window-last-child w))
+                 (equal (buffer-name (window-buffer (window-last-child w))) " *LV*"))
+        (setq w (window-child w)))
+      (if (window-live-p w)
+          (let ((name (buffer-name (window-buffer w))))
+            (if (string-match "\\`\\*wg-\\(.+\\)\\*\\'" name) (match-string 1 name) name))
+        (let ((kids nil) (c (window-child w)))
+          (while c (push (wgolf--layout c) kids) (setq c (window-next-sibling c)))
+          (format "(%s %s)" (if (window-combined-p (window-child w)) "v" "h")
+                  (mapconcat (function identity) (nreverse kids) " "))))))
+  (define-minor-mode wgolf-mode
+    "Global minor mode while playing window golf.  C-c C-x checks."
+    :global t
+    :lighter " WGolf"
+    :keymap (list (cons (kbd "C-c C-x") (quote wgolf-check))))
+  (defun wgolf-hole (n)
+    "Start window golf hole N."
+    (interactive "nHole number: ")
+    (let* ((hole (wgolf--read-hole n))
+           (start (read-from-string (nth 3 hole)))
+           (layout (car start))
+           (zoomed (string-match-p "zoomed" (substring (nth 3 hole) (cdr start)))))
+      (unless wgolf--saved-windows
+        (setq wgolf--saved-windows (current-window-configuration)))
+      (delete-other-windows)
+      (let ((sel (wgolf--build layout (selected-window) (nth 5 hole))))
+        (balance-windows)
+        (when sel (select-window sel)))
+      (when zoomed
+        (unless (fboundp (quote zygospore-toggle-delete-other-windows))
+          (user-error "This hole needs zygospore (see ~/.emacs.d/config.org)"))
+        (zygospore-toggle-delete-other-windows))
+      (wgolf-mode 1)
+      (setq wgolf-current hole
+            wgolf-check-keys 0)
+      (clear-this-command-keys)
+      (message "Hole %d: %s.  Par %d.  Go!  (C-c C-x to check)"
+               n (nth 1 hole) (nth 2 hole))))
+  (defun wgolf-check ()
+    "Check the frame's layout against the hole's target."
+    (interactive)
+    (unless wgolf-current (user-error "No window golf hole in play.  Use M-x wgolf-hole"))
+    (setq wgolf-check-keys
+          (+ wgolf-check-keys (length (this-command-keys-vector))))
+    (let* ((events (recent-keys))
+           (keys (- (wgolf--count-keys events) wgolf-check-keys))
+           (par (nth 2 wgolf-current))
+           (n (nth 0 wgolf-current))
+           (have (wgolf--layout)))
+      (if (not (string= have (nth 4 wgolf-current)))
+          (message "Hole %d: not a match yet: %s (%d keys so far).  Keep going."
+                   n have keys)
+        (message "Hole %d SOLVED in %d keystrokes.  Par %d.  %s"
+                 n keys par
+                 (cond ((< keys par) "Under par!  Brilliant.")
+                       ((= keys par) "Par.  Well played.")
+                       ((<= keys (+ par 2)) "Close.  Try again?")
+                       (t "Solved.  Now find a shorter way."))))
+      (when (>= (length events) (lossage-size))
+        (message "More than %d keys: the count is only a minimum.  M-x wgolf-hole to retry."
+                 (lossage-size)))))
+  (defun wgolf--count-keys (events)
+    (let ((n 0) (i 0) (len (length events)) (tty (not (display-graphic-p))))
+      (while (< i len)
+        (let ((e (aref events i)))
+          (setq n (1+ n) i (1+ i))
+          (when (and tty (eq e 27) (< i len))
+            (let ((nx (aref events i)))
+              (cond ((eq nx 79) (setq i (min len (+ i 2))))
+                    ((eq nx 91)
+                     (setq i (1+ i))
+                     (while (and (< i len)
+                                 (not (and (integerp (aref events i))
+                                           (<= 64 (aref events i) 126))))
+                       (setq i (1+ i)))
+                     (setq i (1+ i)))
+                    (t (setq i (1+ i))))))))
+      n))
+  (defun wgolf-quit ()
+    "Stop playing window golf and put your windows back."
+    (interactive)
+    (wgolf-mode -1)
+    (setq wgolf-current nil)
+    (when wgolf--saved-windows
+      (set-window-configuration wgolf--saved-windows)
+      (setq wgolf--saved-windows nil))
+    (dolist (b (buffer-list))
+      (when (string-match-p "\\`\\*wg-.+\\*\\'" (buffer-name b))
+        (kill-buffer b)))
+    (message "Window golf over.  Your windows are back."))
+  (message "Window golf harness loaded from %s.  M-x wgolf-hole to play." wgolf-file))
+END-OF-HARNESS
+
+
+SPOILERS BELOW.  Scroll down only when you want to see the solutions.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+SOLUTIONS
+=========
+Each line gives the hole, the key count in brackets, and the keys.
+
+HOLE 01 [2]  C-x 1
+             zygospore remembers the layout it zoomed out of, and the
+             same key brings it back.  (So does winner-undo, C-c w u,
+             when the zoom was the last change.)
+
+HOLE 02 [6]  C-c w 3 2 l 2
+             Inside the hydra each command is one key: 3 splits A
+             side by side, 2 splits the left half, l moves right, 2
+             splits the right half.  C-c C-x then leaves the hydra and
+             checks.  Without the hydra, C-x 3 C-x 2 and a move to the
+             right-hand window already cost 6 or more.
+
+HOLE 03 [4]  C-c w l 0
+             l moves to B (windmove), 0 deletes it.
+             C-u C-u C-x o s (ace-window delete) scores 5.
+
+HOLE 04 [3]  C-c w t
+             transpose-frame swaps rows and columns at every level of
+             the layout.  Plain Emacs 30 has no key for this.
+
+HOLE 05 [3]  C-c w s
+             ace-swap-window.  With only two windows it swaps at once,
+             without asking for a label.  C-u C-x o also scores 3.
+
+HOLE 06 [5]  C-c w j l 1
+             Down, right, then 1 (zygospore) deletes the other windows.
+             Also 5: C-x o f (f is D's label) C-x 1.
+
+HOLE 07 [4]  C-c w l 2
+             Also 4: C-x o C-x 2.  With two windows, ace-window just
+             moves to the other one, like plain other-window.

@@ -63,10 +63,11 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
     ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
     ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
     ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
+    ("window-golf" "window golf holes, with your config" ,(lambda (_) (verify-nav "window-golf")))
     ("regexp" "regexp solutions [EXERCISE ...]" ,#'verify-regexp)
     ("golf" "text golf holes [HOLE ...]" ,#'verify-golf)
     ("dired-golf" "Dired golf holes [HOLE ...]" ,#'verify-dired-golf)
-    ("pty" "terminal key counting [golf] [dired-golf] [config-golf]" ,#'verify-pty))
+    ("pty" "terminal key counting [golf] [dired-golf] [config-golf] [window-golf]" ,#'verify-pty))
   "Each step: (NAME DESCRIPTION FUNCTION).  FUNCTION takes the extra
 command-line arguments and returns t on success.")
 

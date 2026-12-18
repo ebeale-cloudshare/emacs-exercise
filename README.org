@@ -19,16 +19,17 @@ heading in the Org files).
 
 * The files
 
-| File                         | Kind        | Teaches                                           |
-|------------------------------+-------------+---------------------------------------------------|
-| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                        |
-| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                        |
-| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks  |
-| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                    |
-| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands           |
-| =emacs-golf.txt=             | Golf        | Fast text editing                                 |
-| =dired-golf.txt=             | Golf        | Fast file management in Dired                     |
-| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless |
+| File                         | Kind        | Teaches                                             |
+|------------------------------+-------------+-----------------------------------------------------|
+| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                          |
+| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                          |
+| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks    |
+| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                      |
+| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands             |
+| =emacs-golf.txt=             | Golf        | Fast text editing                                   |
+| =dired-golf.txt=             | Golf        | Fast file management in Dired                       |
+| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless   |
+| =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
 then Org, Org Babel, Dired navigation, the regexp exercises, and finally
@@ -232,6 +233,18 @@ It plays like text golf, with these differences:
 - Pars assume an empty =M-x= history.  Your =savehist= puts commands
   you have run before at the top, so replays can come in cheaper.
 
+** Window golf: =window-golf.txt=
+
+Seven holes where you rearrange the windows of the frame.  Only the
+layout counts: how the frame is split and which buffer each window
+shows, not the sizes or where the cursor is.
+- =M-x wgolf-hole= saves your windows, then lays out the START with
+  buffers =*wg-A*=, =*wg-B*= and so on.  Each of them shows the hole,
+  so the TARGET is always in view.
+- =C-c C-x= checks.  It also leaves =hydra-window= (=C-c w=), as any key
+  that isn't the hydra's does.
+- =M-x wgolf-quit= puts your own windows back.
+
 * The Dired sandbox
 
 Both Dired files work inside =dired-sandbox/=, created next to the
@@ -278,18 +291,19 @@ Both work on copies in a temporary folder, so they never touch the
 project or create a =dired-sandbox/= in it.  They print =BAD= lines
 and exit non-zero on failure.
 
-| Check                 | What it checks                                                                                    |
-|-----------------------+---------------------------------------------------------------------------------------------------|
-| Info build            | the builder still produces the committed =.info= file                                             |
-| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves            |
-| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                      |
-| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                              |
-| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                  |
-| Regexp solutions      | every solution gives the expected text or count                                                   |
-| Text golf             | every solution reaches the target, and its key count equals the par                               |
-| Dired golf            | the same, checked against each hole's target file list                                            |
-| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config        |
-| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows |
+| Check                 | What it checks                                                                                             |
+|-----------------------+------------------------------------------------------------------------------------------------------------|
+| Info build            | the builder still produces the committed =.info= file                                                      |
+| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                     |
+| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                               |
+| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                       |
+| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                           |
+| Regexp solutions      | every solution gives the expected text or count                                                            |
+| Text golf             | every solution reaches the target, and its key count equals the par                                        |
+| Dired golf            | the same, checked against each hole's target file list                                                     |
+| Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all |
+| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                 |
+| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows          |
 
 The config checks load the sections of =~/.emacs.d/config.org= that the
 exercises use, with the packages elpaca built, and nothing else of

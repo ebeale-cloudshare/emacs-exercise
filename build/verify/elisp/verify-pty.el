@@ -122,38 +122,66 @@ picks a stale candidate."
                           "Finish editing first"
                           "Hole 12 SOLVED in 7 keystrokes.  Par 7."))))
 
-(defun verify-pty--config-golf ()
-  "Play the config golf holes a terminal can send, with your config loaded."
+(defun verify-pty--with-config (name file start-command holes wanted)
+  "Play HOLES of FILE in `emacs -nw' with your config loaded.
+HOLES is a list of (NUMBER . KEYS); START-COMMAND starts a hole, and
+C-c C-x checks it.  Expect each string of WANTED in *Messages*."
   (if (not (config-env-available-p))
-      (verify-out "SKIP config-golf: no %s or %s\n" config-env-file config-env-packages)
+      (verify-out "SKIP %s: no %s or %s\n" name config-env-file config-env-packages)
     (let ((e verify-pty--esc) msgs)
-      (verify-with-copy (work "config-golf.txt")
+      (verify-with-copy (work file)
         (let ((p (verify-pty--start
                   work (list "-l" (expand-file-name "config-env.el" verify-dir)
                              "--eval" "(config-env-load)"))))
           (verify-pty--send p verify-pty--load 1.5)
-          (dolist (hole '(("1" . "\ex,dtw\r")
-                          ("2" . "\C-n\C-n\C-e\eyba\r")
-                          ("3" . "\eslc !h\r\C-a\C-k\C-k")
-                          ("7" . "\eslpa\C-c\C-oe\e%ou\ro\r!")))
-            (verify-pty--send p (concat e "xcgolf-hole\r" (car hole) "\r") 1.5)
+          (dolist (hole holes)
+            (verify-pty--send p (concat e "x" start-command "\r" (car hole) "\r") 1.5)
             (verify-pty--send p (cdr hole) 2)
             (verify-pty--send p "\C-c\C-x" 1))                 ; C-c C-x
           (setq msgs (verify-pty--messages p (concat work ".messages")))))
-      (verify-pty--expect "config-golf" msgs
-                          '("Hole 1 SOLVED in 6 keystrokes.  Par 6."
-                            "Hole 2 SOLVED in 7 keystrokes.  Par 7."
-                            "Hole 3 SOLVED in 10 keystrokes.  Par 10."
-                            "Hole 7 SOLVED in 14 keystrokes.  Par 14.")))))
+      (verify-pty--expect name msgs wanted))))
+
+(defun verify-pty--config-golf ()
+  "Play the config golf holes a terminal can send, with your config loaded."
+  (verify-pty--with-config
+   "config-golf" "config-golf.txt" "cgolf-hole"
+   '(("1" . "\ex,dtw\r")
+     ("2" . "\C-n\C-n\C-e\eyba\r")
+     ("3" . "\eslc !h\r\C-a\C-k\C-k")
+     ("7" . "\eslpa\C-c\C-oe\e%ou\ro\r!"))
+   '("Hole 1 SOLVED in 6 keystrokes.  Par 6."
+     "Hole 2 SOLVED in 7 keystrokes.  Par 7."
+     "Hole 3 SOLVED in 10 keystrokes.  Par 10."
+     "Hole 7 SOLVED in 14 keystrokes.  Par 14.")))
+
+(defun verify-pty--window-golf ()
+  "Play every window golf hole, with your config loaded."
+  (verify-pty--with-config
+   "window-golf" "window-golf.txt" "wgolf-hole"
+   '(("1" . "\C-x1")
+     ("2" . "\C-cw32l2")
+     ("3" . "\C-cwl0")
+     ("4" . "\C-cwt")
+     ("5" . "\C-cws")
+     ("6" . "\C-cwjl1")
+     ("7" . "\C-xo\C-x2"))                ; ace-window, two windows
+   '("Hole 1 SOLVED in 2 keystrokes.  Par 2."
+     "Hole 2 SOLVED in 6 keystrokes.  Par 6."
+     "Hole 3 SOLVED in 4 keystrokes.  Par 4."
+     "Hole 4 SOLVED in 3 keystrokes.  Par 3."
+     "Hole 5 SOLVED in 3 keystrokes.  Par 3."
+     "Hole 6 SOLVED in 5 keystrokes.  Par 5."
+     "Hole 7 SOLVED in 4 keystrokes.  Par 4.")))
 
 (defun verify-pty (&optional which)
   "Run the terminal tests named in WHICH; default all.
-Names: \"golf\", \"dired-golf\", \"config-golf\"."
-  (let ((which (or which '("golf" "dired-golf" "config-golf"))))
+Names: \"golf\", \"dired-golf\", \"config-golf\", \"window-golf\"."
+  (let ((which (or which '("golf" "dired-golf" "config-golf" "window-golf"))))
     (verify-with-report "pty-harness"
       (when (member "golf" which) (verify-pty--golf))
       (when (member "dired-golf" which) (verify-pty--dired-golf))
-      (when (member "config-golf" which) (verify-pty--config-golf)))))
+      (when (member "config-golf" which) (verify-pty--config-golf))
+      (when (member "window-golf" which) (verify-pty--window-golf)))))
 
 (provide 'verify-pty)
 ;;; verify-pty.el ends here

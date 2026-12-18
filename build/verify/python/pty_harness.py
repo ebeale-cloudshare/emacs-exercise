@@ -10,7 +10,7 @@ Lisp error was signalled after a check.
 
 Linux/macOS only (needs the pty module).
 
-Usage: pty_harness.py [golf] [dired-golf] [config-golf]   (default: all)
+Usage: pty_harness.py [golf] [dired-golf] [config-golf] [window-golf]   (default: all)
 """
 
 import os
@@ -135,29 +135,58 @@ def config_available():
     return os.path.isfile(cfg) and os.path.isdir(pkgs)
 
 
-def config_golf(rep):
+def with_config(rep, name, file, start_command, holes, wanted):
+    """Play HOLES, a list of (number, keys), of FILE in emacs -nw with
+    your config loaded; check each with C-c C-x; expect WANTED."""
     if not config_available():
-        print('SKIP config-golf: no config.org or elpaca builds dir')
+        print(f'SKIP {name}: no config.org or elpaca builds dir')
         return
-    work = scratch_copy('config-golf.txt')
+    work = scratch_copy(file)
     try:
         t = Term(work, ['-l', os.path.join(ELISP, 'config-env.el'), '--eval', '(config-env-load)'])
         t.send(LOAD, 1.5)
-        for n, keys in (('1', ESC + b'x,dtw\r'),
-                        ('2', b'\x0e\x0e\x05' + ESC + b'yba\r'),          # C-n C-n C-e M-y ba RET
-                        ('3', ESC + b'slc !h\r\x01\x0b\x0b'),            # M-s l c !h RET C-a C-k C-k
-                        ('7', ESC + b'slpa\x03\x0fe' + ESC + b'%ou\ro\r!')):  # ... C-c C-o e M-% ...
-            t.send(ESC + b'xcgolf-hole\r' + n.encode() + b'\r', 1.5)
+        for n, keys in holes:
+            t.send(ESC + b'x' + start_command + b'\r' + n.encode() + b'\r', 1.5)
             t.send(keys, 2)
             t.send(b'\x03\x18', 1)                                   # C-c C-x
         msgs = t.messages(work + '.messages')
     finally:
         cleanup(work)
-    expect(rep, 'config-golf', msgs, [
+    expect(rep, name, msgs, wanted)
+
+
+def config_golf(rep):
+    with_config(rep, 'config-golf', 'config-golf.txt', b'cgolf-hole', [
+        ('1', ESC + b'x,dtw\r'),
+        ('2', b'\x0e\x0e\x05' + ESC + b'yba\r'),                  # C-n C-n C-e M-y ba RET
+        ('3', ESC + b'slc !h\r\x01\x0b\x0b'),                    # M-s l c !h RET C-a C-k C-k
+        ('7', ESC + b'slpa\x03\x0fe' + ESC + b'%ou\ro\r!'),        # ... C-c C-o e M-% ...
+    ], [
         'Hole 1 SOLVED in 6 keystrokes.  Par 6.',
         'Hole 2 SOLVED in 7 keystrokes.  Par 7.',
         'Hole 3 SOLVED in 10 keystrokes.  Par 10.',
         'Hole 7 SOLVED in 14 keystrokes.  Par 14.',
+    ])
+
+
+def window_golf(rep):
+    C_X, C_C = b'\x18', b'\x03'
+    with_config(rep, 'window-golf', 'window-golf.txt', b'wgolf-hole', [
+        ('1', C_X + b'1'),
+        ('2', C_C + b'w32l2'),
+        ('3', C_C + b'wl0'),
+        ('4', C_C + b'wt'),
+        ('5', C_C + b'ws'),
+        ('6', C_C + b'wjl1'),
+        ('7', C_X + b'o' + C_X + b'2'),                            # ace-window, two windows
+    ], [
+        'Hole 1 SOLVED in 2 keystrokes.  Par 2.',
+        'Hole 2 SOLVED in 6 keystrokes.  Par 6.',
+        'Hole 3 SOLVED in 4 keystrokes.  Par 4.',
+        'Hole 4 SOLVED in 3 keystrokes.  Par 3.',
+        'Hole 5 SOLVED in 3 keystrokes.  Par 3.',
+        'Hole 6 SOLVED in 5 keystrokes.  Par 5.',
+        'Hole 7 SOLVED in 4 keystrokes.  Par 4.',
     ])
 
 
@@ -179,8 +208,10 @@ def main(which):
         dired_golf(rep)
     if 'config-golf' in which:
         config_golf(rep)
+    if 'window-golf' in which:
+        window_golf(rep)
     return rep.finish()
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf', 'config-golf']))
+    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf', 'config-golf', 'window-golf']))
