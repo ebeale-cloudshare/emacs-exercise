@@ -265,6 +265,8 @@ Rick Roe
 ==[ HOLE 20: Alphabetize ]==  Par: 8
 Hint: many region commands still work when the mark is set but the
 region is not highlighted.
+Par assumes emacs -Q's completion.  With Vertico + Orderless the
+solution's note gives a different route (and par still holds).
 --- START ---
 pear
 apple
@@ -527,4 +529,12 @@ HOLE 20 [8]  M-> M-x sor-l RET
                 sort-lines (sor*-l*), and RET completes a unique
                 match.  If you use a completion package such as
                 Vertico or Ivy, this part may score differently.
+             With Vertico + Orderless (as in ~/.emacs.d/config.org),
+             "sor-l" matches nothing, because Orderless matches
+             components as substrings.  Instead, RET runs the top
+             candidate, and "rt-l" puts sort-lines on top:
+                 M-> M-x rt-l RET        7 keys, one under par
+             The order depends on which packages are loaded and on
+             your M-x history (savehist puts recent commands first),
+             so after you have run sort-lines once, even "rt" may do.
              The obvious way, C-x h M-x sort-lines RET, scores 14.
