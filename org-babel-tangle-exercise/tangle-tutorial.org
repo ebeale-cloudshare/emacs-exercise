@@ -1,0 +1,414 @@
+#+TITLE: Org Babel Tangling: The Lighthouse Workshop
+#+STARTUP: overview
+#+PROPERTY: header-args :tangle no
+
+* Read Me First
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+/Tangling/ writes the source blocks of an Org file out to ordinary
+files: a script, an init file, a whole program.  The Org file stays
+the one you edit and explain things in; the tangled files are what
+the computer runs.  Your own =~/.emacs.d/config.org= works this way:
+=init.el= tangles it to =config.el= and loads that.
+
+This tutorial covers all of it: choosing where blocks go, which blocks
+go, header arguments at every level, scripts that come out ready to
+run, noweb references, variables, links back to the Org file (and
+detangling), computed targets, and tangling other files.
+
+*How the hunt works.*  Each Lesson leads to a CODE WORD, usually by
+running a script you tangled.  The first letters of the twelve code
+words spell the answer to the Final Lesson.
+
+*Where things go.*  The lessons tangle into the =out/= folder next to
+this file, plus two files beside it (Lesson 2).  Git ignores them.
+The Reset block at the end deletes them all, so you can start over.
+
+*Setup.*  Lesson 9 needs Org's shell support, so run this block once
+with =C-c C-c= (answer =yes= if Org asks; your own config already loads
+it and doesn't ask):
+
+#+begin_src emacs-lisp :results silent
+(require 'ob-shell)
+#+end_src
+
+*Running a tangled script.*  =M-! sh out/lesson-01.sh RET= runs a
+script in this file's folder and shows what it prints.
+
+| Key                                | What it does                                      |
+|------------------------------------+---------------------------------------------------|
+| =C-c C-v t=                        | tangle every block in this file that has a target |
+| =C-u C-c C-v t=                    | tangle only the block at the cursor               |
+| =C-u C-u C-c C-v t=                | tangle every block that goes to the same file as  |
+|                                    | the block at the cursor                           |
+| =C-c C-v f=                        | tangle another Org file                           |
+| =C-c C-v v=                        | preview the block as it will be tangled           |
+| =C-c C-v I=                        | show the block's header arguments, inherited too  |
+| =C-c '=                            | edit the block in its own language buffer         |
+| =M-!=                              | run a shell command                               |
+| =M-x org-babel-detangle=           | copy edits in a tangled file back here            |
+| =M-x org-babel-tangle-jump-to-org= | from tangled code, jump to its block              |
+| =M-x org-babel-load-file=          | tangle an Org file's Lisp and load it             |
+
+Press =S-TAB= until you see only the top-level headings.  Then open
+Lesson 1 with =TAB=.
+
+* Lesson 1: Your First Tangle
+Commands: =C-c C-v t=, =M-!=
+
+A block's =:tangle= header argument names the file it goes to.  Blocks
+without one stay in the Org file: the =#+PROPERTY= line at the top of
+this file says =:tangle no= for every block, and each lesson overrides
+it.  (That is also Org's default; the line just makes it visible.)
+
+=C-c C-v t= tangles the whole file at once: every block of every lesson
+that has a target.  The echo area says how many blocks it wrote.
+Tangling again just writes the files again.
+
+*Exercise 1.*  Press =C-c C-v t=.  Then run =M-! sh out/lesson-01.sh RET=.
+
+#+begin_src sh :tangle out/lesson-01.sh
+echo THGILPMAL | rev
+#+end_src
+
+* Lesson 2: The Default Name
+Commands: =C-c C-v t=, =C-x C-f=
+
+=:tangle yes= sends a block to a file named after this Org file, with
+the language's extension: =tangle-tutorial.sh= for a shell block,
+=tangle-tutorial.el= for Emacs Lisp.  It is written next to this file.
+A target that is a path, like =out/lesson-01.sh=, is relative to this
+file's folder.
+
+*Exercise 2.*  The code word is in two halves, in the two files these
+blocks tangle to.  Tangle (=C-c C-v t=), then open both files.
+
+#+begin_src sh :tangle yes
+echo "First half: INK"
+#+end_src
+
+#+begin_src emacs-lisp :tangle yes
+;; Second half: WELL
+#+end_src
+
+* Lesson 3: Just One Block
+Commands: =C-u C-c C-v t=
+
+=C-u C-c C-v t= tangles only the block at the cursor.  When several
+blocks share a target, the file gets just that one block.
+
+*Exercise 3.*  Both blocks below go to =out/lesson-03.sh=.  Tangle the
+whole file, run the script, and see the first block stop it.  Then put
+the cursor in the second block, press =C-u C-c C-v t=, and run the
+script again.
+
+#+begin_src sh :tangle out/lesson-03.sh
+echo "Too much: tangle only the block below, with C-u C-c C-v t."
+exit 1
+#+end_src
+
+#+begin_src sh :tangle out/lesson-03.sh
+echo ELBMIHT | rev
+#+end_src
+
+* Lesson 4: Header Arguments from Above
+Commands: =C-c C-v I=, =C-c C-v t=
+
+A block takes header arguments from four levels, and the closest wins:
+1. Org's defaults,
+2. =#+PROPERTY: header-args ...= lines for the whole file,
+3. a =header-args= property in a heading's drawer, for its subtree,
+4. the block's own =#+begin_src= line.
+Add the language to apply one only to that language's blocks
+(=header-args:sh=), and a =+= to add to the inherited value instead of
+replacing it (=header-args+=).
+
+*Exercise 4.*  The Ember Shelf's drawer sends its shell blocks to
+=out/lesson-04.sh=, except one block that says =:tangle no=.  Put the
+cursor in a block and press =C-c C-v I= to see where its =:tangle=
+comes from.  Tangle, and run the script.
+
+** The Ember Shelf
+:PROPERTIES:
+:header-args:sh: :tangle out/lesson-04.sh
+:END:
+
+#+begin_src sh
+printf 'E'
+#+end_src
+
+#+begin_src sh
+printf 'M'
+#+end_src
+
+#+begin_src sh :tangle no
+printf 'XX'
+#+end_src
+
+#+begin_src sh
+printf 'BER\n'
+#+end_src
+
+* Lesson 5: Many Blocks, One File
+Commands: =C-u C-u C-c C-v t=
+
+Blocks with the same target are written to it in the order they appear
+in the Org file, with a blank line between them (=:padline no= leaves
+the blank line out).  So you can explain a program piece by piece, with
+prose between the pieces, and still get one file.
+
+=C-u C-u C-c C-v t= tangles only the file that the block at the cursor
+goes to: every block with that target, and nothing else.
+
+*Exercise 5.*  Delete =out/lesson-05.sh= if it is there.  Put the cursor
+in any block of this lesson and press =C-u C-u C-c C-v t=.  Run the
+script.
+
+The ribbon starts with one letter:
+
+#+begin_src sh :tangle out/lesson-05.sh
+w=R
+#+end_src
+
+then gets two more,
+
+#+begin_src sh :tangle out/lesson-05.sh
+w="${w}IB"
+#+end_src
+
+and three to finish, before it is shown.
+
+#+begin_src sh :tangle out/lesson-05.sh
+w="${w}BON"
+echo "$w"
+#+end_src
+
+* Lesson 6: Ready to Run
+Commands: =C-c C-v t=, =M-!=
+
+- =:mkdirp yes= creates the target's folders when they don't exist.
+- =:shebang "#!/bin/sh"= puts that first line in the file and makes it
+  executable.
+- =:tangle-mode= sets the file's permissions: ="o755"=, ="rwxr-xr-x"=
+  and ="u+x"= all work.
+
+*Exercise 6.*  The block below goes to a folder that doesn't exist yet.
+Tangle it, and run it without =sh=: =M-! out/tools/lesson-06 RET=.
+
+#+begin_src sh :tangle out/tools/lesson-06 :mkdirp yes :shebang "#!/bin/sh"
+echo LIVNA | rev
+#+end_src
+
+* Lesson 7: Noweb References
+Commands: =C-c C-v v=, editing a header
+
+A noweb reference, =<<name>>= on a line of its own, stands for the body
+of the block named =name=.  It is expanded only if the block says so:
+- =:noweb yes= expands it when you tangle, run or export,
+- =:noweb tangle= only when you tangle,
+- =:noweb no= (the default) never: the text stays as it is.
+An expanded block keeps the indentation in front of the reference.
+
+*Exercise 7.*  Tangle and run =out/lesson-07.sh=: the shell chokes on the
+unexpanded references.  Change =:noweb no= to =:noweb yes= in the third
+block's header, preview it with =C-c C-v v=, tangle again, and run it.
+
+#+NAME: torch-start
+#+begin_src sh
+word="TOR"
+#+end_src
+
+#+NAME: torch-end
+#+begin_src sh
+word="${word}CH"
+#+end_src
+
+#+begin_src sh :tangle out/lesson-07.sh :noweb no
+<<torch-start>>
+<<torch-end>>
+echo "$word"
+#+end_src
+
+* Lesson 8: Collecting Blocks with :noweb-ref
+Commands: =C-c C-v t=
+
+A block doesn't need a name to be referenced.  =:noweb-ref letters=
+adds it to the reference =<<letters>>=, and every block with that
+=:noweb-ref= is expanded there, in order.  Set it in a drawer and a whole
+subtree feeds one reference.  =:noweb-sep= sets what goes between them
+(a newline by default).
+
+*Exercise 8.*  The Easel Drawer's blocks all feed =<<letters>>=, except
+one that names another reference.  Tangle, and run =out/lesson-08.sh=.
+
+#+begin_src sh :tangle out/lesson-08.sh :noweb yes
+<<letters>>
+echo
+#+end_src
+
+** The Easel Drawer
+:PROPERTIES:
+:header-args:sh: :noweb-ref letters
+:END:
+
+#+begin_src sh
+printf 'E'
+#+end_src
+
+#+begin_src sh
+printf 'AS'
+#+end_src
+
+#+begin_src sh :noweb-ref somewhere-else
+printf 'XX'
+#+end_src
+
+#+begin_src sh
+printf 'EL'
+#+end_src
+
+* Lesson 9: Variables, Calls, Prologues
+Commands: =C-c C-v v=, =C-c C-v t=
+
+Tangling keeps a block's =:var= values: for a shell block, each one
+becomes a line like =name='value'= at the top of the file.  (This needs
+Org's shell support, loaded by the setup block in Read Me First.)  A
+value can be text, a number, or a reference to a named block or table.
+=endings[1,1]= picks one cell of the table =endings=: row 1, column 1,
+counting from 0.
+
+=<<name(arg=value)>>= with parentheses doesn't insert the block's body:
+it runs the block and inserts its result.  =:prologue= and =:epilogue=
+add lines before and after the body.
+
+*Exercise 9.*  Preview the last block with =C-c C-v v=, then tangle and
+run =out/lesson-09.sh=.  (Org runs the =rule= block while tangling, so
+it may ask first.)
+
+#+NAME: endings
+| anvil   | VIL  |
+| compass | PASS |
+
+#+NAME: rule
+#+begin_src emacs-lisp :var n=3
+(make-string n ?=)
+#+end_src
+
+#+begin_src sh :tangle out/lesson-09.sh :noweb yes :var start="COM" end=endings[1,1] :prologue "# Tangled from Lesson 9" :epilogue "# The end"
+echo '<<rule(n=5)>>'
+echo "${start}${end}"
+echo '<<rule(n=5)>>'
+#+end_src
+
+* Lesson 10: Links Back, and Detangling
+Commands: =M-x org-babel-detangle=, =M-x org-babel-tangle-jump-to-org=
+
+=:comments link= wraps each block's code in the tangled file between
+comments that link back to it.  With those links, Emacs can find the
+way home:
+- =M-x org-babel-tangle-jump-to-org=, with the cursor in the tangled
+  code, opens this file at the block.
+- =M-x org-babel-detangle=, run in the tangled file, copies the code
+  between the links back into the Org blocks.  So a fix made in the
+  tangled file isn't lost the next time you tangle.
+=:comments org= copies the prose above the block in as comments, and
+=:comments both= does both.
+
+*Exercise 10.*  Tangle and run =out/lesson-10.sh=: it prints a misspelled
+word.  Open =out/lesson-10.sh= and look at the link comments.  Fix the
+spelling there and save.  Run =M-x org-babel-detangle= in that buffer,
+and come back: the block below has your fix (indented by two spaces,
+the way =C-c '= indents block bodies).  Then put the cursor on
+the =echo= line in the tangled file and try
+=M-x org-babel-tangle-jump-to-org=.
+
+#+begin_src sh :tangle out/lesson-10.sh :comments link
+echo "OCRHARD"
+#+end_src
+
+* Lesson 11: Computed Targets
+Commands: =C-c C-v I=, =C-c C-v t=
+
+A header argument's value can be Lisp, run when the block is tangled.
+=:tangle (if (eq system-type 'windows-nt) "no" "unix.sh")= tangles
+only off Windows, for example.  The Lisp runs with the cursor at the
+block, so it can read the properties of the heading above.
+
+*Exercise 11.*  The block below asks the Driftwood Box heading where
+to go, through its =OUTFILE= property.  Tangle, and run the file named
+there.
+
+** The Driftwood Box
+:PROPERTIES:
+:OUTFILE:  out/lesson-11.sh
+:END:
+
+#+begin_src sh :tangle (org-entry-get nil "OUTFILE" t)
+echo DOOWTFIRD | rev
+#+end_src
+
+* Lesson 12: Other Files, and Literate Configs
+Commands: =C-c C-v f=, =M-x org-babel-load-file=
+
+=C-c C-v f= tangles another Org file without opening it.
+=M-x org-babel-load-file= does what your =init.el= does with
+=config.org=: it tangles a file's Emacs Lisp blocks to a =.el= file and
+loads it.  It takes every Emacs Lisp block, except those that say
+=:tangle no=.
+
+*Exercise 12.*
+1. Press =C-c C-v f= and choose =mini-config.org= (in this folder).  Open
+   the =mini-config.el= it writes, and look at what came across.
+2. Run =M-x org-babel-load-file RET mini-config.org RET=.
+3. Run =M-: (tangle-ex-word) RET=.  That is the code word.
+
+* Final Lesson: Ship It
+Commands: editing a =:var=, =C-c C-c=
+
+*Final Exercise.*  Take the first letter of each code word, Lessons 1
+to 12, in order.  Put the result between the quotes of =answer= below
+(two words or one, as you like), and run the block.
+
+#+begin_src emacs-lisp :var answer=""
+(if (equal (md5 (upcase (replace-regexp-in-string " " "" answer)))
+           "71a6e054e5acfa8742ed0f2f674e3bda")
+    "Correct!  Everything you wrote here can now leave the notebook."
+  "Not yet.  Check your code words.")
+#+end_src
+
+* Reset
+Run this block to delete everything the lessons tangled: the =out/=
+folder's contents, =tangle-tutorial.sh=, =tangle-tutorial.el= and
+=mini-config.el=.  It doesn't undo edits to this file (Lessons 7 and 10
+change it): =git checkout org-babel-tangle-exercise= does.
+
+#+begin_src emacs-lisp :results silent
+(let ((dir (file-name-directory (buffer-file-name))))
+  (dolist (f '("tangle-tutorial.sh" "tangle-tutorial.el" "mini-config.el"))
+    (let ((path (expand-file-name f dir)))
+      (when (file-exists-p path) (delete-file path))))
+  (dolist (f (directory-files (expand-file-name "out" dir) t "\\`[^.]"))
+    (if (file-directory-p f) (delete-directory f t) (delete-file f)))
+  (message "Cleaned."))
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Read only when stuck.
+
+- Lesson 1: LAMPLIGHT.
+- Lesson 2: INKWELL ("INK" in =tangle-tutorial.sh=, "WELL" in
+  =tangle-tutorial.el=).
+- Lesson 3: THIMBLE.
+- Lesson 4: EMBER.  The =:tangle no= block's XX stays out.
+- Lesson 5: RIBBON.
+- Lesson 6: ANVIL.
+- Lesson 7: TORCH.  Unexpanded, the shell reads =<<torch-start>>= as a
+  here-document and fails.
+- Lesson 8: EASEL.  The XX block feeds =<<somewhere-else>>=.
+- Lesson 9: COMPASS, between two rules of five === signs.
+- Lesson 10: ORCHARD.
+- Lesson 11: DRIFTWOOD.
+- Lesson 12: ECHO.
+- Final: LITERATE CODE.

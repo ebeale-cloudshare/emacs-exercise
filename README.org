@@ -19,23 +19,24 @@ heading in the Org files).
 
 * The files
 
-| File                         | Kind        | Teaches                                                 |
-|------------------------------+-------------+---------------------------------------------------------|
-| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                              |
-| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                              |
-| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks        |
-| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                          |
-| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands                 |
-| =emacs-golf.txt=             | Golf        | Fast text editing                                       |
-| =dired-golf.txt=             | Golf        | Fast file management in Dired                           |
-| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless       |
-| =org-workflow-exercise.org=  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks |
-| =magit-nav-exercise.txt=     | Navigation  | Magit: status, staging lines, commit, log, blame, stash |
-| =magit-golf.txt=             | Golf        | Fast git with Magit                                     |
-| =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore     |
+| File                         | Kind        | Teaches                                                             |
+|------------------------------+-------------+---------------------------------------------------------------------|
+| =info-nav-exercise.info=     | Navigation  | Moving around Info manuals                                          |
+| =org-mode-nav-exercise.org=  | Navigation  | Moving around Org outlines                                          |
+| =org-babel-nav-exercise.org= | Navigation  | Moving around, running and inspecting src blocks                    |
+| =org-babel-tangle-exercise/= | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs |
+| =dired-nav-exercise.txt=     | Navigation  | Moving around folders in Dired                                      |
+| =emacs-regexp-exercise.txt=  | Live regexp | Emacs regexp syntax and regexp commands                             |
+| =emacs-golf.txt=             | Golf        | Fast text editing                                                   |
+| =dired-golf.txt=             | Golf        | Fast file management in Dired                                       |
+| =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless                   |
+| =org-workflow-exercise.org=  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks             |
+| =magit-nav-exercise.txt=     | Navigation  | Magit: status, staging lines, commit, log, blame, stash             |
+| =magit-golf.txt=             | Golf        | Fast git with Magit                                                 |
+| =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore                 |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
-then Org, Org Babel, Dired navigation, the regexp exercises, and finally
+then Org, Org Babel, Org Babel tangling, Dired navigation, the regexp exercises, and finally
 the golf files.  The files in this list after =dired-golf.txt= use
 your own =~/.emacs.d/config.org=; see [[*Exercises for your config]].
 
@@ -122,6 +123,27 @@ block tells you whether it is right.
 
 The file may be modified as you run blocks (results are added).  Use
 =M-x revert-buffer= before saving if you want to keep it pristine.
+
+** Org Babel tangling: =org-babel-tangle-exercise/=
+
+A folder.  Open =tangle-tutorial.org= in it, read =Read Me First= (and
+run its one setup block), then do Lessons 1 to 12.  Each lesson tangles
+blocks into the folder's =out/= directory, and the code word appears
+when you run or open what you tangled.
+
+The lessons cover =C-c C-v t= with =C-u= and =C-u C-u=, =:tangle yes= and
+named targets, header arguments at file, subtree and block level,
+=:padline=, =:mkdirp=, =:shebang= and =:tangle-mode=, noweb references and
+=:noweb-ref=, =:var= in tangled code and =<<block()>>= calls, =:prologue=
+and =:epilogue=, =:comments link= with =org-babel-detangle= and
+=org-babel-tangle-jump-to-org=, computed targets, and finally tangling
+another file (=mini-config.org=) with =C-c C-v f= and
+=org-babel-load-file=, the way your own =init.el= loads =config.org=.
+
+Git ignores everything the lessons write, and the =Reset= block at the
+end deletes it.  Lessons 7 and 10 edit =tangle-tutorial.org= itself;
+=git checkout org-babel-tangle-exercise= undoes that.  It needs only
+Emacs and =sh=: it works in =emacs -Q= as well as with your config.
 
 ** Dired: =dired-nav-exercise.txt=
 
@@ -333,22 +355,23 @@ Both work on copies in a temporary folder, so they never touch the
 project or create a =dired-sandbox/= in it.  They print =BAD= lines
 and exit non-zero on failure.
 
-| Check                 | What it checks                                                                                                        |
-|-----------------------+-----------------------------------------------------------------------------------------------------------------------|
-| Info build            | the builder still produces the committed =.info= file                                                                 |
-| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                                |
-| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                                          |
-| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                                  |
-| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                                      |
-| Regexp solutions      | every solution gives the expected text or count                                                                       |
-| Text golf             | every solution reaches the target, and its key count equals the par                                                   |
-| Dired golf            | the same, checked against each hole's target file list                                                                |
-| Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all            |
-| Org workflow          | every lesson, with your config, by the keys each lesson names                                                         |
-| Magit lessons         | every code word with Magit's keys, the staging and commit checks, the answer, the sandbox safety check                |
-| Magit golf            | each built repository matches its START; every solution that doesn't write a commit message reaches its TARGET at par |
-| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                            |
-| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows                     |
+| Check                 | What it checks                                                                                                           |
+|-----------------------+--------------------------------------------------------------------------------------------------------------------------|
+| Info build            | the builder still produces the committed =.info= file                                                                    |
+| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                                   |
+| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                                             |
+| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                                     |
+| Tangling lessons      | every code word with the keys each lesson names, detangle, load-file, the answer, Reset, and that git ignores all output |
+| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                                         |
+| Regexp solutions      | every solution gives the expected text or count                                                                          |
+| Text golf             | every solution reaches the target, and its key count equals the par                                                      |
+| Dired golf            | the same, checked against each hole's target file list                                                                   |
+| Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all               |
+| Org workflow          | every lesson, with your config, by the keys each lesson names                                                            |
+| Magit lessons         | every code word with Magit's keys, the staging and commit checks, the answer, the sandbox safety check                   |
+| Magit golf            | each built repository matches its START; every solution that doesn't write a commit message reaches its TARGET at par    |
+| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                               |
+| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows                        |
 
 The config checks load the sections of =~/.emacs.d/config.org= that the
 exercises use, with the packages elpaca built, and nothing else of

@@ -1,0 +1,4 @@
+# Written by the lessons; the Reset block deletes them
+/tangle-tutorial.sh
+/tangle-tutorial.el
+/mini-config.el

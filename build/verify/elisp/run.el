@@ -61,6 +61,7 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
     ("info" "Info navigation lessons" ,(lambda (_) (verify-nav "info")))
     ("org" "Org navigation clues" ,(lambda (_) (verify-nav "org")))
     ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
+    ("tangle" "Org Babel tangling lessons" ,(lambda (_) (verify-nav "tangle")))
     ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
     ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
     ("window-golf" "window golf holes, with your config" ,(lambda (_) (verify-nav "window-golf")))

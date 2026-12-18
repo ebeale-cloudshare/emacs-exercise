@@ -54,10 +54,14 @@ def project_file(name):
 
 
 def scratch_copy(name):
-    """Copy a project file into a new temp dir and return the copy's path."""
+    """Copy a project file or folder into a new temp dir; return the copy's path."""
     d = tempfile.mkdtemp(prefix='emacs-exercise-verify-')
     dst = os.path.join(d, name)
-    shutil.copy(project_file(name), dst)
+    src = project_file(name)
+    if os.path.isdir(src):
+        shutil.copytree(src, dst)
+    else:
+        shutil.copy(src, dst)
     return dst
 
 

@@ -74,9 +74,12 @@
 ;;;; Scratch copies
 
 (defun verify-scratch-copy (name)
-  "Copy project file NAME into a new temp dir; return the copy's path."
-  (let ((dir (make-temp-file "emacs-exercise-verify-" t)))
-    (copy-file (verify-project-file name) (expand-file-name name dir))
+  "Copy project file or folder NAME into a new temp dir; return the copy's path."
+  (let ((dir (make-temp-file "emacs-exercise-verify-" t))
+        (src (verify-project-file name)))
+    (if (file-directory-p src)
+        (copy-directory src (expand-file-name name dir))
+      (copy-file src (expand-file-name name dir)))
     (expand-file-name name dir)))
 
 (defun verify-cleanup (path)

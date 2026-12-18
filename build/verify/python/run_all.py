@@ -22,6 +22,7 @@ STEPS = [
     ('info-nav', ['run_elisp.py', 'info']),
     ('org-mode-nav', ['run_elisp.py', 'org']),
     ('org-babel-nav', ['run_elisp.py', 'babel']),
+    ('org-babel-tangle', ['run_elisp.py', 'tangle']),
     ('dired-nav', ['run_elisp.py', 'dired-nav']),
     ('config-golf', ['run_elisp.py', 'config-golf']),
     ('window-golf', ['run_elisp.py', 'window-golf']),

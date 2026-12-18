@@ -1,0 +1,33 @@
+#+TITLE: A Tiny Literate Config
+#+PROPERTY: header-args:emacs-lisp :tangle yes
+
+This file is Lesson 12 of =tangle-tutorial.org=.  It is a literate
+Emacs config in miniature: prose, and Emacs Lisp blocks between it.
+The =#+PROPERTY= line above sends every Emacs Lisp block to
+=mini-config.el=, so =C-c C-v f= has something to write.
+=org-babel-load-file= doesn't need that line: it takes every Emacs Lisp
+block that doesn't say =:tangle no=.
+
+* A helper
+The code word comes in two parts.  This is the first.
+
+#+begin_src emacs-lisp
+(defun tangle-ex--first-part ()
+  "The first part of Lesson 12's code word."
+  "EC")
+#+end_src
+
+* The code word
+#+begin_src emacs-lisp
+(defun tangle-ex-word ()
+  "Lesson 12's code word."
+  (concat (tangle-ex--first-part) "HO"))
+#+end_src
+
+* Notes, not config
+This block is an example to read, not to load.  Without =:tangle no=,
+=org-babel-load-file= would run it.
+
+#+begin_src emacs-lisp :tangle no
+(error "This block should never be loaded")
+#+end_src
