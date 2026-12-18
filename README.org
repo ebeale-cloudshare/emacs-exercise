@@ -30,6 +30,8 @@ heading in the Org files).
 | =dired-golf.txt=             | Golf        | Fast file management in Dired                           |
 | =config-golf.txt=            | Golf        | Using your own config: consult, embark, orderless       |
 | =org-workflow-exercise.org=  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks |
+| =magit-nav-exercise.txt=     | Navigation  | Magit: status, staging lines, commit, log, blame, stash |
+| =magit-golf.txt=             | Golf        | Fast git with Magit                                     |
 | =window-golf.txt=            | Golf        | Window layouts: hydra-window, ace-window, zygospore     |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
@@ -44,6 +46,9 @@ your own =~/.emacs.d/config.org=; see [[*Exercises for your config]].
   work, but some key bindings and scores may differ.
 - For the Dired files: GNU =ls=, =find= and =gzip=, as on any Linux
   system.
+- For the files that use your config (see [[*Exercises for your config]]):
+  =~/.emacs.d/config.org= with its packages built by elpaca.  The Org
+  workflow file also needs =jq= and =awk=, and the Magit files =git=.
 
 Your own configuration is fine.  Where a setting could change the
 outcome, the exercise says so.
@@ -254,6 +259,34 @@ DONE, DELEGATED, CANCELED), =hydra-org= on =C-c h=, sparse trees, toc-org,
 and Babel blocks in shell, awk and jq.  Open it in Emacs with your config
 and start at "Read Me First".
 
+** Magit tutorial: =magit-nav-exercise.txt=
+
+A code-word hunt through a small git repository, like the Dired
+tutorial.  Load the helper (=M-> C-r END-OF-HELPER RET C-x C-e=), then
+=M-x mnav-start= builds =magit-sandbox/cookbook/= and opens its status
+buffer.  Seven lessons: the status buffer, reading a diff, staging
+hunks and single lines, committing, the log, blame and stashes.
+=M-x mnav-check= checks the staging and commit lessons, and
+=M-x mnav-answer= the final word.
+
+** Magit golf: =magit-golf.txt=
+
+Seven holes, each a repository to bring from START to TARGET.
+=M-x mgolf-hole= builds =magit-sandbox/hole-NN/= and opens its status
+buffer, filling the frame, and =C-c C-x= compares the repository with
+the TARGET: the branch, the commit subjects, the staged and unstaged
+lines, untracked files, what each stash holds, and the branches.
+
+** The Magit sandbox
+
+Both Magit files build repositories in =magit-sandbox/=, next to the
+exercise file; git ignores the folder.  They are made by a fixed
+author on fixed dates, so they come out the same every time.  Each has
+its own =user.name= ("You"), and signing and hooks are off in it, so
+your git settings don't leak into commits there.  As with the Dired
+sandbox, the helpers only delete repositories inside =magit-sandbox/=,
+and only when it holds their marker file.
+
 * The Dired sandbox
 
 Both Dired files work inside =dired-sandbox/=, created next to the
@@ -300,25 +333,38 @@ Both work on copies in a temporary folder, so they never touch the
 project or create a =dired-sandbox/= in it.  They print =BAD= lines
 and exit non-zero on failure.
 
-| Check                 | What it checks                                                                                             |
-|-----------------------+------------------------------------------------------------------------------------------------------------|
-| Info build            | the builder still produces the committed =.info= file                                                      |
-| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                     |
-| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                               |
-| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                       |
-| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                           |
-| Regexp solutions      | every solution gives the expected text or count                                                            |
-| Text golf             | every solution reaches the target, and its key count equals the par                                        |
-| Dired golf            | the same, checked against each hole's target file list                                                     |
-| Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all |
-| Org workflow          | every lesson, with your config, by the keys each lesson names                                              |
-| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                 |
-| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows          |
+| Check                 | What it checks                                                                                                        |
+|-----------------------+-----------------------------------------------------------------------------------------------------------------------|
+| Info build            | the builder still produces the committed =.info= file                                                                 |
+| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                                |
+| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                                          |
+| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                                  |
+| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                                      |
+| Regexp solutions      | every solution gives the expected text or count                                                                       |
+| Text golf             | every solution reaches the target, and its key count equals the par                                                   |
+| Dired golf            | the same, checked against each hole's target file list                                                                |
+| Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all            |
+| Org workflow          | every lesson, with your config, by the keys each lesson names                                                         |
+| Magit lessons         | every code word with Magit's keys, the staging and commit checks, the answer, the sandbox safety check                |
+| Magit golf            | each built repository matches its START; every solution that doesn't write a commit message reaches its TARGET at par |
+| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                            |
+| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows                     |
 
 The config checks load the sections of =~/.emacs.d/config.org= that the
 exercises use, with the packages elpaca built, and nothing else of
 your setup (=build/verify/elisp/config-env.el= lists them).  Set
-=EXERCISE_CONFIG= or =EXERCISE_PACKAGES= to point elsewhere.
+=EXERCISE_CONFIG= or =EXERCISE_PACKAGES= to point elsewhere.  Without
+them, those checks print =SKIP= and pass.
+
+Run the config checks with the Emacs build that compiled your packages
+(here =/usr/bin/emacs=, the lucid build your daemon runs).  Byte code
+compiled by one build can refer to variables that another build lacks:
+transient, compiled by the lucid build, fails in the =-nw= build.
+
+Batch Emacs can't serve a commit message buffer, and ace-window does
+nothing there, so the terminal test plays what batch can't: every
+Magit and window golf hole, and the Magit tutorial's commit, stash and
+blame lessons.
 
 The navigation and config checks are Elisp files (=build/verify/elisp/check-*.el=)
 that both ports run, each in its own batch Emacs.
@@ -335,7 +381,8 @@ Needs only Emacs.  Run from the project root:
 From inside Emacs: =M-x load-file RET build/verify/elisp/run.el RET=,
 then =M-x verify-all= (=C-u M-x verify-all= skips the terminal test) or
 =M-x verify-one=.  Results appear in the =*verify*= buffer, and Emacs
-is busy until the run ends (about 40 seconds for everything).
+is busy until the run ends (about 4 minutes for everything: the checks
+that load your config, and the terminal test, take most of it).
 
 The Emacs being tested is the one running =run.el=.  Set =EMACS= to
 test a different one.  The Info build check uses =build-info.el=; the
@@ -347,9 +394,11 @@ Needs Python 3.  =run_all.py= runs everything (=--no-pty= skips the
 terminal test, which needs Linux or macOS).  Each script also runs on
 its own: =verify_golf.py=, =verify_dired_golf.py= and =verify_regexp.py=
 take hole or exercise numbers, for example =verify_golf.py 05 18=;
-=run_elisp.py= takes =info=, =org=, =babel= or =dired-nav=; and
-=pty_harness.py= takes =golf= or =dired-golf=.
+=run_elisp.py= takes the name of a check (=info=, =org=, =babel=,
+=dired-nav=, =config-golf=, =window-golf=, =org-workflow=, =magit-nav= or
+=magit-golf=); and =pty_harness.py= takes =golf=, =dired-golf=,
+=config-golf=, =window-golf=, =magit-nav= or =magit-golf=.
 
-Set =EMACS= to the full path of the Emacs to test with; by default the
-scripts use the first of =emacs-30.2-nox=, =emacs-nox= and =emacs= on
-your =PATH=.
+Set =EMACS= to the full path of the Emacs to test with.  By default the
+scripts use the first real binary (not a wrapper script) named =emacs=,
+=emacs-30.2-nox= or =emacs-nox= on your =PATH=.

@@ -122,24 +122,38 @@ picks a stale candidate."
                           "Finish editing first"
                           "Hole 12 SOLVED in 7 keystrokes.  Par 7."))))
 
+(defun verify-pty--config-session (name file body)
+  "Open a copy of FILE in `emacs -nw' with your config loaded.
+Call BODY with the process and the copy's path; it returns *Messages*.
+Print SKIP instead when your config isn't there."
+  (if (not (config-env-available-p))
+      (progn (verify-out "SKIP %s: no %s or %s\n" name config-env-file config-env-packages)
+             nil)
+    (verify-with-copy (work file)
+      (funcall body
+               (verify-pty--start
+                work (list "-l" (expand-file-name "config-env.el" verify-dir)
+                           "--eval" "(config-env-load)"))
+               work))))
+
 (defun verify-pty--with-config (name file start-command holes wanted)
   "Play HOLES of FILE in `emacs -nw' with your config loaded.
 HOLES is a list of (NUMBER . KEYS); START-COMMAND starts a hole, and
-C-c C-x checks it.  Expect each string of WANTED in *Messages*."
-  (if (not (config-env-available-p))
-      (verify-out "SKIP %s: no %s or %s\n" name config-env-file config-env-packages)
-    (let ((e verify-pty--esc) msgs)
-      (verify-with-copy (work file)
-        (let ((p (verify-pty--start
-                  work (list "-l" (expand-file-name "config-env.el" verify-dir)
-                             "--eval" "(config-env-load)"))))
-          (verify-pty--send p verify-pty--load 1.5)
-          (dolist (hole holes)
-            (verify-pty--send p (concat e "x" start-command "\r" (car hole) "\r") 1.5)
-            (verify-pty--send p (cdr hole) 2)
-            (verify-pty--send p "\C-c\C-x" 1))                 ; C-c C-x
-          (setq msgs (verify-pty--messages p (concat work ".messages")))))
-      (verify-pty--expect name msgs wanted))))
+C-c C-x checks it.  KEYS is a string, or a list of strings to send with
+a pause after each (say, to let a commit message buffer open).  Expect
+each string of WANTED in *Messages*."
+  (let ((msgs
+         (verify-pty--config-session
+          name file
+          (lambda (p work)
+            (verify-pty--send p verify-pty--load 1.5)
+            (dolist (hole holes)
+              (verify-pty--send p (concat verify-pty--esc "x" start-command "\r" (car hole) "\r") 2)
+              (dolist (chunk (if (listp (cdr hole)) (cdr hole) (list (cdr hole))))
+                (verify-pty--send p chunk 2))
+              (verify-pty--send p "\C-c\C-x" 1))              ; C-c C-x
+            (verify-pty--messages p (concat work ".messages"))))))
+    (when msgs (verify-pty--expect name msgs wanted))))
 
 (defun verify-pty--config-golf ()
   "Play the config golf holes a terminal can send, with your config loaded."
@@ -173,15 +187,71 @@ C-c C-x checks it.  Expect each string of WANTED in *Messages*."
      "Hole 6 SOLVED in 5 keystrokes.  Par 5."
      "Hole 7 SOLVED in 4 keystrokes.  Par 4.")))
 
+(defun verify-pty--magit-golf ()
+  "Play every Magit golf hole, with your config loaded."
+  (verify-pty--with-config
+   "magit-golf" "magit-golf.txt" "mgolf-hole"
+   '(("1" "Scc" "Tidy\C-c\C-c")
+     ("2" . "\C-sS\rs")
+     ("3" "cw" "\C-sp\C-t\C-c\C-c")
+     ("4" "Xs" "@~\e\r")                     ; M-RET
+     ("5" "bs" "salt\r")
+     ("6" "zz\r" "zp" "\C-n\r")
+     ("7" "la" "n" "AA\r"))
+   '("Hole 1 SOLVED in 9 keystrokes.  Par 9."
+     "Hole 2 SOLVED in 4 keystrokes.  Par 4."
+     "Hole 3 SOLVED in 7 keystrokes.  Par 7."
+     "Hole 4 SOLVED in 5 keystrokes.  Par 5."
+     "Hole 5 SOLVED in 7 keystrokes.  Par 7."
+     "Hole 6 SOLVED in 7 keystrokes.  Par 7."
+     "Hole 7 SOLVED in 6 keystrokes.  Par 6.")))
+
+(defun verify-pty--magit-nav ()
+  "Play the Magit lessons batch can't: c c, RET on a stash, blame."
+  (let ((msgs
+         (verify-pty--config-session
+          "magit-nav" "magit-nav-exercise.txt"
+          (lambda (p work)
+            (let ((poem (expand-file-name "magit-sandbox/cookbook/poem.txt"
+                                          (file-name-directory work))))
+              (dolist (step
+                       `(("\e>\C-rEND-OF-HELPER\r\C-x\C-e" . 1.5)       ; load the helper
+                         ("\exmnav-start\r" . 4)
+                         ("\C-s^\\+Label\r\C-as" . 2)                    ; lesson 3
+                         ("\C-s^\\+Add a pinch\r\C-a\C-@\C-es" . 2)
+                         ("cc" . 3)                                       ; lesson 4
+                         ("Update the notes\C-c\C-c" . 3)
+                         ("\exmnav-check\r" . 1.5)
+                         ("\C-s^stash@\r\C-a\r" . 2)                      ; lesson 7
+                         ("\e:(message \"STASH %S %S\" major-mode (and (string-match-p \"Code word: YEAST\" (buffer-string)) t))\r" . 1)
+                         (,(concat "\C-x\C-f" poem "\r") . 2)               ; lesson 6
+                         ("\egg4\r" . 1)
+                         ("\C-c\egb" . 3)
+                         ("\e:(message \"BLAME %s\" (magit-git-string \"log\" \"-1\" \"--format=%an\" (oref (magit-current-blame-chunk) orig-rev)))\r" . 1)
+                         ("q" . 1)
+                         ("\e:(message \"BLAMING %S\" (bound-and-true-p magit-blame-mode))\r" . 1)))
+                (verify-pty--send p (car step) (cdr step))))
+            (verify-pty--messages p (concat work ".messages"))))))
+    (when msgs
+      (verify-pty--expect "magit-nav" msgs
+                          '("Lesson 3: code word SAFFRON.  Lesson 4: code word THYME."
+                            "STASH magit-stash-mode t"
+                            "BLAME Rosemary"
+                            "BLAMING nil")))))
+
 (defun verify-pty (&optional which)
   "Run the terminal tests named in WHICH; default all.
-Names: \"golf\", \"dired-golf\", \"config-golf\", \"window-golf\"."
-  (let ((which (or which '("golf" "dired-golf" "config-golf" "window-golf"))))
+Names: \"golf\", \"dired-golf\", \"config-golf\", \"window-golf\",
+\"magit-nav\", \"magit-golf\"."
+  (let ((which (or which '("golf" "dired-golf" "config-golf" "window-golf"
+                           "magit-nav" "magit-golf"))))
     (verify-with-report "pty-harness"
       (when (member "golf" which) (verify-pty--golf))
       (when (member "dired-golf" which) (verify-pty--dired-golf))
       (when (member "config-golf" which) (verify-pty--config-golf))
-      (when (member "window-golf" which) (verify-pty--window-golf)))))
+      (when (member "window-golf" which) (verify-pty--window-golf))
+      (when (member "magit-nav" which) (verify-pty--magit-nav))
+      (when (member "magit-golf" which) (verify-pty--magit-golf)))))
 
 (provide 'verify-pty)
 ;;; verify-pty.el ends here

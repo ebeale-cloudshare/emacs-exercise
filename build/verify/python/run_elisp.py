@@ -20,6 +20,8 @@ TESTS = {
     'config-golf': 'config-golf.txt',
     'window-golf': 'window-golf.txt',
     'org-workflow': 'org-workflow-exercise.org',
+    'magit-nav': 'magit-nav-exercise.txt',
+    'magit-golf': 'magit-golf.txt',
 }
 
 

@@ -4,10 +4,12 @@ Every verifier works on throwaway copies of the exercise files in a
 temporary directory, so running one never touches the project or creates
 a dired-sandbox/ inside it.
 
-Set EMACS to choose the Emacs binary.  The default is the first of
-emacs-30.2-nox, emacs-nox and emacs found on PATH.  Give a full path:
-some builds fail to find their native-lisp files when started by a bare
-name.
+Set EMACS to choose the Emacs binary.  The default is the first real
+binary (not a wrapper script) named emacs, emacs-30.2-nox or emacs-nox
+on PATH.  The checks that load your config need the Emacs build that
+compiled your packages: one build's byte code can refer to variables
+another build doesn't have.  Give a full path: some builds fail to find
+their native-lisp files when started by a bare name.
 """
 
 import json
@@ -24,14 +26,23 @@ ELISP = os.path.join(os.path.dirname(HERE), 'elisp')
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 
 
+def is_script(path):
+    with open(path, 'rb') as f:
+        return f.read(2) == b'#!'
+
+
 def emacs_binary():
     env = os.environ.get('EMACS')
     if env:
         return shutil.which(env) or env
-    for name in ('emacs-30.2-nox', 'emacs-nox', 'emacs'):
-        path = shutil.which(name)
-        if path:
-            return os.path.realpath(path)
+    # The first real binary on PATH named emacs, skipping wrapper scripts
+    # (an `emacs' that calls emacsclient, say).  The checks that load your
+    # config need the Emacs build that compiled your packages.
+    for name in ('emacs', 'emacs-30.2-nox', 'emacs-nox'):
+        for d in os.environ.get('PATH', '').split(os.pathsep):
+            path = os.path.join(d, name)
+            if os.path.isfile(path) and os.access(path, os.X_OK) and not is_script(path):
+                return os.path.realpath(path)
     sys.exit('No Emacs found: set EMACS to the full path of an Emacs binary.')
 
 

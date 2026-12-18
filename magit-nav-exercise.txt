@@ -1,0 +1,341 @@
+                M A G I T   N A V I G A T I O N
+                ===============================
+
+  A hunt through a small git repository, to learn Magit, the git
+  interface in your config.
+
+  Each lesson hides a CODE WORD in the repository.  You can only find
+  it with the commands that lesson teaches.  The first letters of the
+  seven code words spell a word.  Type it into M-x mnav-answer at the
+  end.
+
+  ----------------------------------------------------------------------
+  SETUP
+  ----------------------------------------------------------------------
+    1. Load the helper:   M-> C-r END-OF-HELPER RET C-x C-e
+    2. Build the sandbox: M-x mnav-start
+       This creates the repository magit-sandbox/cookbook next to this
+       file and opens its Magit status buffer.  Run it again at any
+       time to rebuild the repository from scratch.
+    3. Keep this file open in another window while you play.
+
+  Nothing in this tutorial touches your own repositories.  The helper
+  only ever deletes magit-sandbox/cookbook, and only when magit-sandbox
+  contains its marker file.  Commits in the sandbox are made as "You
+  <you@cookbook.invalid>", set in the sandbox's own git config.
+
+  ----------------------------------------------------------------------
+  THE KEYS IN THIS TUTORIAL
+  ----------------------------------------------------------------------
+    C-x g        Magit status of the repository you are in
+    g            refresh                    q   close the Magit buffer
+    n / p        next / previous section, or hunk inside a diff
+    M-n / M-p    next / previous section at the same level
+    ^            up to the parent section
+    TAB          show / hide the section at the cursor
+    RET          visit what is at the cursor (file, hunk, commit, stash)
+    s / u        stage / unstage the section, hunk or lines at the cursor
+    C-SPC        start a region: s or u then acts on its lines only
+    c c          commit: write the message, C-c C-c to finish,
+                 C-c C-k to give up
+    l l / l a    log of this branch / of every branch
+    C-c M-g b    blame the file you are in (q to stop blaming)
+    z            stash menu: z stash, p pop, a apply, k drop
+    ?            every key Magit has for the buffer you are in
+
+  In a Magit buffer, a key that opens a menu (c, l, z ...) shows the
+  menu at the bottom of the frame.  C-g closes it.
+
+
+==== LESSON 01: The Status Buffer ====
+
+C-x g (or M-x mnav-start) shows the status buffer: what HEAD is, then
+sections for untracked files, unstaged and staged changes, stashes
+and recent commits.  n and p move from section to section, TAB folds
+and unfolds the one at the cursor, and ^ goes up to its parent.
+
+Exercise: find the Untracked files section.  It starts folded: TAB on
+its heading shows the file in it, which is named after the code word.
+
+
+==== LESSON 02: Reading a Diff ====
+
+Under Unstaged changes, each file can show its diff, one hunk per
+change.  Magit unfolds small diffs by itself; TAB on the file folds
+and unfolds it.  n and p hop from hunk to hunk.  RET on a hunk opens
+the file at that line.
+
+Exercise: put the cursor on notes.txt (unfold its diff if it is
+folded) and press n twice.  The second hunk adds the code word.
+
+
+==== LESSON 03: Staging Hunks and Lines ====
+
+s stages the hunk at the cursor, and u (in Staged changes) unstages
+it.  To stage only some lines of a hunk, select them first: C-SPC on
+the first line, move to the last, then s.
+
+Exercise: stage, from notes.txt,
+  - all of the first hunk ("+Label every jar."), and
+  - from the third hunk, only the line "+Add a pinch of salt."
+Leave everything else unstaged.  Then run M-x mnav-check: when the
+staged changes are right, it shows the code word.
+
+
+==== LESSON 04: Committing ====
+
+c opens the commit menu, and c again starts a commit.  Magit opens a
+buffer for the message, with the staged diff beside it.  Write the
+message, then C-c C-c commits.  C-c C-k gives up.
+
+Exercise: commit what you staged in Lesson 3, with the message
+"Update the notes".  Then M-x mnav-check shows the code word.
+
+
+==== LESSON 05: The Log ====
+
+l opens the log menu.  l l shows the current branch, l a shows every
+branch.  In the log, n and p move between commits, RET shows the
+commit at the cursor (its whole message, then its diff), and q goes
+back.
+
+Exercise: a branch called experiment holds one commit that main does
+not.  The code word is in the body of its message.
+
+
+==== LESSON 06: Blame ====
+
+Open poem.txt (RET on it from a diff, or C-x C-f).  C-c M-g b blames
+it: each block of lines gets a heading with the commit that last
+changed them, its author and its summary.  n and p move between
+blocks, RET shows the commit, and q stops blaming.
+
+Exercise: who last changed line 4 of poem.txt, the one about the
+stew?  The author's name is the code word.
+
+
+==== LESSON 07: Stashes ====
+
+A stash puts changes aside.  The status buffer lists stashes in their
+own section.  RET on a stash shows what is in it, a applies it, and
+k drops it.  z opens the stash menu: z z stashes all your changes, and
+z p brings the newest stash back and removes it from the list.
+
+Exercise: look inside the stash "half-baked idea".  The code word is
+in it.  Then stash your remaining changes to notes.txt with z z
+(Magit asks for a message), and bring them back with z p.
+
+
+==== FINAL ====
+
+Take the first letter of each code word, Lessons 1 to 7, in order,
+and run M-x mnav-answer.
+
+
+======================================================================
+  THE HELPER (elisp).  Spoilers inside: the code words are in here.
+  To load it:  M-> C-r END-OF-HELPER RET C-x C-e
+======================================================================
+(progn
+  (require 'subr-x)
+  (defvar mnav-file nil)
+  (setq mnav-file (or buffer-file-name load-file-name mnav-file))
+  (defvar mnav-root nil)
+  (setq mnav-root (expand-file-name "magit-sandbox/" (file-name-directory mnav-file)))
+  (defvar mnav-dir nil)
+  (setq mnav-dir (expand-file-name "cookbook/" mnav-root))
+  (defvar mnav-marker ".magit-sandbox")
+  (defun mnav--git (dir &rest args)
+    "Run git ARGS in DIR and return its output; signal an error on failure."
+    (let ((default-directory dir))
+      (with-temp-buffer
+        (unless (zerop (apply (function call-process) "git" nil t nil args))
+          (error "git %s failed: %s" (string-join args " ") (buffer-string)))
+        (buffer-string))))
+  (defun mnav--as (who date thunk)
+    "Call THUNK with git's author and committer set to WHO at DATE."
+    (let* ((mail (concat (downcase who) "@cookbook.invalid"))
+           (process-environment
+            (append (list (concat "GIT_AUTHOR_NAME=" who)
+                          (concat "GIT_AUTHOR_EMAIL=" mail)
+                          (concat "GIT_AUTHOR_DATE=" date)
+                          (concat "GIT_COMMITTER_NAME=" who)
+                          (concat "GIT_COMMITTER_EMAIL=" mail)
+                          (concat "GIT_COMMITTER_DATE=" date))
+                    process-environment)))
+      (funcall thunk)))
+  (defun mnav--write (dir file text)
+    (let ((f (expand-file-name file dir)))
+      (make-directory (file-name-directory f) t)
+      (with-temp-file f (insert text))))
+  (defun mnav--commit (dir who date msg &rest files)
+    "Write FILES (name, text, name, text ...) in DIR and commit them."
+    (while files (mnav--write dir (pop files) (pop files)))
+    (mnav--as who date (lambda ()
+                         (mnav--git dir "add" "-A")
+                         (mnav--git dir "commit" "-q" "-m" msg))))
+  (defun mnav--init (dir)
+    "Make DIR an empty repository with its own identity and no hooks."
+    (make-directory dir t)
+    (mnav--git dir "init" "-q")
+    (mnav--git dir "symbolic-ref" "HEAD" "refs/heads/main")
+    (dolist (kv '(("user.name" "You") ("user.email" "you@cookbook.invalid")
+                  ("commit.gpgsign" "false") ("tag.gpgsign" "false")
+                  ("core.hooksPath" ".git/no-hooks") ("core.autocrlf" "false")))
+      (mnav--git dir "config" (car kv) (cadr kv))))
+  (defun mnav--ensure-root ()
+    (let ((marker (expand-file-name mnav-marker mnav-root)))
+      (if (file-directory-p mnav-root)
+          (unless (file-exists-p marker)
+            (user-error "%s exists but has no %s file: not touching it" mnav-root mnav-marker))
+        (make-directory mnav-root t)
+        (with-temp-file marker (insert "Made by the Magit exercises.  Safe to delete.\n")))))
+  (defun mnav--kill-buffers-under (dir)
+    (dolist (b (buffer-list))
+      (let ((d (buffer-local-value (quote default-directory) b)))
+        (when (and d (file-in-directory-p d dir))
+          (let ((kill-buffer-query-functions nil))
+            (with-current-buffer b (set-buffer-modified-p nil))
+            (kill-buffer b))))))
+  (defconst mnav--notes-base
+    (concat "Kitchen notes\n=============\n\n"
+            "Wash your hands first.\n"
+            "Read the whole recipe before you start.\n"
+            "Keep the knives sharp.\n"
+            "Clean as you go.\n"
+            "Preheat the oven early.\n"
+            "Measure flour by weight.\n"
+            "Rest dough under a towel.\n"
+            "Cold butter makes flaky pastry.\n"
+            "Warm milk wakes up the yeast.\n"
+            "Do not crowd the pan.\n"
+            "Pat meat dry before searing.\n"
+            "Toast spices in a dry pan.\n"
+            "Salt pasta water well.\n"
+            "Save a cup of pasta water.\n"
+            "Let roasts rest before carving.\n"
+            "Store herbs like flowers, in water.\n"
+            "Freeze leftover stock in cubes.\n"
+            "Sharpen the peeler too.\n"
+            "Label the freezer bags.\n"
+            "Cool cakes before icing them.\n"
+            "Soup tastes better the next day.\n"
+            "Keep a list of what runs out.\n"))
+  (defun mnav--notes (&rest add)
+    "The notes with ADD lines in: a list of (AFTER-LINE . NEW-LINE)."
+    (let ((text mnav--notes-base))
+      (dolist (a add text)
+        (setq text (replace-regexp-in-string
+                    (concat "^" (regexp-quote (car a)) "\n")
+                    (lambda (m) (concat m (cdr a) "\n"))
+                    text t t)))))
+  (defconst mnav--jar (quote ("Read the whole recipe before you start." . "Label every jar.")))
+  (defconst mnav--icing (quote ("Save a cup of pasta water." . "Code word: ICING")))
+  (defconst mnav--salt (quote ("Soup tastes better the next day." . "Add a pinch of salt.")))
+  (defconst mnav--taste (quote ("Add a pinch of salt." . "Taste before serving.")))
+  (defconst mnav--poem
+    (concat "Salt for the sea and sugar for the bee,\n"
+            "Flour for the baker who gets up at three,\n"
+            "Pepper for the sneeze and butter for the pan,\n"
+            "%s\n"
+            "Lemon for the fish and honey for the tea,\n"
+            "And a cup of something warm for you and me.\n"))
+  (defun mnav--build (dir)
+    (mnav--init dir)
+    (mnav--commit dir "Basil" "2026-03-01T09:00:00+0000" "Start the cookbook"
+                  "README.md" "# The Cookbook\n\nRecipes and notes for the sandbox kitchen.\n"
+                  "poem.txt" (format mnav--poem "Water for the kettle, as much as it can."))
+    (mnav--commit dir "Rosemary" "2026-03-02T09:00:00+0000" "Freshen up the poem"
+                  "poem.txt" (format mnav--poem "Herbs for the stew, as fresh as you can."))
+    (mnav--commit dir "Basil" "2026-03-03T09:00:00+0000" "Add kitchen notes"
+                  "notes.txt" mnav--notes-base)
+    (mnav--commit dir "Basil" "2026-03-04T09:00:00+0000" "Add the bread recipe"
+                  "bread.txt" "Bread\n=====\n\n500 g flour\n350 g water\n10 g salt\n7 g yeast\n")
+    (mnav--git dir "branch" "experiment")
+    (mnav--git dir "checkout" "-q" "experiment")
+    (mnav--commit dir "Sage" "2026-03-05T09:00:00+0000"
+                  (concat "Try a sourdough starter\n\n"
+                          "Flour and water, fed twice a day for a week.\n\n"
+                          "Code word: OREGANO\n")
+                  "starter.txt" "Sourdough starter\n=================\n\n50 g flour\n50 g water\n")
+    (mnav--git dir "checkout" "-q" "main")
+    (mnav--commit dir "Basil" "2026-03-06T09:00:00+0000" "Add the soup recipe"
+                  "soup.txt" "Soup\n====\n\n1 onion\n2 carrots\n1 l stock\n")
+    (mnav--write dir "bread.txt"
+                 (concat (mnav--git dir "show" "HEAD:bread.txt") "\nCode word: YEAST\n"))
+    (mnav--as "Basil" "2026-03-07T09:00:00+0000"
+              (lambda () (mnav--git dir "stash" "push" "-q" "-m" "half-baked idea")))
+    (mnav--write dir "notes.txt" (mnav--notes mnav--jar mnav--icing mnav--salt mnav--taste))
+    (mnav--write dir "honey.txt" "Code word: HONEY\n"))
+  (defun mnav-start ()
+    "Build (or rebuild) the sandbox repository and open its status."
+    (interactive)
+    (mnav--ensure-root)
+    (mnav--kill-buffers-under mnav-dir)
+    (when (file-directory-p mnav-dir) (delete-directory mnav-dir t))
+    (mnav--build mnav-dir)
+    (if (fboundp (quote magit-status-setup-buffer))
+        (magit-status-setup-buffer mnav-dir)
+      (message "Built %s, but Magit is not loaded" mnav-dir))
+    (message "Sandbox ready in %s.  Lesson 1: the Untracked files section." mnav-dir))
+  (defun mnav--staged-ok ()
+    "nil if the index is right for Lesson 3, else why not."
+    (let ((staged (string-trim (mnav--git mnav-dir "diff" "--cached" "--name-only"))))
+      (cond ((string= staged "") "nothing is staged")
+            ((not (string= staged "notes.txt")) (format "staged files other than notes.txt: %s" staged))
+            ((not (string= (mnav--git mnav-dir "show" ":notes.txt")
+                           (mnav--notes mnav--jar mnav--salt)))
+             "the staged notes.txt should add exactly \"Label every jar.\" and \"Add a pinch of salt.\""))))
+  (defun mnav--committed-ok ()
+    "nil if HEAD is the Lesson 4 commit, else why not."
+    (let ((subject (string-trim (mnav--git mnav-dir "log" "-1" "--format=%s")))
+          (parent (string-trim (mnav--git mnav-dir "log" "-1" "--format=%s" "HEAD^"))))
+      (cond ((not (string= parent "Add the soup recipe"))
+             "make exactly one commit on top of \"Add the soup recipe\"")
+            ((not (string= (downcase subject) "update the notes"))
+             (format "the commit message is \"%s\", not \"Update the notes\"" subject))
+            ((not (string= (mnav--git mnav-dir "show" "HEAD:notes.txt")
+                           (mnav--notes mnav--jar mnav--salt)))
+             "the commit should add exactly \"Label every jar.\" and \"Add a pinch of salt.\""))))
+  (defun mnav-check ()
+    "Check Lessons 3 and 4, and return the message."
+    (interactive)
+    (let ((committed (not (mnav--committed-ok))))
+      (message "%s"
+               (cond (committed
+                      (concat "Lesson 3: code word " (string-reverse "NORFFAS")
+                              ".  Lesson 4: code word " (string-reverse "EMYHT") "."))
+                     ((not (mnav--staged-ok))
+                      (concat "Lesson 3: code word " (string-reverse "NORFFAS")
+                              ".  Lesson 4: not committed yet."))
+                     (t (concat "Lesson 3: not yet: " (mnav--staged-ok) "."))))))
+  (defun mnav-answer (word)
+    "Check the final answer, and return the message."
+    (interactive "sThe word: ")
+    (message "%s" (if (string= (upcase (string-trim word)) (string-reverse "YROTSIH"))
+                 "Correct!  You can read a repository's whole story now."
+               "Not quite.  Check the first letter of each code word.")))
+  (defun mnav-clean ()
+    "Delete the sandbox repository."
+    (interactive)
+    (mnav--ensure-root)
+    (mnav--kill-buffers-under mnav-dir)
+    (when (file-directory-p mnav-dir) (delete-directory mnav-dir t))
+    (message "Deleted %s" mnav-dir))
+  (message "Magit tutorial helper loaded.  M-x mnav-start to begin."))
+END-OF-HELPER
+
+
+======================================================================
+  ANSWERS.  Spoilers.
+======================================================================
+  01  HONEY     honey.txt, in Untracked files
+  02  ICING     n n from notes.txt: the second hunk
+  03  SAFFRON   s on the first hunk; C-SPC on "+Add a pinch of salt."
+                (the region only has to touch that line), s
+  04  THYME     c c, type "Update the notes", C-c C-c
+  05  OREGANO   l a, then RET on "Try a sourdough starter"
+  06  ROSEMARY  C-c M-g b in poem.txt: line 4 is from "Freshen up the
+                poem", by Rosemary
+  07  YEAST     RET on stash@{0} in the Stashes section
+  FINAL         HISTORY

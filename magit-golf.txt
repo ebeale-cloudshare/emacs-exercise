@@ -1,0 +1,475 @@
+                     M A G I T   G O L F
+                     ===================
+
+  Bring a git repository from START to TARGET with Magit, in as few
+  keystrokes as you can.
+
+  ----------------------------------------------------------------------
+  SCORING RULES
+  ----------------------------------------------------------------------
+  * Each key press counts as 1, as in emacs-golf.txt.  Text you type
+    (a commit message, a branch name) counts per character.
+  * Each hole starts in the Magit status buffer of a fresh repository,
+    with the cursor at the top.
+  * Pars assume an empty minibuffer history.
+
+  ----------------------------------------------------------------------
+  HOW TO PLAY
+  ----------------------------------------------------------------------
+    1. Load the harness:  M-> C-r END-OF-HARNESS RET C-x C-e
+    2. Start a hole:      M-x mgolf-hole RET 1 RET
+       This builds magit-sandbox/hole-01 next to this file and opens
+       its status buffer.
+    3. Change the repository until it matches the TARGET.
+    4. Press C-c C-x to check, from any buffer.
+    5. M-x mgolf-hole again rebuilds the hole.  M-x mgolf-quit stops.
+
+  Reading START and TARGET:
+    branch     the branch you are on
+    commits    the subjects of its commits, newest first
+    staged     lines added (+) or removed (-) in the index
+    unstaged   lines added or removed in the working tree
+    untracked  files git doesn't track
+    stashes    what each stash adds or removes, newest first
+    branches   every branch
+  A commit message is checked through its subject only.  A stash's
+  message isn't checked at all.
+
+  Nothing here touches your own repositories.  The harness only ever
+  deletes magit-sandbox/hole-NN, and only when magit-sandbox contains
+  its marker file.  Commits are made as "You <you@cookbook.invalid>".
+
+
+==[ HOLE 01: Commit Everything ]==  Par: 9
+Commit both changes with the message "Tidy".
+--- START ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  bread.txt: +1 tbsp honey; soup.txt: +1 bay leaf
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- TARGET ---
+branch:    main
+commits:   Tidy / Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- END ---
+
+
+==[ HOLE 02: The Middle Hunk ]==  Par: 4
+Stage only the second of the three changes to notes.txt.
+--- START ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  notes.txt: +Label every jar., +Sift the flour twice., +Add a pinch of salt.
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- TARGET ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    notes.txt: +Sift the flour twice.
+unstaged:  notes.txt: +Label every jar., +Add a pinch of salt.
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- END ---
+
+
+==[ HOLE 03: Typo ]==  Par: 7
+Fix the typo in the last commit's message.
+--- START ---
+branch:    main
+commits:   Add the sopu recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- TARGET ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- END ---
+
+
+==[ HOLE 04: Uncommit ]==  Par: 5
+Undo the last commit, but keep its changes staged.
+--- START ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- TARGET ---
+branch:    main
+commits:   Add the bread recipe / Start the cookbook
+staged:    soup.txt: +Soup, +====, +, +1 onion, +2 carrots, +1 l stock
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- END ---
+
+
+==[ HOLE 05: Branch Out ]==  Par: 7
+Make a branch called salt here, and switch to it.
+--- START ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main
+--- TARGET ---
+branch:    salt
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  main salt
+--- END ---
+
+
+==[ HOLE 06: Swap ]==  Par: 7
+Put your change in a stash, and bring the stashed one back.
+--- START ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  soup.txt: +1 bay leaf
+untracked: (none)
+stashes:   bread.txt: +1 tbsp honey
+branches:  main
+--- TARGET ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  bread.txt: +1 tbsp honey
+untracked: (none)
+stashes:   soup.txt: +1 bay leaf
+branches:  main
+--- END ---
+
+
+==[ HOLE 07: Pick a Cherry ]==  Par: 6
+Copy the older of experiment's two commits onto main, and only that
+one.
+--- START ---
+branch:    main
+commits:   Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  experiment main
+--- TARGET ---
+branch:    main
+commits:   Try a sourdough starter / Add the soup recipe / Add the bread recipe / Start the cookbook
+staged:    (none)
+unstaged:  (none)
+untracked: (none)
+stashes:   (none)
+branches:  experiment main
+--- END ---
+
+
+
+(progn
+  (require 'subr-x)
+  (require 'cl-lib)
+  (defvar mgolf-file nil)
+  (setq mgolf-file (or buffer-file-name mgolf-file))
+  (defvar mgolf-root nil)
+  (setq mgolf-root (expand-file-name "magit-sandbox/" (file-name-directory mgolf-file)))
+  (defvar mgolf-marker ".magit-sandbox")
+  (defvar mgolf-current nil)
+  (defvar mgolf-dir nil)
+  (defvar mgolf-check-keys 0)
+  (defun mgolf--git (dir &rest args)
+    (let ((default-directory dir))
+      (with-temp-buffer
+        (unless (zerop (apply (function call-process) "git" nil t nil args))
+          (error "git %s failed: %s" (string-join args " ") (buffer-string)))
+        (buffer-string))))
+  (defun mgolf--lines (dir &rest args)
+    (split-string (apply (function mgolf--git) dir args) "\n" t))
+  (defun mgolf--as (who date thunk)
+    (let* ((mail (concat (downcase who) "@cookbook.invalid"))
+           (process-environment
+            (append (list (concat "GIT_AUTHOR_NAME=" who) (concat "GIT_AUTHOR_EMAIL=" mail)
+                          (concat "GIT_AUTHOR_DATE=" date) (concat "GIT_COMMITTER_NAME=" who)
+                          (concat "GIT_COMMITTER_EMAIL=" mail) (concat "GIT_COMMITTER_DATE=" date))
+                    process-environment)))
+      (funcall thunk)))
+  (defun mgolf--write (dir file text)
+    (with-temp-file (expand-file-name file dir) (insert text)))
+  (defun mgolf--append (dir file text)
+    (mgolf--write dir file (concat (mgolf--git dir "show" (concat "HEAD:" file)) text)))
+  (defun mgolf--commit (dir date msg &rest files)
+    (while files (mgolf--write dir (pop files) (pop files)))
+    (mgolf--as "Basil" date (lambda ()
+                              (mgolf--git dir "add" "-A")
+                              (mgolf--git dir "commit" "-q" "-m" msg))))
+  (defconst mgolf--notes
+    (concat "Kitchen notes\n=============\n\n"
+            "Wash your hands first.\nRead the whole recipe before you start.\n"
+            "Keep the knives sharp.\nClean as you go.\nPreheat the oven early.\n"
+            "Measure flour by weight.\nRest dough under a towel.\n"
+            "Cold butter makes flaky pastry.\nWarm milk wakes up the yeast.\n"
+            "Do not crowd the pan.\nPat meat dry before searing.\n"
+            "Toast spices in a dry pan.\nSalt pasta water well.\n"
+            "Let roasts rest before carving.\nFreeze leftover stock in cubes.\n"
+            "Soup tastes better the next day.\nKeep a list of what runs out.\n"))
+  (defun mgolf--base (dir &optional soup-subject)
+    (make-directory dir t)
+    (mgolf--git dir "init" "-q")
+    (mgolf--git dir "symbolic-ref" "HEAD" "refs/heads/main")
+    (dolist (kv (quote (("user.name" "You") ("user.email" "you@cookbook.invalid")
+                        ("commit.gpgsign" "false") ("tag.gpgsign" "false")
+                        ("core.hooksPath" ".git/no-hooks") ("core.autocrlf" "false"))))
+      (mgolf--git dir "config" (car kv) (cadr kv)))
+    (mgolf--commit dir "2026-03-01T09:00:00+0000" "Start the cookbook"
+                   "README.md" "# The Cookbook\n" "notes.txt" mgolf--notes)
+    (mgolf--commit dir "2026-03-02T09:00:00+0000" "Add the bread recipe"
+                   "bread.txt" "Bread\n=====\n\n500 g flour\n350 g water\n")
+    (mgolf--commit dir "2026-03-03T09:00:00+0000" (or soup-subject "Add the soup recipe")
+                   "soup.txt" "Soup\n====\n\n1 onion\n2 carrots\n1 l stock\n"))
+  (defun mgolf--build (n dir)
+    (pcase n
+      (1 (mgolf--base dir)
+         (mgolf--append dir "bread.txt" "1 tbsp honey\n")
+         (mgolf--append dir "soup.txt" "1 bay leaf\n"))
+      (2 (mgolf--base dir)
+         (mgolf--write dir "notes.txt"
+                       (replace-regexp-in-string
+                        "^Read the whole recipe before you start.\n" "\\&Label every jar.\n"
+                        (replace-regexp-in-string
+                         "^Warm milk wakes up the yeast.\n" "\\&Sift the flour twice.\n"
+                         (replace-regexp-in-string
+                          "^Soup tastes better the next day.\n" "\\&Add a pinch of salt.\n"
+                          mgolf--notes)))))
+      (3 (mgolf--base dir "Add the sopu recipe"))
+      ((or 4 5) (mgolf--base dir))
+      (6 (mgolf--base dir)
+         (mgolf--append dir "bread.txt" "1 tbsp honey\n")
+         (mgolf--as "Basil" "2026-03-04T09:00:00+0000"
+                    (lambda () (mgolf--git dir "stash" "push" "-q" "-m" "honey")))
+         (mgolf--append dir "soup.txt" "1 bay leaf\n"))
+      (7 (mgolf--base dir)
+         (mgolf--git dir "checkout" "-q" "-b" "experiment" "HEAD~1")
+         (mgolf--commit dir "2026-03-04T09:00:00+0000" "Try a sourdough starter"
+                        "starter.txt" "Sourdough starter\n=================\n\n50 g flour\n50 g water\n")
+         (mgolf--commit dir "2026-03-05T09:00:00+0000" "Feed the starter twice a day"
+                        "starter.txt" "Sourdough starter\n=================\n\n50 g flour\n50 g water\nFeed twice a day.\n")
+         (mgolf--git dir "checkout" "-q" "main"))))
+  (defun mgolf--diff-summary (diff)
+    "\"file: +line, -line; file2: ...\" for the changed lines of DIFF."
+    (let (files file)
+      (dolist (l (split-string diff "\n"))
+        (cond ((string-match "^diff --git a/\\(.*\\) b/" l)
+               (setq file (match-string 1 l))
+               (push (list file) files))
+              ((or (string-prefix-p "+++ " l) (string-prefix-p "--- " l)))
+              ((string-match-p "^[-+]" l)
+               (setcdr (car files) (append (cdar files) (list l))))))
+      (if (null files) "(none)"
+        (mapconcat (lambda (f) (concat (car f) ": " (string-join (cdr f) ", ")))
+                   (nreverse files) "; "))))
+  (defun mgolf--state (dir)
+    "The repository in DIR, in the notation of START and TARGET."
+    (let ((stashes (mgolf--lines dir "stash" "list" "--format=%gd")))
+      (string-join
+       (list
+        (concat "branch:    " (string-trim (mgolf--git dir "rev-parse" "--abbrev-ref" "HEAD")))
+        (concat "commits:   " (string-join (mgolf--lines dir "log" "--format=%s") " / "))
+        (concat "staged:    " (mgolf--diff-summary (mgolf--git dir "diff" "--cached" "-U0" "--no-color" "--no-ext-diff")))
+        (concat "unstaged:  " (mgolf--diff-summary (mgolf--git dir "diff" "-U0" "--no-color" "--no-ext-diff")))
+        (concat "untracked: " (let ((u (mgolf--lines dir "ls-files" "--others" "--exclude-standard")))
+                                (if u (string-join u " ") "(none)")))
+        (concat "stashes:   "
+                (if stashes
+                    (mapconcat (lambda (s) (mgolf--diff-summary
+                                            (mgolf--git dir "stash" "show" "-p" "-U0" "--no-color" "--no-ext-diff" s)))
+                               stashes " | ")
+                  "(none)"))
+        (concat "branches:  " (string-join (mgolf--lines dir "branch" "--format=%(refname:short)") " ")))
+       "\n")))
+  (defun mgolf--read-hole (n)
+    (with-temp-buffer
+      (insert-file-contents mgolf-file)
+      (goto-char (point-min))
+      (unless (re-search-forward
+               (format "^==\\[ HOLE %02d: \\(.*?\\) \\]== +Par: +\\([0-9]+\\)" n) nil t)
+        (user-error "No hole %d in %s" n mgolf-file))
+      (let ((title (match-string 1)) (par (string-to-number (match-string 2))) start)
+        (re-search-forward "^--- START ---\n")
+        (setq start (point))
+        (re-search-forward "^--- TARGET ---\n")
+        (list n title par
+              (string-trim-right (buffer-substring-no-properties start (match-beginning 0)))
+              (let ((b (point)))
+                (re-search-forward "^--- END ---")
+                (string-trim-right (buffer-substring-no-properties b (match-beginning 0))))))))
+  (defun mgolf--ensure-root ()
+    (let ((marker (expand-file-name mgolf-marker mgolf-root)))
+      (if (file-directory-p mgolf-root)
+          (unless (file-exists-p marker)
+            (user-error "%s exists but has no %s file: not touching it" mgolf-root mgolf-marker))
+        (make-directory mgolf-root t)
+        (with-temp-file marker (insert "Made by the Magit exercises.  Safe to delete.\n")))))
+  (defun mgolf--kill-buffers-under (dir)
+    (dolist (b (buffer-list))
+      (let ((d (buffer-local-value (quote default-directory) b)))
+        (when (and d (file-in-directory-p d dir))
+          (let ((kill-buffer-query-functions nil))
+            (with-current-buffer b (set-buffer-modified-p nil))
+            (kill-buffer b))))))
+  (define-minor-mode mgolf-mode
+    "Global minor mode while playing Magit golf.  C-c C-x checks."
+    :global t
+    :lighter " MGolf"
+    :keymap (list (cons (kbd "C-c C-x") (quote mgolf-check))))
+  (defun mgolf-hole (n)
+    "Start Magit golf hole N."
+    (interactive "nHole number: ")
+    (let ((hole (mgolf--read-hole n))
+          (dir (expand-file-name (format "hole-%02d/" n) mgolf-root)))
+      (unless (fboundp (quote magit-status-setup-buffer))
+        (user-error "Magit golf needs Magit (see ~/.emacs.d/config.org)"))
+      (mgolf--ensure-root)
+      (mgolf--kill-buffers-under dir)
+      (when (file-directory-p dir) (delete-directory dir t))
+      (mgolf--build n dir)
+      (magit-status-setup-buffer dir)
+      (delete-other-windows)
+      (goto-char (point-min))
+      (mgolf-mode 1)
+      (setq mgolf-current hole mgolf-dir dir mgolf-check-keys 0)
+      (clear-this-command-keys)
+      (message "Hole %d: %s.  Par %d.  Go!  (C-c C-x to check)" n (nth 1 hole) (nth 2 hole))))
+  (defun mgolf--count-keys (events)
+    (let ((n 0) (i 0) (len (length events)) (tty (not (display-graphic-p))))
+      (while (< i len)
+        (let ((e (aref events i)))
+          (setq n (1+ n) i (1+ i))
+          (when (and tty (eq e 27) (< i len))
+            (let ((nx (aref events i)))
+              (cond ((eq nx 79) (setq i (min len (+ i 2))))
+                    ((eq nx 91)
+                     (setq i (1+ i))
+                     (while (and (< i len)
+                                 (not (and (integerp (aref events i))
+                                           (<= 64 (aref events i) 126))))
+                       (setq i (1+ i)))
+                     (setq i (1+ i)))
+                    (t (setq i (1+ i))))))))
+      n))
+  (defun mgolf-check ()
+    "Check the hole's repository against its target."
+    (interactive)
+    (unless mgolf-current (user-error "No Magit golf hole in play.  Use M-x mgolf-hole"))
+    (setq mgolf-check-keys (+ mgolf-check-keys (length (this-command-keys-vector))))
+    (let* ((events (recent-keys))
+           (keys (- (mgolf--count-keys events) mgolf-check-keys))
+           (n (nth 0 mgolf-current))
+           (par (nth 2 mgolf-current))
+           (have (mgolf--state mgolf-dir))
+           (want (nth 4 mgolf-current)))
+      (if (not (string= have want))
+          (let ((diff (seq-find (lambda (pair) (not (string= (car pair) (cdr pair))))
+                                (cl-mapcar (function cons)
+                                           (split-string have "\n") (split-string want "\n")))))
+            (message "Hole %d: not a match yet (%d keys so far).  Now  %s\n  Want  %s"
+                     n keys (car diff) (cdr diff)))
+        (message "Hole %d SOLVED in %d keystrokes.  Par %d.  %s"
+                 n keys par
+                 (cond ((< keys par) "Under par!  Brilliant.")
+                       ((= keys par) "Par.  Well played.")
+                       ((<= keys (+ par 2)) "Close.  Try again?")
+                       (t "Solved.  Now find a shorter way."))))
+      (when (>= (length events) (lossage-size))
+        (message "More than %d keys: the count is only a minimum.  M-x mgolf-hole to retry."
+                 (lossage-size)))))
+  (defun mgolf-quit ()
+    "Stop playing Magit golf."
+    (interactive)
+    (mgolf-mode -1)
+    (setq mgolf-current nil)
+    (message "Magit golf over.  The repositories stay in %s until you delete it." mgolf-root))
+  (message "Magit golf harness loaded from %s.  M-x mgolf-hole to play." mgolf-file))
+END-OF-HARNESS
+
+
+SPOILERS BELOW.  Scroll down only when you want to see the solutions.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+SOLUTIONS
+=========
+Each line gives the hole, the key count in brackets, and the keys.
+
+HOLE 01 [9]  S c c Tidy C-c C-c
+             S stages everything.  Also 9: c c y Tidy C-c C-c.  With
+             nothing staged, Magit offers to stage it all for you.
+
+HOLE 02 [4]  C-s S RET s
+             isearch opens the folded diff, and an uppercase letter
+             makes it case-sensitive: the first capital S is in "Sift".
+             s stages the hunk around the cursor.  By sections it's
+             n n TAB n n s (6): small diffs start folded.
+
+HOLE 03 [7]  c w C-s p C-t C-c C-c
+             c w rewords the last commit.  The first p in the message is
+             in "sopu".  C-t leaves isearch and swaps the letters around
+             the cursor.
+
+HOLE 04 [5]  X s @ ~ M-RET
+             @~ is git for HEAD~.  M-RET makes vertico take what you
+             typed; RET would take its top candidate, main.
+
+HOLE 05 [7]  b s salt RET
+             b s (spinoff) makes a branch here and switches to it.  It
+             would also reset main to its upstream, but main has none.
+             b c RET salt RET takes 8.
+
+HOLE 06 [7]  z z RET z p C-n RET
+             z z stashes the soup change (RET: no message), and z p
+             offers the newest stash first, so C-n moves to the honey
+             one.
+
+HOLE 07 [6]  l a n A A RET
+             l a logs every branch, newest first: experiment's two
+             commits are on top.  n moves to the older one, and the
+             cherry-pick (A A) offers the commit at the cursor.

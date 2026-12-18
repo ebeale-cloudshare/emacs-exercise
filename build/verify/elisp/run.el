@@ -65,10 +65,12 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
     ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
     ("window-golf" "window golf holes, with your config" ,(lambda (_) (verify-nav "window-golf")))
     ("org-workflow" "Org workflow lessons, with your config" ,(lambda (_) (verify-nav "org-workflow")))
+    ("magit-nav" "Magit lessons, with your config" ,(lambda (_) (verify-nav "magit-nav")))
+    ("magit-golf" "Magit golf holes, with your config" ,(lambda (_) (verify-nav "magit-golf")))
     ("regexp" "regexp solutions [EXERCISE ...]" ,#'verify-regexp)
     ("golf" "text golf holes [HOLE ...]" ,#'verify-golf)
     ("dired-golf" "Dired golf holes [HOLE ...]" ,#'verify-dired-golf)
-    ("pty" "terminal key counting [golf] [dired-golf] [config-golf] [window-golf]" ,#'verify-pty))
+    ("pty" "terminal key counting [golf] [dired-golf] [config-golf] [window-golf] [magit-nav] [magit-golf]" ,#'verify-pty))
   "Each step: (NAME DESCRIPTION FUNCTION).  FUNCTION takes the extra
 command-line arguments and returns t on success.")
 

@@ -10,7 +10,8 @@ Lisp error was signalled after a check.
 
 Linux/macOS only (needs the pty module).
 
-Usage: pty_harness.py [golf] [dired-golf] [config-golf] [window-golf]   (default: all)
+Usage: pty_harness.py [golf] [dired-golf] [config-golf] [window-golf]
+                      [magit-nav] [magit-golf]   (default: all)
 """
 
 import os
@@ -135,24 +136,37 @@ def config_available():
     return os.path.isfile(cfg) and os.path.isdir(pkgs)
 
 
-def with_config(rep, name, file, start_command, holes, wanted):
-    """Play HOLES, a list of (number, keys), of FILE in emacs -nw with
-    your config loaded; check each with C-c C-x; expect WANTED."""
+def config_session(name, file, body):
+    """Open a copy of FILE in emacs -nw with your config loaded, call
+    BODY(term, path of the copy), and return what it returns (*Messages*).
+    Return None, after printing SKIP, when your config isn't there."""
     if not config_available():
         print(f'SKIP {name}: no config.org or elpaca builds dir')
-        return
+        return None
     work = scratch_copy(file)
     try:
         t = Term(work, ['-l', os.path.join(ELISP, 'config-env.el'), '--eval', '(config-env-load)'])
-        t.send(LOAD, 1.5)
-        for n, keys in holes:
-            t.send(ESC + b'x' + start_command + b'\r' + n.encode() + b'\r', 1.5)
-            t.send(keys, 2)
-            t.send(b'\x03\x18', 1)                                   # C-c C-x
-        msgs = t.messages(work + '.messages')
+        return body(t, work)
     finally:
         cleanup(work)
-    expect(rep, name, msgs, wanted)
+
+
+def with_config(rep, name, file, start_command, holes, wanted):
+    """Play HOLES, a list of (number, keys), of FILE in emacs -nw with
+    your config loaded; check each with C-c C-x; expect WANTED.  KEYS is
+    bytes, or a list of bytes to send with a pause after each (say, to
+    let a commit message buffer open)."""
+    def body(t, work):
+        t.send(LOAD, 1.5)
+        for n, keys in holes:
+            t.send(ESC + b'x' + start_command + b'\r' + n.encode() + b'\r', 2)
+            for chunk in (keys if isinstance(keys, list) else [keys]):
+                t.send(chunk, 2)
+            t.send(b'\x03\x18', 1)                                   # C-c C-x
+        return t.messages(work + '.messages')
+    msgs = config_session(name, file, body)
+    if msgs is not None:
+        expect(rep, name, msgs, wanted)
 
 
 def config_golf(rep):
@@ -190,6 +204,51 @@ def window_golf(rep):
     ])
 
 
+def magit_golf(rep):
+    with_config(rep, 'magit-golf', 'magit-golf.txt', b'mgolf-hole', [
+        ('1', [b'Scc', b'Tidy\x03\x03']),
+        ('2', b'\x13S\rs'),                                         # C-s S RET s
+        ('3', [b'cw', b'\x13p\x14\x03\x03']),                         # C-s p C-t C-c C-c
+        ('4', [b'Xs', b'@~' + ESC + b'\r']),                         # M-RET
+        ('5', [b'bs', b'salt\r']),
+        ('6', [b'zz\r', b'zp', b'\x0e\r']),                           # C-n RET
+        ('7', [b'la', b'n', b'AA\r']),
+    ], [f'Hole {n} SOLVED in {k} keystrokes.  Par {k}.'
+        for n, k in ((1, 9), (2, 4), (3, 7), (4, 5), (5, 7), (6, 7), (7, 6))])
+
+
+def magit_nav(rep):
+    """The Magit lessons batch can't play: c c, RET on a stash, blame."""
+    def body(t, work):
+        poem = os.path.join(os.path.dirname(work), 'magit-sandbox', 'cookbook', 'poem.txt')
+        for keys, wait in (
+                (ESC + b'>\x12END-OF-HELPER\r\x18\x05', 1.5),            # load the helper
+                (ESC + b'xmnav-start\r', 4),
+                (b'\x13^\\+Label\r\x01s', 2),                              # lesson 3
+                (b'\x13^\\+Add a pinch\r\x01\x00\x05s', 2),
+                (b'cc', 3),                                                # lesson 4
+                (b'Update the notes\x03\x03', 3),
+                (ESC + b'xmnav-check\r', 1.5),
+                (b'\x13^stash@\r\x01\r', 2),                                # lesson 7
+                (ESC + b':(message "STASH %S %S" major-mode (and (string-match-p "Code word: YEAST" (buffer-string)) t))\r', 1),
+                (b'\x18\x06' + poem.encode() + b'\r', 2),                     # lesson 6
+                (ESC + b'gg4\r', 1),
+                (b'\x03' + ESC + b'gb', 3),                                 # C-c M-g b
+                (ESC + b':(message "BLAME %s" (magit-git-string "log" "-1" "--format=%an" (oref (magit-current-blame-chunk) orig-rev)))\r', 1),
+                (b'q', 1),
+                (ESC + b':(message "BLAMING %S" (bound-and-true-p magit-blame-mode))\r', 1)):
+            t.send(keys, wait)
+        return t.messages(work + '.messages')
+    msgs = config_session('magit-nav', 'magit-nav-exercise.txt', body)
+    if msgs is not None:
+        expect(rep, 'magit-nav', msgs, [
+            'Lesson 3: code word SAFFRON.  Lesson 4: code word THYME.',
+            'STASH magit-stash-mode t',
+            'BLAME Rosemary',
+            'BLAMING nil',
+        ])
+
+
 def expect(rep, name, msgs, wanted):
     if not msgs:
         rep.line(False, name, 'no *Messages* captured (Emacs did not start?)')
@@ -210,8 +269,13 @@ def main(which):
         config_golf(rep)
     if 'window-golf' in which:
         window_golf(rep)
+    if 'magit-nav' in which:
+        magit_nav(rep)
+    if 'magit-golf' in which:
+        magit_golf(rep)
     return rep.finish()
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf', 'config-golf', 'window-golf']))
+    sys.exit(main(sys.argv[1:] or ['golf', 'dired-golf', 'config-golf', 'window-golf',
+                          'magit-nav', 'magit-golf']))

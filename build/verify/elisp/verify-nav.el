@@ -13,7 +13,9 @@
     ("dired-nav" . "dired-nav-exercise.txt")
     ("config-golf" . "config-golf.txt")
     ("window-golf" . "window-golf.txt")
-    ("org-workflow" . "org-workflow-exercise.org"))
+    ("org-workflow" . "org-workflow-exercise.org")
+    ("magit-nav" . "magit-nav-exercise.txt")
+    ("magit-golf" . "magit-golf.txt"))
   "Check name -> the exercise file it checks.")
 
 (defun verify-nav (name)
