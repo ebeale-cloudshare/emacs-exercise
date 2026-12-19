@@ -1,0 +1,225 @@
+#+TITLE: Appendix A: The =the-the= Function
+#+STARTUP: content
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "../elisp-intro-exercise/elisp-intro.el"))
+
+Part of /Programming in Emacs Lisp: an interactive Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eintr#the-the][the-the]].
+
+Sometimes when you you write text, you duplicate words—as with “you
+you” near the beginning of this sentence.  I find that most
+frequently, I duplicate “the”; hence, I call the function for
+detecting duplicated words, =the-the=.
+
+As a first step, you could use the following regular expression to
+search for duplicates:
+
+#+begin_example
+\\(\\w+[ \t\n]+\\)\\1
+#+end_example
+
+This regexp matches one or more word-constituent characters followed
+by one or more spaces, tabs, or newlines.  However, it does not detect
+duplicated words on different lines, since the ending of the first
+word, the end of the line, is different from the ending of the second
+word, a space.  (For more information about regular expressions, see
+[[file:12-regexp-search.org][Regular Expression Searches]], as well as
+[[info:emacs#Regexps][Syntax of Regular Expressions]], and [[info:elisp#Regular Expressions][Regular Expressions]].)
+
+You might try searching just for duplicated word-constituent
+characters but that does not work since the pattern detects doubles
+such as the two occurrences of “th” in “with the”.
+
+Another possible regexp searches for word-constituent characters
+followed by non-word-constituent characters, reduplicated.  Here,
+=\\w+= matches one or more word-constituent characters and
+=\\W*= matches zero or more non-word-constituent characters.
+
+#+begin_example
+\\(\\(\\w+\\)\\W*\\)\\1
+#+end_example
+
+Again, not useful.
+
+Here is the pattern that I use.  It is not perfect, but good enough.
+=\\b= matches the empty string, provided it is at the beginning
+or end of a word; =[^@ \n\t]+= matches one or more occurrences of
+any characters that are /not/ an @-sign, space, newline, or tab.
+
+#+begin_example
+\\b\\([^@ \n\t]+\\)[ \n\t]+\\1\\b
+#+end_example
+
+One can write more complicated expressions, but I found that this
+expression is good enough, so I use it.
+
+Here is the =the-the= function, as I include it in my
+=.emacs= file, along with a handy global key binding:
+
+#+begin_src emacs-lisp
+(defun the-the ()
+  "Search forward for for a duplicated word."
+  (interactive)
+  (message "Searching for for duplicated words ...")
+  (push-mark)
+  ;; This regexp is not perfect
+  ;; but is fairly good over all:
+  (if (re-search-forward
+       "\\b\\([^@ \n\t]+\\)[ \n\t]+\\1\\b" nil 'move)
+      (message "Found duplicated word.")
+    (message "End of buffer")))
+
+;; Bind 'the-the' to  C-c \
+(global-set-key "\C-c\\" 'the-the)
+#+end_src
+
+Here is test text:
+
+#+begin_example
+one two two three four five
+five six seven
+#+end_example
+
+You can substitute the other regular expressions shown above in the
+function definition and try each of them on this list.
+
+* Checked exercises
+These come from the short course, [[file:../elisp-intro-exercise/18-the-the.org][18-the-the.org]];
+section numbers in them refer to it.  Passing one here counts there too.
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what
+is still wrong.  The checks try your code on sample texts in a
+temporary buffer.
+
+** Exercise 18.1: The regexp
+Write an expression whose value is a regexp (a string) that matches a
+doubled word: a whole word, then one or more spaces, tabs or
+newlines, then the same whole word.  Group 1 must be the word.  It
+should find "two" in "one two two three" and "six" in "six\nsix", but
+nothing in "with the", "the theory" or "this is".
+
+#+NAME: ex-18.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.1")
+#+end_src
+
+** Exercise 18.2: Find the next double
+Write a command =my-dup-next= that searches forward from point for a
+doubled word.  If it finds one, it leaves point just after the second
+copy and returns the word.  If not, it moves point to the end of the
+buffer, says so with =message=, and returns =nil=.  It should also
+=push-mark= before searching, like the book's.
+
+#+NAME: ex-18.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.2")
+#+end_src
+
+** Exercise 18.3: List them all
+Write a function =my-dup-list= that returns a list of every doubled
+word in the buffer, in order, wherever point is, and leaves point
+where it was.  For "the the cat sat sat on\non the mat" it returns
+=("the" "sat" "on")=.
+
+#+NAME: ex-18.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.3")
+#+end_src
+
+** Exercise 18.4: Remove them
+Write a command =my-dup-remove= that goes through the whole buffer
+and deletes the second copy of every doubled word, together with the
+whitespace before it, so "one two two three" becomes "one two three".
+It returns how many it removed.
+
+#+NAME: ex-18.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.4")
+#+end_src
+
+** Exercise 18.5: Any case
+"The the" is a double too.  Write a function =my-dup-in-string= that
+returns the first doubled word in a string, ignoring case, as the
+first copy is written (so "The the cat" gives "The"), or =nil= if
+there is none.  Bind =case-fold-search= yourself: the check sets it
+to =nil= before calling your function.
+
+#+NAME: ex-18.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "18.5")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-18.1
+#+begin_src emacs-lisp
+"\\<\\(\\w+\\)[ \t\n]+\\1\\>"
+#+end_src
+
+#+NAME: answer-18.2
+#+begin_src emacs-lisp
+(defun my-dup-next ()
+  "Move forward to just after the next doubled word."
+  (interactive)
+  (push-mark)
+  (if (re-search-forward "\\<\\(\\w+\\)[ \t\n]+\\1\\>" nil 'move)
+      (progn (message "Doubled: %s" (match-string 1))
+             (match-string 1))
+    (message "No doubled words after this point")
+    nil))
+#+end_src
+
+#+NAME: answer-18.3
+#+begin_src emacs-lisp
+(defun my-dup-list ()
+  "Every doubled word in the buffer, in order."
+  (save-excursion
+    (goto-char (point-min))
+    (let (words)
+      (while (re-search-forward "\\<\\(\\w+\\)[ \t\n]+\\1\\>" nil t)
+        (push (match-string 1) words))
+      (nreverse words))))
+#+end_src
+
+#+NAME: answer-18.4
+#+begin_src emacs-lisp
+(defun my-dup-remove ()
+  "Delete the second copy of each doubled word; return how many."
+  (interactive)
+  (save-excursion
+    (goto-char (point-min))
+    (let ((count 0))
+      (while (re-search-forward "\\<\\(\\w+\\)[ \t\n]+\\1\\>" nil t)
+        (delete-region (match-end 1) (match-end 0))
+        (setq count (1+ count)))
+      count)))
+#+end_src
+
+#+NAME: answer-18.5
+#+begin_src emacs-lisp
+(defun my-dup-in-string (string)
+  "The first doubled word in STRING, ignoring case, or nil."
+  (let ((case-fold-search t))
+    (when (string-match "\\<\\(\\w+\\)[ \t\n]+\\1\\>" string)
+      (match-string 1 string))))
+#+end_src

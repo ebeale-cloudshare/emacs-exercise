@@ -50,6 +50,34 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
           same)
       (delete-directory dir t))))
 
+(defun verify-book-build (&optional _only)
+  "Rebuild elisp-intro-book/ in a temp dir with the Elisp converter; compare bytes."
+  (let ((dir (make-temp-file "emacs-exercise-verify-" t))
+        (committed (verify-project-file "elisp-intro-book")))
+    (unwind-protect
+        (pcase-let* ((`(,exit ,stdout ,stderr)
+                      (verify-run-emacs
+                       (list "-l" (verify-project-file "build/build-elisp-intro-book.el") dir)
+                       :timeout 120))
+                     (names (lambda (d) (directory-files d nil "\\`[^.]")))
+                     (differ (and (eql exit 0)
+                                  (append
+                                   (seq-difference (funcall names committed) (funcall names dir))
+                                   (seq-remove (lambda (f)
+                                                 (and (file-exists-p (expand-file-name f committed))
+                                                      (equal (verify--bytes (expand-file-name f dir))
+                                                             (verify--bytes (expand-file-name f committed)))))
+                                               (funcall names dir)))))
+                     (same (and (eql exit 0) (null differ))))
+          (verify-out "%s" stdout)
+          (unless (eql exit 0) (verify-out "%s" (verify-tail stderr 800)))
+          (verify-out "%s build-elisp-intro-book.el output is byte-identical to elisp-intro-book/%s\n"
+                      (if same "OK " "BAD")
+                      (if same "" (format ": rerun build/build-elisp-intro-book.el (differs: %s)"
+                                          (string-join differ " "))))
+          same)
+      (delete-directory dir t))))
+
 (defun verify--bytes (file)
   (with-temp-buffer
     (set-buffer-multibyte nil)
@@ -58,11 +86,13 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
 
 (defconst verify-steps
   `(("info-build" "the info source builds the committed .info" ,#'verify-info-build)
+    ("book-build" "the converter rebuilds the committed elisp-intro-book/" ,#'verify-book-build)
     ("info" "Info navigation lessons" ,(lambda (_) (verify-nav "info")))
     ("org" "Org navigation clues" ,(lambda (_) (verify-nav "org")))
     ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
     ("tangle" "Org Babel tangling lessons" ,(lambda (_) (verify-nav "tangle")))
     ("elisp-intro" "Interactive Emacs Lisp Intro" ,(lambda (_) (verify-nav "elisp-intro")))
+    ("elisp-intro-book" "Org edition of the Emacs Lisp Intro" ,(lambda (_) (verify-nav "elisp-intro-book")))
     ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
     ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
     ("window-golf" "window golf holes, with your config" ,(lambda (_) (verify-nav "window-golf")))

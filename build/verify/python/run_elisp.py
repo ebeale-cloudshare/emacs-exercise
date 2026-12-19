@@ -18,6 +18,7 @@ TESTS = {
     'babel': 'org-babel-nav-exercise.org',
     'tangle': 'org-babel-tangle-exercise',
     'elisp-intro': 'elisp-intro-exercise',
+    'elisp-intro-book': 'elisp-intro-book',
     'dired-nav': 'dired-nav-exercise.txt',
     'config-golf': 'config-golf.txt',
     'window-golf': 'window-golf.txt',

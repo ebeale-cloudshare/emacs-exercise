@@ -28,6 +28,7 @@ heading in the Org files).
   - [[#org-babel-tangling][Org Babel tangling]]
   - [[#dired][Dired]]
 - [[#an-interactive-emacs-lisp-intro][An interactive Emacs Lisp Intro]]
+- [[#the-emacs-lisp-intro-book-edition][The Emacs Lisp Intro, book edition]]
 - [[#live-regexp-exercises][Live regexp exercises]]
 - [[#golf][Golf]]
   - [[#text-golf][Text golf]]
@@ -41,28 +42,30 @@ heading in the Org files).
   - [[#the-magit-sandbox][The Magit sandbox]]
 - [[#the-dired-sandbox][The Dired sandbox]]
 - [[#changing-the-info-tutorial][Changing the Info tutorial]]
+- [[#rebuilding-the-book-edition][Rebuilding the book edition]]
 - [[#checking-the-exercises-after-a-change][Checking the exercises after a change]]
   - [[#elisp-port][Elisp port]]
   - [[#python-port][Python port]]
 
 * The files
 
-| File                       | Kind        | Teaches                                                             |
-|----------------------------+-------------+---------------------------------------------------------------------|
-| [[info:./info-nav-exercise.info][info-nav-exercise.info]]     | Navigation  | Moving around Info manuals                                          |
-| [[file:org-mode-nav-exercise.org][org-mode-nav-exercise.org]]  | Navigation  | Moving around Org outlines                                          |
-| [[file:org-babel-nav-exercise.org][org-babel-nav-exercise.org]] | Navigation  | Moving around, running and inspecting src blocks                    |
-| [[file:org-babel-tangle-exercise/][org-babel-tangle-exercise/]] | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs |
-| [[file:elisp-intro-exercise/][elisp-intro-exercise/]]      | Course      | The Emacs Lisp Intro, chapter by chapter, with checked exercises    |
-| [[file:dired-nav-exercise.txt][dired-nav-exercise.txt]]     | Navigation  | Moving around folders in Dired                                      |
-| [[file:emacs-regexp-exercise.txt][emacs-regexp-exercise.txt]]  | Live regexp | Emacs regexp syntax and regexp commands                             |
-| [[file:emacs-golf.txt][emacs-golf.txt]]             | Golf        | Fast text editing                                                   |
-| [[file:dired-golf.txt][dired-golf.txt]]             | Golf        | Fast file management in Dired                                       |
-| [[file:config-golf.txt][config-golf.txt]]            | Golf        | Using your own config: consult, embark, orderless                   |
-| [[file:org-workflow-exercise.org][org-workflow-exercise.org]]  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks             |
-| [[file:magit-nav-exercise.txt][magit-nav-exercise.txt]]     | Navigation  | Magit: status, staging lines, commit, log, blame, stash             |
-| [[file:magit-golf.txt][magit-golf.txt]]             | Golf        | Fast git with Magit                                                 |
-| [[file:window-golf.txt][window-golf.txt]]            | Golf        | Window layouts: hydra-window, ace-window, zygospore                 |
+| File                       | Kind        | Teaches                                                              |
+|----------------------------+-------------+----------------------------------------------------------------------|
+| [[info:./info-nav-exercise.info][info-nav-exercise.info]]     | Navigation  | Moving around Info manuals                                           |
+| [[file:org-mode-nav-exercise.org][org-mode-nav-exercise.org]]  | Navigation  | Moving around Org outlines                                           |
+| [[file:org-babel-nav-exercise.org][org-babel-nav-exercise.org]] | Navigation  | Moving around, running and inspecting src blocks                     |
+| [[file:org-babel-tangle-exercise/][org-babel-tangle-exercise/]] | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs  |
+| [[file:elisp-intro-exercise/][elisp-intro-exercise/]]      | Course      | The Emacs Lisp Intro, chapter by chapter, with checked exercises     |
+| [[file:elisp-intro-book/][elisp-intro-book/]]          | Book        | The whole Emacs Lisp Intro as Org, runnable, with the same exercises |
+| [[file:dired-nav-exercise.txt][dired-nav-exercise.txt]]     | Navigation  | Moving around folders in Dired                                       |
+| [[file:emacs-regexp-exercise.txt][emacs-regexp-exercise.txt]]  | Live regexp | Emacs regexp syntax and regexp commands                              |
+| [[file:emacs-golf.txt][emacs-golf.txt]]             | Golf        | Fast text editing                                                    |
+| [[file:dired-golf.txt][dired-golf.txt]]             | Golf        | Fast file management in Dired                                        |
+| [[file:config-golf.txt][config-golf.txt]]            | Golf        | Using your own config: consult, embark, orderless                    |
+| [[file:org-workflow-exercise.org][org-workflow-exercise.org]]  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks              |
+| [[file:magit-nav-exercise.txt][magit-nav-exercise.txt]]     | Navigation  | Magit: status, staging lines, commit, log, blame, stash              |
+| [[file:magit-golf.txt][magit-golf.txt]]             | Golf        | Fast git with Magit                                                  |
+| [[file:window-golf.txt][window-golf.txt]]            | Golf        | Window layouts: hydra-window, ace-window, zygospore                  |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
 then Org, Org Babel, Org Babel tangling, Dired navigation, the regexp exercises, and finally
@@ -228,6 +231,23 @@ git ignores; =M-x ei-forget-progress= clears it, and
 =git checkout elisp-intro-exercise= undoes your edits to the chapters.
 It works in =emacs -Q= as well as with your config, and never touches
 your init files: the init-file chapter uses temporary files and keymaps.
+
+* The Emacs Lisp Intro, book edition
+
+[[file:elisp-intro-book/][elisp-intro-book/]]
+
+The same book in full: every word of /An Introduction to Programming
+in Emacs Lisp/, converted to Org from its Texinfo source.  Start at
+=index.org=.  The book's examples are source blocks you can run with
+=C-c C-c= (some are fragments, shown for reading); diagrams and output
+are example blocks; cross references are links between the files.
+Each chapter ends with the short course's checked exercises, and
+passing one in either place counts in both.
+
+The book is under the GNU Free Documentation License, so this edition
+is a "Modified Version": =index.org= carries the copyright and licence
+notices, a History entry, and =gfdl.org= the licence itself.  The
+folder is generated; see [[*Rebuilding the book edition]].
 
 * Live regexp exercises
 
@@ -423,6 +443,21 @@ exists.  The Elisp builder lists every problem and writes nothing; the
 Python one stops at the first.  The comment at the top of each
 describes the source format.
 
+* Rebuilding the book edition
+
+[[file:build/elisp-intro-book/][build/elisp-intro-book/]]
+
+=elisp-intro-book/= is generated from the book's Texinfo source,
+copied from the Emacs source tree into =build/elisp-intro-book/=
+(its =README.org= says from where).  Never edit the Org files by
+hand: change a converter and rebuild with either of these.  They
+produce the same files, byte for byte, and both read the checked
+exercises from =elisp-intro-exercise/=, so rebuild after changing
+those too:
+
+: emacs --batch -Q -l build/build-elisp-intro-book.el
+: python3 build/build-elisp-intro-book.py
+
 * Checking the exercises after a change
 
 =build/verify/= holds scripts that solve every exercise automatically
@@ -437,24 +472,26 @@ Both work on copies in a temporary folder, so they never touch the
 project or create a =dired-sandbox/= in it.  They print =BAD= lines
 and exit non-zero on failure.
 
-| Check                 | What it checks                                                                                                                                                                                               |
-|-----------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Info build            | the builder still produces the committed =.info= file                                                                                                                                                        |
-| Info lessons          | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                                                                                                                       |
-| Org clues             | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                                                                                                                                 |
-| Babel lessons         | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                                                                                                                         |
-| Tangling lessons      | every code word with the keys each lesson names, detangle, load-file, the answer, Reset, and that git ignores all output                                                                                     |
-| Emacs Lisp Intro      | each chapter: every example block runs, error-* blocks signal, every exercise fails as given and passes with its answer, every book link names a real node; the index links every chapter; progress is saved |
-| Dired lessons         | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                                                                                                                             |
-| Regexp solutions      | every solution gives the expected text or count                                                                                                                                                              |
-| Text golf             | every solution reaches the target, and its key count equals the par                                                                                                                                          |
-| Dired golf            | the same, checked against each hole's target file list                                                                                                                                                       |
-| Window golf           | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all                                                                                                   |
-| Org workflow          | every lesson, with your config, by the keys each lesson names                                                                                                                                                |
-| Magit lessons         | every code word with Magit's keys, the staging and commit checks, the answer, the sandbox safety check                                                                                                       |
-| Magit golf            | each built repository matches its START; every solution that doesn't write a commit message reaches its TARGET at par                                                                                        |
-| Config golf           | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                                                                                                                   |
-| Terminal key counting | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows                                                                                                            |
+| Check                          | What it checks                                                                                                                                                                                                   |
+|--------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Info build                     | the builder still produces the committed =.info= file                                                                                                                                                            |
+| Book build                     | the converter rebuilds the committed =elisp-intro-book/= byte for byte                                                                                                                                           |
+| Info lessons                   | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                                                                                                                           |
+| Org clues                      | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                                                                                                                                     |
+| Babel lessons                  | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                                                                                                                             |
+| Tangling lessons               | every code word with the keys each lesson names, detangle, load-file, the answer, Reset, and that git ignores all output                                                                                         |
+| Emacs Lisp Intro               | each chapter: every example block runs, error-* blocks signal, every exercise fails as given and passes with its answer, every book link names a real node; the index links every chapter; progress is saved     |
+| Emacs Lisp Intro, book edition | every node of the source became a file or heading, every link resolves, every emacs-lisp block reads, no Texinfo is left, all exercises fail as given and pass with their answers, the licence notices are there |
+| Dired lessons                  | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                                                                                                                                 |
+| Regexp solutions               | every solution gives the expected text or count                                                                                                                                                                  |
+| Text golf                      | every solution reaches the target, and its key count equals the par                                                                                                                                              |
+| Dired golf                     | the same, checked against each hole's target file list                                                                                                                                                           |
+| Window golf                    | every solution but the ace-window one (ace-window does nothing in batch); the terminal test plays them all                                                                                                       |
+| Org workflow                   | every lesson, with your config, by the keys each lesson names                                                                                                                                                    |
+| Magit lessons                  | every code word with Magit's keys, the staging and commit checks, the answer, the sandbox safety check                                                                                                           |
+| Magit golf                     | each built repository matches its START; every solution that doesn't write a commit message reaches its TARGET at par                                                                                            |
+| Config golf                    | every solution, with your config loaded, plus the kill ring swap; SKIP without your config                                                                                                                       |
+| Terminal key counting          | types into a real =emacs -nw= and checks the harnesses' own key counts, and that no error follows                                                                                                                |
 
 The config checks load the sections of =~/.emacs.d/config.org= that the
 exercises use, with the packages elpaca built, and nothing else of
@@ -493,8 +530,9 @@ is busy until the run ends (about 4 minutes for everything: the checks
 that load your config, and the terminal test, take most of it).
 
 The Emacs being tested is the one running =run.el=.  Set =EMACS= to
-test a different one.  The Info build check uses =build-info.el=; the
-Python port's uses =build-info.py=.
+test a different one.  The Info and book build checks use
+=build-info.el= and =build-elisp-intro-book.el=; the Python port's use
+the =.py= builders.
 
 ** Python port
 
@@ -505,7 +543,7 @@ terminal test, which needs Linux or macOS).  Each script also runs on
 its own: =verify_golf.py=, =verify_dired_golf.py= and =verify_regexp.py=
 take hole or exercise numbers, for example =verify_golf.py 05 18=;
 =run_elisp.py= takes the name of a check (=info=, =org=, =babel=,
-=tangle=, =elisp-intro=, =dired-nav=, =config-golf=, =window-golf=, =org-workflow=, =magit-nav= or
+=tangle=, =elisp-intro=, =elisp-intro-book=, =dired-nav=, =config-golf=, =window-golf=, =org-workflow=, =magit-nav= or
 =magit-golf=); and =pty_harness.py= takes =golf=, =dired-golf=,
 =config-golf=, =window-golf=, =magit-nav= or =magit-golf=.
 

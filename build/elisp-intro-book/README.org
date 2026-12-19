@@ -1,0 +1,17 @@
+#+TITLE: Source of the book edition
+
+These files are the Texinfo source of /An Introduction to Programming
+in Emacs Lisp/, by Robert J. Chassell, copied unchanged from the GNU
+Emacs source tree (=doc/lispintro/emacs-lisp-intro.texi=,
+=doc/lispintro/doclicense.texi=, =doc/emacs/docstyle.texi=) at the
+commit that last touched them, 4047072c7d8 (Emacs 31.0.50 development
+tree).  =emacsver.texi= is written by hand: in Emacs it is generated
+by configure.
+
+They are distributed under the GNU Free Documentation License, version
+1.3 or later; see =doclicense.texi=.
+
+=../build-elisp-intro-book.el= and =../build-elisp-intro-book.py=
+turn them into the Org edition in =../../elisp-intro-book/=.  The two
+must produce byte-identical output.  Never edit the generated Org
+files: change the converter (both ports) and rebuild.

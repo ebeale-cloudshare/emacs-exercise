@@ -1,0 +1,3 @@
+@c Generated from emacsver.texi.in by hand: the version of the Emacs tree
+@c the book was copied from (configure.ac AC_INIT).
+@set EMACSVER 31.0.50

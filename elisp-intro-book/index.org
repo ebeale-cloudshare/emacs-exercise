@@ -1,0 +1,117 @@
+#+TITLE: Programming in Emacs Lisp: an interactive Org edition
+#+STARTUP: showall
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "../elisp-intro-exercise/elisp-intro.el"))
+
+/An Introduction to Programming in Emacs Lisp/, by Robert J. Chassell,
+as an Org document: the whole text of the book, with its examples
+as source blocks you can run, and checked exercises at the end of
+each chapter.  The original is in Info: [[info:eintr#Top][Emacs Lisp Intro]].
+
+* How to use this edition
+- =C-c C-c= in a source block runs it; =C-x C-e= after an expression
+  evaluates just that expression, the way the book describes.  Not
+  every block is meant to run on its own: some are fragments of a
+  larger function, shown for reading.
+- Each chapter ends with /Checked exercises/, shared with the short
+  course in [[file:../elisp-intro-exercise/index.org][elisp-intro-exercise/]]: write your code in the =ex-N.M=
+  block, then run the check block under it.  Answers are in the
+  folded =Answers= heading.  Progress is shared between the two.
+- This folder is generated from the book's Texinfo source by
+  =build/build-elisp-intro-book.el= (or =.py=).  Edits here are lost
+  when it is rebuilt; =git checkout elisp-intro-book= undoes them.
+
+* Contents
+- [[file:00-preface.org][Preface]]
+- [[file:01-list-processing.org][1. List Processing]]
+- [[file:02-practicing-evaluation.org][2. Practicing Evaluation]]
+- [[file:03-writing-defuns.org][3. How To Write Function Definitions]]
+- [[file:04-buffer-walk-through.org][4. A Few Buffer-Related Functions]]
+- [[file:05-more-complex.org][5. A Few More Complex Functions]]
+- [[file:06-narrowing-widening.org][6. Narrowing and Widening]]
+- [[file:07-car-cdr-cons.org][7. =car=, =cdr=, =cons=: Fundamental Functions]]
+- [[file:08-cutting-storing-text.org][8. Cutting and Storing Text]]
+- [[file:09-list-implementation.org][9. How Lists are Implemented]]
+- [[file:10-yanking.org][10. Yanking Text Back]]
+- [[file:11-loops-recursion.org][11. Loops and Recursion]]
+- [[file:12-regexp-search.org][12. Regular Expression Searches]]
+- [[file:13-counting-words.org][13. Counting via Repetition and Regexps]]
+- [[file:14-words-in-defun.org][14. Counting Words in a =defun=]]
+- [[file:15-readying-a-graph.org][15. Readying a Graph]]
+- [[file:16-emacs-initialization.org][16. Your =.emacs= File]]
+- [[file:17-debugging.org][17. Debugging]]
+- [[file:18-conclusion.org][18. Conclusion]]
+- [[file:a-the-the.org][Appendix A: The =the-the= Function]]
+- [[file:b-kill-ring.org][Appendix B: Handling the Kill Ring]]
+- [[file:c-full-graph.org][Appendix C: A Graph with Labeled Axes]]
+- [[file:d-free-software.org][Appendix D: Free Software and Free Manuals]]
+- [[file:gfdl.org][GNU Free Documentation License]]
+
+* Progress
+#+begin_src emacs-lisp
+(ei-progress)
+#+end_src
+
+* Copyright and licence
+This is /An Introduction to Programming in Emacs Lisp/, for
+people who are not programmers.
+Distributed with Emacs version 31.0.50.
+Copyright © 1990–1995, 1997, 2001–2024 Free Software
+Foundation, Inc.
+
+Printed copies available from [[https://shop.fsf.org/]].  Published by:
+
+#+begin_example
+GNU Press,                        https://www.fsf.org/licensing/gnu-press/
+a division of the                 email: sales@fsf.org
+Free Software Foundation, Inc.    Tel: +1 (617) 542-5942
+31 Milk Street, # 960789          Fax: +1 (617) 542-2652
+Boston, MA 02196 USA
+#+end_example
+
+ISBN 1-882114-43-4
+
+#+begin_quote
+Permission is granted to copy, distribute and/or modify this document
+under the terms of the GNU Free Documentation License, Version 1.3 or
+any later version published by the Free Software Foundation; there
+being no Invariant Section, with the Front-Cover Texts being “A GNU
+Manual”, and with the Back-Cover Texts as in (a) below.  A copy of
+the license is included in the section entitled “GNU Free
+Documentation License”.
+
+(a) The FSF's Back-Cover Text is: “You have the freedom to
+copy and modify this GNU manual.  Buying copies from the FSF
+supports it in developing GNU and promoting software freedom.”
+#+end_quote
+
+This edition is a /Modified Version/ of the book, as the GNU Free
+Documentation License defines it, published under the same license
+(version 1.3 or any later version; see [[file:gfdl.org][gfdl.org]]).  Copyright © 2026
+the emacs-exercise project, for the modifications: the conversion to
+Org and the checked exercises, which are part of this Modified
+Version.  It has no Invariant Sections; the Front-Cover Text is
+“A GNU Manual” and the Back-Cover Text is as in (a) above.  The
+original is distributed with GNU Emacs and at
+[[https://www.gnu.org/software/emacs/manual/eintr.html]].
+
+* History
+- 2026: /Programming in Emacs Lisp: an interactive Org edition/, published by the emacs-exercise
+  project.  Converted to Org from the Texinfo source of the GNU Emacs
+  31.0.50 development tree (commit 4047072c7d8); examples made into
+  runnable source blocks; checked exercises added at the end of each
+  chapter.  Author of the original: Robert J. Chassell.
+
+* About the Author
+
+#+begin_quote
+Robert J. Chassell (1946–2017) started working with GNU Emacs in 1985.  He wrote
+and edited, taught Emacs and Emacs Lisp, and spoke throughout the
+world on software freedom.  Chassell was a founding Director and
+Treasurer of the Free Software Foundation, Inc.  He was co-author of
+the /Texinfo/ manual, and edited more than a dozen other
+books.  He graduated from Cambridge University, in England.  He had an
+abiding interest in social and economic history and flew his own
+airplane.
+
+[[https://www.fsf.org/blogs/community/goodbye-to-bob-chassell]["Goodbye to Bob Chassell"]]
+#+end_quote

@@ -1,0 +1,718 @@
+#+TITLE: 7. =car=, =cdr=, =cons=: Fundamental Functions
+#+STARTUP: content
+#+PROPERTY: header-args:emacs-lisp :ei-setup (require 'elisp-intro (expand-file-name "../elisp-intro-exercise/elisp-intro.el"))
+
+Part of /Programming in Emacs Lisp: an interactive Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eintr#car cdr & cons][car cdr & cons]].
+
+In Lisp, =car=, =cdr=, and =cons= are fundamental
+functions.  The =cons= function is used to construct lists, and
+the =car= and =cdr= functions are used to take them apart.
+
+In the walk through of the =copy-region-as-kill= function, we
+will see =cons= as well as two variants on =cdr=,
+namely, =setcdr= and =nthcdr=.  (See [[file:08-cutting-storing-text.org::#copy-region-as-kill][copy-region-as-kill]].)
+
+* Strange Names
+:PROPERTIES:
+:CUSTOM_ID: strange-names
+:END:
+
+The name of the =cons= function is not unreasonable: it is an
+abbreviation of the word “construct”.  The origins of the names for
+=car= and =cdr=, on the other hand, are esoteric: =car=
+is an acronym from the phrase “Contents of the Address part of the
+Register”; and =cdr= (pronounced “could-er”) is an acronym
+from the phrase “Contents of the Decrement part of the Register”.
+These phrases refer to the IBM 704 computer on which the original Lisp
+was developed.
+
+The IBM 704 is a footnote in history, but these names are now beloved
+traditions of Lisp.
+
+* =car= and =cdr=
+:PROPERTIES:
+:CUSTOM_ID: car-cdr
+:END:
+
+The CAR of a list is, quite simply, the first item in the list.
+Thus the CAR of the list =(rose violet daisy buttercup)= is
+=rose=.
+
+If you are reading this in Info in GNU Emacs, you can see this by
+evaluating the following:
+
+#+begin_src emacs-lisp
+(car '(rose violet daisy buttercup))
+#+end_src
+
+After evaluating the expression, =rose= will appear in the echo
+area.
+
+=car= does not remove the first item from the list; it only reports
+what it is.  After =car= has been applied to a list, the list is
+still the same as it was.  In the jargon, =car= is
+“non-destructive”.  This feature turns out to be important.
+
+The CDR of a list is the rest of the list, that is, the
+=cdr= function returns the part of the list that follows the
+first item.  Thus, while the CAR of the list ='(rose violet
+daisy buttercup)= is =rose=, the rest of the list, the value
+returned by the =cdr= function, is =(violet daisy
+buttercup)=.
+
+You can see this by evaluating the following in the usual way:
+
+#+begin_src emacs-lisp
+(cdr '(rose violet daisy buttercup))
+#+end_src
+
+When you evaluate this, =(violet daisy buttercup)= will appear in
+the echo area.
+
+Like =car=, =cdr= does not remove any elements from the
+list—it just returns a report of what the second and subsequent
+elements are.
+
+Incidentally, in the example, the list of flowers is quoted.  If it were
+not, the Lisp interpreter would try to evaluate the list by calling
+=rose= as a function.  In this example, we do not want to do that.
+
+For operating on lists, the names =first= and =rest= would
+make more sense than the names =car= and =cdr=.  Indeed,
+some programmers define =first= and =rest= as aliases for
+=car= and =cdr=, then write =first= and =rest= in
+their code.
+
+However, lists in Lisp are built using a lower-level structure known
+as “cons cells” (see [[file:09-list-implementation.org][List Implementation]]), in which there is no
+such thing as “first” or “rest”, and the CAR and the CDR
+are symmetrical.  Lisp does not try to hide the existence of cons
+cells, and programs do use them for things other than lists.  For this
+reason, the names are helpful for reminding programmers that
+=car= and =cdr= are in fact symmetrical, despite the
+asymmetrical way they are used in lists.
+
+When =car= and =cdr= are applied to a list made up of symbols,
+such as the list =(pine fir oak maple)=, the element of the list
+returned by the function =car= is the symbol =pine= without
+any parentheses around it.  =pine= is the first element in the
+list.  However, the CDR of the list is a list itself, =(fir
+oak maple)=, as you can see by evaluating the following expressions in
+the usual way:
+
+#+begin_src emacs-lisp
+(car '(pine fir oak maple))
+
+(cdr '(pine fir oak maple))
+#+end_src
+
+On the other hand, in a list of lists, the first element is itself a
+list.  =car= returns this first element as a list.  For example,
+the following list contains three sub-lists, a list of carnivores, a
+list of herbivores and a list of sea mammals:
+
+#+begin_src emacs-lisp
+(car '((lion tiger cheetah)
+       (gazelle antelope zebra)
+       (whale dolphin seal)))
+#+end_src
+
+In this example, the first element or CAR of the list is the list of
+carnivores, =(lion tiger cheetah)=, and the rest of the list is
+=((gazelle antelope zebra) (whale dolphin seal))=.
+
+#+begin_src emacs-lisp
+(cdr '((lion tiger cheetah)
+       (gazelle antelope zebra)
+       (whale dolphin seal)))
+#+end_src
+
+It is worth saying again that =car= and =cdr= are
+non-destructive—that is, they do not modify or change lists to which
+they are applied.  This is very important for how they are used.
+
+Also, in the first chapter, in the discussion about atoms, I said that
+in Lisp, certain kinds of atom, such as an array, can be separated
+into parts; but the mechanism for doing this is different from the
+mechanism for splitting a list.  As far as Lisp is concerned, the
+atoms of a list are unsplittable.  (See [[file:01-list-processing.org::#lisp-atoms][Lisp Atoms]].)  The
+=car= and =cdr= functions are used for splitting lists and
+are considered fundamental to Lisp.  Since they cannot split or gain
+access to the parts of an array, an array is considered an atom.
+Conversely, the other fundamental function, =cons=, can put
+together or construct a list, but not an array.  (Arrays are handled
+by array-specific functions.  See [[info:elisp#Arrays][Arrays]].)
+
+* =cons=
+:PROPERTIES:
+:CUSTOM_ID: cons
+:END:
+
+The =cons= function constructs lists; it is the inverse of
+=car= and =cdr=.  For example, =cons= can be used to make
+a four element list from the three element list, =(fir oak maple)=:
+
+#+begin_src emacs-lisp
+(cons 'pine '(fir oak maple))
+#+end_src
+
+After evaluating this list, you will see
+
+#+begin_src emacs-lisp
+(pine fir oak maple)
+#+end_src
+
+appear in the echo area.  =cons= causes the creation of a new
+list in which the element is followed by the elements of the original
+list.
+
+We often say that =cons= puts a new element at the beginning of
+a list, or that it attaches or pushes elements onto the list, but this
+phrasing can be misleading, since =cons= does not change an
+existing list, but creates a new one.
+
+Like =car= and =cdr=, =cons= is non-destructive.
+
+** Build a list
+:PROPERTIES:
+:CUSTOM_ID: build-a-list
+:END:
+
+=cons= must have a list to attach to.[fn:1]  You
+cannot start from absolutely nothing.  If you are building a list, you
+need to provide at least an empty list at the beginning.  Here is a
+series of =cons= expressions that build up a list of flowers.  If
+you are reading this in Info in GNU Emacs, you can evaluate each of
+the expressions in the usual way; the value is printed in this text
+after =⇒=, which you may read as “evaluates to”.
+
+#+begin_example
+(cons 'buttercup ())
+     ⇒ (buttercup)
+
+(cons 'daisy '(buttercup))
+     ⇒ (daisy buttercup)
+
+(cons 'violet '(daisy buttercup))
+     ⇒ (violet daisy buttercup)
+
+(cons 'rose '(violet daisy buttercup))
+     ⇒ (rose violet daisy buttercup)
+#+end_example
+
+In the first example, the empty list is shown as =()= and a list
+made up of =buttercup= followed by the empty list is constructed.
+As you can see, the empty list is not shown in the list that was
+constructed.  All that you see is =(buttercup)=.  The empty list is
+not counted as an element of a list because there is nothing in an empty
+list.  Generally speaking, an empty list is invisible.
+
+The second example, =(cons 'daisy '(buttercup))= constructs a new,
+two element list by putting =daisy= in front of =buttercup=;
+and the third example constructs a three element list by putting
+=violet= in front of =daisy= and =buttercup=.
+
+** Find the Length of a List: =length=
+:PROPERTIES:
+:CUSTOM_ID: length
+:END:
+
+You can find out how many elements there are in a list by using the Lisp
+function =length=, as in the following examples:
+
+#+begin_example
+(length '(buttercup))
+     ⇒ 1
+
+(length '(daisy buttercup))
+     ⇒ 2
+
+(length (cons 'violet '(daisy buttercup)))
+     ⇒ 3
+#+end_example
+
+In the third example, the =cons= function is used to construct a
+three element list which is then passed to the =length= function as
+its argument.
+
+We can also use =length= to count the number of elements in an
+empty list:
+
+#+begin_example
+(length ())
+     ⇒ 0
+#+end_example
+
+As you would expect, the number of elements in an empty list is zero.
+
+An interesting experiment is to find out what happens if you try to find
+the length of no list at all; that is, if you try to call =length=
+without giving it an argument, not even an empty list:
+
+#+begin_src emacs-lisp
+(length )
+#+end_src
+
+What you see, if you evaluate this, is the error message
+
+#+begin_example
+Lisp error: (wrong-number-of-arguments length 0)
+#+end_example
+
+This means that the function receives the wrong number of
+arguments, zero, when it expects some other number of arguments.  In
+this case, one argument is expected, the argument being a list whose
+length the function is measuring.  (Note that /one/ list is
+/one/ argument, even if the list has many elements inside it.)
+
+The part of the error message that says =length= is the name of
+the function.
+
+* =nthcdr=
+:PROPERTIES:
+:CUSTOM_ID: nthcdr
+:END:
+
+The =nthcdr= function is associated with the =cdr= function.
+What it does is take the CDR of a list repeatedly.
+
+If you take the CDR of the list =(pine fir
+oak maple)=, you will be returned the list =(fir oak maple)=.  If you
+repeat this on what was returned, you will be returned the list
+=(oak maple)=.  (Of course, repeated CDRing on the original
+list will just give you the original CDR since the function does
+not change the list.  You need to evaluate the CDR of the
+CDR and so on.)  If you continue this, eventually you will be
+returned an empty list, which in this case, instead of being shown as
+=()= is shown as =nil=.
+
+For review, here is a series of repeated CDRs, the text following
+the =⇒= shows what is returned.
+
+#+begin_example
+(cdr '(pine fir oak maple))
+     ⇒ (fir oak maple)
+
+(cdr '(fir oak maple))
+     ⇒ (oak maple)
+
+(cdr '(oak maple))
+     ⇒ (maple)
+
+(cdr '(maple))
+     ⇒ nil
+
+(cdr 'nil)
+     ⇒ nil
+
+(cdr ())
+     ⇒ nil
+#+end_example
+
+You can also do several CDRs without printing the values in
+between, like this:
+
+#+begin_example
+(cdr (cdr '(pine fir oak maple)))
+     ⇒ (oak maple)
+#+end_example
+
+In this example, the Lisp interpreter evaluates the innermost list first.
+The innermost list is quoted, so it just passes the list as it is to the
+innermost =cdr=.  This =cdr= passes a list made up of the
+second and subsequent elements of the list to the outermost =cdr=,
+which produces a list composed of the third and subsequent elements of
+the original list.  In this example, the =cdr= function is repeated
+and returns a list that consists of the original list without its
+first two elements.
+
+The =nthcdr= function does the same as repeating the call to
+=cdr=.  In the following example, the argument 2 is passed to the
+function =nthcdr=, along with the list, and the value returned is
+the list without its first two items, which is exactly the same
+as repeating =cdr= twice on the list:
+
+#+begin_example
+(nthcdr 2 '(pine fir oak maple))
+     ⇒ (oak maple)
+#+end_example
+
+Using the original four element list, we can see what happens when
+various numeric arguments are passed to =nthcdr=, including 0, 1,
+and 5:
+
+#+begin_example
+;; Leave the list as it was.
+(nthcdr 0 '(pine fir oak maple))
+     ⇒ (pine fir oak maple)
+
+;; Return a copy without the first element.
+(nthcdr 1 '(pine fir oak maple))
+     ⇒ (fir oak maple)
+
+;; Return a copy of the list without three elements.
+(nthcdr 3 '(pine fir oak maple))
+     ⇒ (maple)
+
+;; Return a copy lacking all four elements.
+(nthcdr 4 '(pine fir oak maple))
+     ⇒ nil
+
+;; Return a copy lacking all elements.
+(nthcdr 5 '(pine fir oak maple))
+     ⇒ nil
+#+end_example
+
+* =nth=
+:PROPERTIES:
+:CUSTOM_ID: nth
+:END:
+
+The =nthcdr= function takes the CDR of a list repeatedly.
+The =nth= function takes the CAR of the result returned by
+=nthcdr=.  It returns the Nth element of the list.
+
+Thus, if it were not defined in C for speed, the definition of
+=nth= would be:
+
+#+begin_src emacs-lisp
+(defun nth (n list)
+  "Returns the Nth element of LIST.
+N counts from zero.  If LIST is not that long, nil is returned."
+  (car (nthcdr n list)))
+#+end_src
+
+(Originally, =nth= was defined in Emacs Lisp in =subr.el=,
+but its definition was redone in C in the 1980s.)
+
+The =nth= function returns a single element of a list.
+This can be very convenient.
+
+Note that the elements are numbered from zero, not one.  That is to
+say, the first element of a list, its CAR is the zeroth element.
+This zero-based counting often bothers people who
+are accustomed to the first element in a list being number one, which
+is one-based.
+
+For example:
+
+#+begin_example
+(nth 0 '("one" "two" "three"))
+    ⇒ "one"
+
+(nth 1 '("one" "two" "three"))
+    ⇒ "two"
+#+end_example
+
+It is worth mentioning that =nth=, like =nthcdr= and
+=cdr=, does not change the original list—the function is
+non-destructive.  This is in sharp contrast to the =setcar= and
+=setcdr= functions.
+
+* =setcar=
+:PROPERTIES:
+:CUSTOM_ID: setcar
+:END:
+
+As you might guess from their names, the =setcar= and =setcdr=
+functions set the CAR or the CDR of a list to a new value.
+They actually change the original list, unlike =car= and =cdr=
+which leave the original list as it was.  One way to find out how this
+works is to experiment.  We will start with the =setcar= function.
+
+First, we can make a list and then set the value of a variable to the
+list, using the =setq= special form.  Because we intend to use
+=setcar= to change the list, this =setq= should not use the
+quoted form ='(antelope giraffe lion tiger)=, as that would yield
+a list that is part of the program and bad things could happen if we
+tried to change part of the program while running it.  Generally
+speaking an Emacs Lisp program's components should be constant (or
+unchanged) while the program is running.  So we instead construct an
+animal list by using the =list= function, as follows:
+
+#+begin_src emacs-lisp
+(setq animals (list 'antelope 'giraffe 'lion 'tiger))
+#+end_src
+
+If you are reading this in Info inside of GNU Emacs, you can evaluate
+this expression in the usual fashion, by positioning the cursor after
+the expression and typing =C-x C-e=.  (I'm doing this right here
+as I write this.  This is one of the advantages of having the
+interpreter built into the computing environment.  Incidentally, when
+there is nothing on the line after the final parentheses, such as a
+comment, point can be on the next line.  Thus, if your cursor is in
+the first column of the next line, you do not need to move it.
+Indeed, Emacs permits any amount of white space after the final
+parenthesis.)
+
+When we evaluate the variable =animals=, we see that it is bound to
+the list =(antelope giraffe lion tiger)=:
+
+#+begin_example
+animals
+     ⇒ (antelope giraffe lion tiger)
+#+end_example
+
+Put another way, the variable =animals= points to the list
+=(antelope giraffe lion tiger)=.
+
+Next, evaluate the function =setcar= while passing it two
+arguments, the variable =animals= and the quoted symbol
+=hippopotamus=; this is done by writing the three element list
+=(setcar animals 'hippopotamus)= and then evaluating it in the
+usual fashion:
+
+#+begin_src emacs-lisp
+(setcar animals 'hippopotamus)
+#+end_src
+
+After evaluating this expression, evaluate the variable =animals=
+again.  You will see that the list of animals has changed:
+
+#+begin_example
+animals
+     ⇒ (hippopotamus giraffe lion tiger)
+#+end_example
+
+The first element on the list, =antelope= is replaced by
+=hippopotamus=.
+
+So we can see that =setcar= did not add a new element to the list
+as =cons= would have; it replaced =antelope= with
+=hippopotamus=; it /changed/ the list.
+
+* =setcdr=
+:PROPERTIES:
+:CUSTOM_ID: setcdr
+:END:
+
+The =setcdr= function is similar to the =setcar= function,
+except that the function replaces the second and subsequent elements of
+a list rather than the first element.
+
+(To see how to change the last element of a list, look ahead to
+[[file:08-cutting-storing-text.org::#kill-new-function][The kill-new function]], which uses
+the =nthcdr= and =setcdr= functions.)
+
+To see how this works, set the value of the variable to a list of
+domesticated animals by evaluating the following expression:
+
+#+begin_src emacs-lisp
+(setq domesticated-animals (list 'horse 'cow 'sheep 'goat))
+#+end_src
+
+If you now evaluate the list, you will be returned the list
+=(horse cow sheep goat)=:
+
+#+begin_example
+domesticated-animals
+     ⇒ (horse cow sheep goat)
+#+end_example
+
+Next, evaluate =setcdr= with two arguments, the name of the
+variable which has a list as its value, and the list to which the
+CDR of the first list will be set;
+
+#+begin_src emacs-lisp
+(setcdr domesticated-animals '(cat dog))
+#+end_src
+
+If you evaluate this expression, the list =(cat dog)= will appear
+in the echo area.  This is the value returned by the function.  The
+result we are interested in is the side effect, which we can see by
+evaluating the variable =domesticated-animals=:
+
+#+begin_example
+domesticated-animals
+     ⇒ (horse cat dog)
+#+end_example
+
+Indeed, the list is changed from =(horse cow sheep goat)= to
+=(horse cat dog)=.  The CDR of the list is changed from
+=(cow sheep goat)= to =(cat dog)=.
+
+* Exercise
+:PROPERTIES:
+:CUSTOM_ID: cons-exercise
+:END:
+
+Construct a list of four birds by evaluating several expressions with
+=cons=.  Find out what happens when you =cons= a list onto
+itself.  Replace the first element of the list of four birds with a
+fish.  Replace the rest of that list with a list of other fish.
+
+* Checked exercises
+These come from the short course, [[file:../elisp-intro-exercise/07-car-cdr-cons.org][07-car-cdr-cons.org]];
+section numbers in them refer to it.  Passing one here counts there too.
+Book: [[info:eintr#cons Exercise][cons Exercise]]
+
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  The index file keeps track of what you have passed.
+
+Exercises 7.2 to 7.5 are the book's, one step each.
+
+** Exercise 7.1: The second element
+Define =(my-second LIST)=: the second element of =LIST=, or =nil= if
+it has fewer than two.  Use =car= and =cdr=.
+
+#+NAME: ex-7.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.1")
+#+end_src
+
+** Exercise 7.2: Four birds
+Set the variable =birds= to a list of four birds, built with =cons=:
+start from the empty list and add one bird at a time.  It can be one
+nested expression or several =setq= expressions.  (No quoted lists
+with things in them.)
+
+#+NAME: ex-7.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.2")
+#+end_src
+
+** Exercise 7.3: A list consed onto itself
+What happens when you =cons= a list onto itself?  Try
+=(cons birds birds)= after 7.2, and look at its =car= and =cdr=.  Then
+define =(my-cons-onto-itself LIST)= that returns =LIST= consed onto
+itself: for =(a b)= that is =((a b) a b)=.
+
+#+NAME: ex-7.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.3")
+#+end_src
+
+** Exercise 7.4: A fish among the birds
+Write an expression that replaces the first element of the list in
+=birds= with a fish, changing that list itself.  Any symbol that
+isn't one of the birds will do as a fish.  The check first sets
+=birds= to a fresh =(robin wren jay owl)=; run this to do the same:
+
+#+begin_src emacs-lisp
+(setq birds (list 'robin 'wren 'jay 'owl))
+#+end_src
+
+#+NAME: ex-7.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.4")
+#+end_src
+
+** Exercise 7.5: More fish
+Write an expression that replaces the /rest/ of the list in =birds=
+(everything after the first element) with a list of other fish,
+again changing that list itself.  The check first sets =birds= to a
+fresh =(trout wren jay owl)=:
+
+#+begin_src emacs-lisp
+(setq birds (list 'trout 'wren 'jay 'owl))
+#+end_src
+
+#+NAME: ex-7.5
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.5")
+#+end_src
+
+** Exercise 7.6: The last element
+Define =(my-last LIST)=: the last element of =LIST=, or =nil= for the
+empty list.  Use =length= and =nthcdr= (or =nth=); no loops needed.
+
+#+NAME: ex-7.6
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.6")
+#+end_src
+
+** Exercise 7.7: Change the last element
+Define =(my-set-last LIST NEW)=, which changes the last element of
+=LIST= (a list with at least one element) to =NEW=, in place, and
+returns =LIST=.
+
+#+NAME: ex-7.7
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(ei-check "7.7")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-7.1
+#+begin_src emacs-lisp
+(defun my-second (list)
+  "The second element of LIST."
+  (car (cdr list)))
+#+end_src
+
+#+NAME: answer-7.2
+#+begin_src emacs-lisp
+(setq birds (cons 'robin
+                  (cons 'wren
+                        (cons 'jay
+                              (cons 'owl ())))))
+#+end_src
+
+#+NAME: answer-7.3
+#+begin_src emacs-lisp
+(defun my-cons-onto-itself (list)
+  "LIST consed onto itself."
+  (cons list list))
+#+end_src
+
+#+NAME: answer-7.4
+#+begin_src emacs-lisp
+(setcar birds 'trout)
+#+end_src
+
+#+NAME: answer-7.5
+#+begin_src emacs-lisp
+(setcdr birds (list 'salmon 'pike 'carp))
+#+end_src
+
+#+NAME: answer-7.6
+#+begin_src emacs-lisp
+(defun my-last (list)
+  "The last element of LIST."
+  (car (nthcdr (1- (length list)) list)))
+#+end_src
+
+#+NAME: answer-7.7
+#+begin_src emacs-lisp
+(defun my-set-last (list new)
+  "Change the last element of LIST to NEW; return LIST."
+  (setcar (nthcdr (1- (length list)) list) new)
+  list)
+#+end_src
+
+* Footnotes
+
+[fn:1] Actually, you can
+=cons= an element to an atom to produce a dotted pair.  Dotted
+pairs are not discussed here; see [[info:elisp#Dotted Pair Notation][Dotted Pair Notation]].
