@@ -1,0 +1,174 @@
+#+TITLE: Appendix F: Standard Errors
+#+STARTUP: content
+
+Part of /GNU Emacs Lisp Reference Manual: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:elisp#Standard Errors][Standard Errors]].
+
+Here is a list of the more important error symbols in standard Emacs, grouped
+by concept.  The list includes each symbol's message and a cross reference
+to a description of how the error can occur.
+
+Each error symbol has a set of parent error conditions that is a
+list of symbols.  Normally this list includes the error symbol itself
+and the symbol =error=.  Occasionally it includes additional
+symbols, which are intermediate classifications, narrower than
+=error= but broader than a single error symbol.  For example, all
+the errors in accessing files have the condition =file-error=.  If
+we do not say here that a certain error symbol has additional error
+conditions, that means it has none.
+
+As a special exception, the error symbols =quit= and
+=minibuffer-quit= don't have the condition =error=, because
+quitting is not considered an error.
+
+Most of these error symbols are defined in C (mainly =data.c=),
+but some are defined in Lisp.  For example, the file =userlock.el=
+defines the =file-locked= and =file-supersession= errors.
+Several of the specialized Lisp libraries distributed with Emacs
+define their own error symbols.  We do not attempt to list of all
+those here.
+
+See [[file:11-control-structures.org::#errors][Errors]], for an explanation of how errors are generated and
+handled.
+
+- =error= :: The message is =error=.  See [[file:11-control-structures.org::#errors][Errors]].
+
+- =quit= :: The message is =Quit=.  See [[file:22-command-loop.org::#quitting][Quitting]].
+
+- =minibuffer-quit= :: The message is =Quit=.  This is a subcategory of =quit=.
+  See [[file:22-command-loop.org::#quitting][Quitting]].
+
+- =args-out-of-range= :: The message is =Args out of range=.  This happens when trying to
+  access an element beyond the range of a sequence, buffer, or other
+  container-like object.  See [[file:06-sequences-arrays-vectors.org][Sequences Arrays Vectors]], and see
+  [[file:33-text.org][Text]].
+
+- =arith-error= :: The message is =Arithmetic error=.  This occurs when trying to
+  perform integer division by zero.  See [[file:03-numbers.org::#numeric-conversions][Numeric Conversions]], and
+  see [[file:03-numbers.org::#arithmetic-operations][Arithmetic Operations]].
+
+- =beginning-of-buffer= :: The message is =Beginning of buffer=.  See [[file:31-positions.org::#character-motion][Character Motion]].
+
+- =buffer-read-only= :: The message is =Buffer is read-only=.  See [[file:28-buffers.org::#read-only-buffers][Read Only Buffers]].
+
+- =circular-list= :: The message is =List contains a loop=.  This happens when a
+  circular structure is encountered.  See [[file:02-lisp-data-types.org::#circular-objects][Circular Objects]].
+
+- =cl-assertion-failed= :: The message is =Assertion failed=.  This happens when the
+  =cl-assert= macro fails a test.  See [[info:cl#Assertions][Assertions]].
+
+- =coding-system-error= :: The message is =Invalid coding system=.  See [[file:34-non-ascii-characters.org::#lisp-and-coding-systems][Lisp and Coding Systems]].
+
+- =cyclic-function-indirection= :: The message is =Symbol's chain of function indirections contains
+  a loop=.  See [[file:10-evaluation.org::#function-indirection][Function Indirection]].
+
+- =cyclic-variable-indirection= :: The message is =Symbol's chain of variable indirections contains
+  a loop=.  See [[file:12-variables.org::#variable-aliases][Variable Aliases]].
+
+- =dbus-error= :: The message is =D-Bus error=.  See [[info:dbus#Errors and Events][Errors and Events]].
+
+- =end-of-buffer= :: The message is =End of buffer=.  See [[file:31-positions.org::#character-motion][Character Motion]].
+
+- =end-of-file= :: The message is =End of file during parsing=.  Note that this is
+  not a subcategory of =file-error=, because it pertains to the
+  Lisp reader, not to file I/O.  See [[file:20-read-and-print.org::#input-functions][Input Functions]].
+
+- =file-already-exists= :: This is a subcategory of =file-error=.  See [[file:26-files.org::#writing-to-files][Writing to Files]].
+
+- =permission-denied= :: This is a subcategory of =file-error=, which occurs when the OS
+  doesn't allow Emacs to access a file or a directory for some reason.
+
+- =file-date-error= :: This is a subcategory of =file-error=.  It occurs when
+  =copy-file= tries and fails to set the last-modification time of
+  the output file.  See [[file:26-files.org::#changing-files][Changing Files]].
+
+- =file-error= :: We do not list the error-strings of this error and its subcategories,
+  because the error message is normally constructed from the data items
+  alone when the error condition =file-error= is present.  Thus,
+  the error-strings are not very relevant.  However, these error symbols
+  do have =error-message= properties, and if no data is provided,
+  the =error-message= property /is/ used.  See [[file:26-files.org][Files]].
+
+- =file-missing= :: This is a subcategory of =file-error=.  It occurs when an
+  operation attempts to act on a file that is missing.  See [[file:26-files.org::#changing-files][Changing Files]].
+
+- =compression-error= :: This is a subcategory of =file-error=, which results from
+  problems handling a compressed file.  See [[file:16-loading.org::#how-programs-do-loading][How Programs Do Loading]].
+
+- =file-locked= :: This is a subcategory of =file-error=.  See [[file:26-files.org::#file-locks][File Locks]].
+
+- =file-supersession= :: This is a subcategory of =file-error=.  See [[file:28-buffers.org::#modification-time][Modification Time]].
+
+- =file-notify-error= :: This is a subcategory of =file-error=.  It happens, when a file
+  could not be watched for changes.  See [[file:43-system-interface.org::#file-notifications][File Notifications]].
+
+- =remote-file-error= :: This is a subcategory of =file-error=, which results from
+  problems in accessing a remote file.  See [[info:emacs#Remote Files][Remote Files]].  Often, this error appears when timers, process
+  filters, process sentinels or special events in general try to access
+  a remote file, and collide with another remote file operation.  In
+  general it is a good idea to write a bug report.
+  See [[info:emacs#Bugs][Bugs]].
+
+- =ftp-error= :: This is a subcategory of =remote-file-error=, which results from
+  problems in accessing a remote file using ftp.  See [[info:emacs#Remote Files][Remote Files]].
+
+- =invalid-function= :: The message is =Invalid function=.  See [[file:10-evaluation.org::#function-indirection][Function Indirection]].
+
+- =invalid-read-syntax= :: The message is usually =Invalid read syntax=.  See [[file:02-lisp-data-types.org::#printed-representation][Printed Representation]].  This error can also be raised by commands like
+  =eval-expression= when there's text following an expression.  In
+  that case, the message is =Trailing garbage following expression=.
+
+- =invalid-regexp= :: The message is =Invalid regexp=.  See [[file:35-searching-and-matching.org::#regular-expressions][Regular Expressions]].
+
+- =mark-inactive= :: The message is =The mark is not active now=.  See [[file:32-markers.org::#the-mark][The Mark]].
+
+- =no-catch= :: The message is =No catch for tag=.  See [[file:11-control-structures.org::#catch-and-throw][Catch and Throw]].
+
+- =range-error= :: The message is =Arithmetic range error=.
+
+- =overflow-error= :: The message is =Arithmetic overflow error=.  This is a subcategory
+  of =range-error=.
+  This can happen with integers exceeding the =integer-width= limit.
+  See [[file:03-numbers.org::#integer-basics][Integer Basics]].
+
+- =scan-error= :: The message is =Scan error=.  This happens when certain
+  syntax-parsing functions find invalid syntax or mismatched
+  parentheses.  Conventionally raised with three argument: a
+  human-readable error message, the start of the obstacle that cannot be
+  moved over, and the end of the obstacle.  See [[file:31-positions.org::#list-motion][List Motion]], and
+  see [[file:36-syntax-tables.org::#parsing-expressions][Parsing Expressions]].
+
+- =search-failed= :: The message is =Search failed=.  See [[file:35-searching-and-matching.org][Searching and Matching]].
+
+- =setting-constant= :: The message is =Attempt to set a constant symbol=.  This happens
+  when attempting to assign values to =nil=, =t=,
+  =most-positive-fixnum=, =most-negative-fixnum=, and keyword
+  symbols.  It also happens when attempting to assign values to
+  =enable-multibyte-characters= and some other symbols whose direct
+  assignment is not allowed for some reason.  See [[file:12-variables.org::#constant-variables][Constant Variables]].
+
+- =text-read-only= :: The message is =Text is read-only=.  This is a subcategory of
+  =buffer-read-only=.  See [[file:33-text.org::#special-properties][Special Properties]].
+
+- =undefined-color= :: The message is =Undefined color=.  See [[file:30-frames.org::#color-names][Color Names]].
+
+- =user-error= :: The message is the empty string.  See [[file:11-control-structures.org::#signaling-errors][Signaling Errors]].
+
+- =user-search-failed= :: This is like =search-failed=, but doesn't trigger the debugger,
+  like =user-error=.  See [[file:11-control-structures.org::#signaling-errors][Signaling Errors]], and see [[file:35-searching-and-matching.org][Searching and Matching]].  This is used for searching in Info files, see [[info:info#Search Text][Search Text]].
+
+- =void-function= :: The message is =Symbol's function definition is void=.
+  See [[file:13-functions.org::#function-cells][Function Cells]].
+
+- =void-variable= :: The message is =Symbol's value as variable is void=.
+  See [[file:12-variables.org::#accessing-variables][Accessing Variables]].
+
+- =wrong-number-of-arguments= :: The message is =Wrong number of arguments=.  See [[file:13-functions.org::#argument-list][Argument List]].
+
+- =wrong-type-argument= :: The message is =Wrong type argument=.  See [[file:02-lisp-data-types.org::#type-predicates][Type Predicates]].
+
+- =unknown-image-type= :: The message is =Cannot determine image type=.  See [[file:42-display.org::#images][Images]].
+
+- =inhibited-interaction= :: The message is =User interaction while inhibited=.  This error is
+  signaled when =inhibit-interaction= is non-=nil= and a user
+  interaction function (like =read-from-minibuffer=) is called.

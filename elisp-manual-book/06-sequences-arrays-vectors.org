@@ -1,0 +1,1933 @@
+#+TITLE: 6. Sequences, Arrays, and Vectors
+#+STARTUP: content
+
+Part of /GNU Emacs Lisp Reference Manual: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:elisp#Sequences Arrays Vectors][Sequences Arrays Vectors]].
+
+The /sequence/ type is the union of two other Lisp types: lists
+and arrays.  In other words, any list is a sequence, and any array is
+a sequence.  The common property that all sequences have is that each
+is an ordered collection of elements.
+
+An /array/ is a fixed-length object with a slot for each of its
+elements.  All the elements are accessible in constant time.  The four
+types of arrays are strings, vectors, char-tables and bool-vectors.
+
+A list is a sequence of elements, but it is not a single primitive
+object; it is made of cons cells, one cell per element.  Finding the
+nth element requires looking through /n/ cons cells, so
+elements farther from the beginning of the list take longer to access.
+But it is possible to add elements to the list, or remove elements.
+
+The following diagram shows the relationship between these types:
+
+#+begin_example
+          _____________________________________________
+         |                                             |
+         |          Sequence                           |
+         |  ______   ________________________________  |
+         | |      | |                                | |
+         | | List | |             Array              | |
+         | |      | |    ________       ________     | |
+         | |______| |   |        |     |        |    | |
+         |          |   | Vector |     | String |    | |
+         |          |   |________|     |________|    | |
+         |          |  ____________   _____________  | |
+         |          | |            | |             | | |
+         |          | | Char-table | | Bool-vector | | |
+         |          | |____________| |_____________| | |
+         |          |________________________________| |
+         |_____________________________________________|
+#+end_example
+
+* Sequences
+:PROPERTIES:
+:CUSTOM_ID: sequence-functions
+:END:
+
+In Info: [[info:elisp#Sequence Functions][Sequence Functions]].
+
+This section describes functions that accept any kind of sequence.
+
+** Function: =sequencep= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-sequencep
+:END:
+
+This function returns =t= if /object/ is a list, vector,
+string, bool-vector, or char-table, =nil= otherwise.  See also
+=seqp= below.
+
+** Function: =length= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-length
+:END:
+
+<<definition-of-length>>
+This function returns the number of elements in /sequence/.  The
+function signals the =wrong-type-argument= error if the argument
+is not a sequence or is a dotted list; it signals the
+=circular-list= error if the argument is a circular list.  For a
+char-table, the value returned is always one more than the maximum
+Emacs character code.
+
+See [[file:05-lists.org::definition-of-safe-length][Definition of safe-length]], for the related function =safe-length=.
+
+#+begin_example
+(length '(1 2 3))
+    ⇒ 3
+(length ())
+    ⇒ 0
+(length "foobar")
+    ⇒ 6
+(length [1 2 3])
+    ⇒ 3
+(length (make-bool-vector 5 nil))
+    ⇒ 5
+#+end_example
+
+See also =string-bytes=, in [[file:34-non-ascii-characters.org::#text-representations][Text Representations]].
+
+If you need to compute the width of a string on display, you should use
+=string-width= (see [[file:42-display.org::#size-of-displayed-text][Size of Displayed Text]]), not =length=,
+since =length= only counts the number of characters, but does not
+account for the display width of each character.
+
+** Function: =length<= /sequence/ /length/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-length_3c
+:END:
+
+Return non-=nil= if /sequence/ is shorter than /length/.
+This may be more efficient than computing the length of /sequence/
+if /sequence/ is a long list.
+
+** Function: =length>= /sequence/ /length/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-length_3e
+:END:
+
+Return non-=nil= if /sequence/ is longer than /length/.
+
+** Function: ~length=~ /sequence/ /length/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-length_3d
+:END:
+
+Return non-=nil= if the length of /sequence/ is equal to
+/length/.
+
+** Function: =elt= /sequence/ /index/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-elt
+:END:
+
+<<definition-of-elt>>
+This function returns the element of /sequence/ indexed by
+/index/.  Legitimate values of /index/ are integers ranging
+from 0 up to one less than the length of /sequence/.  If
+/sequence/ is a list, out-of-range values behave as for
+=nth=.  See [[file:05-lists.org::definition-of-nth][Definition of nth]].  Otherwise, out-of-range values
+trigger an =args-out-of-range= error.
+
+#+begin_example
+(elt [1 2 3 4] 2)
+     ⇒ 3
+(elt '(1 2 3 4) 2)
+     ⇒ 3
+;; We use string to show clearly which character elt returns.
+(string (elt "1234" 2))
+     ⇒ "3"
+(elt [1 2 3 4] 4)
+     error→ Args out of range: [1 2 3 4], 4
+(elt [1 2 3 4] -1)
+     error→ Args out of range: [1 2 3 4], -1
+#+end_example
+
+This function generalizes =aref= (see [[#array-functions][Array Functions]]) and
+=nth= (see [[file:05-lists.org::definition-of-nth][Definition of nth]]).
+
+** Function: =copy-sequence= /seqr/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-copy-sequence
+:END:
+
+This function returns a copy of /seqr/, which should be either a
+sequence or a record.  The copy is the same type of object as the
+original, and it has the same elements in the same order.  However, if
+/seqr/ is empty, like a string or a vector of zero length, the
+value returned by this function might not be a copy, but an empty
+object of the same type and identical to /seqr/.
+
+Storing a new element into the copy does not affect the original
+/seqr/, and vice versa.  However, the elements of the copy
+are not copies; they are identical (=eq=) to the elements
+of the original.  Therefore, changes made within these elements, as
+found via the copy, are also visible in the original.
+
+If the argument is a string with text properties, the property list in
+the copy is itself a copy, not shared with the original's property
+list.  However, the actual values of the properties are shared.
+See [[file:33-text.org::#text-properties][Text Properties]].
+
+This function does not work for dotted lists.  Trying to copy a
+circular list may cause an infinite loop.
+
+See also =append= in [[file:05-lists.org::#building-lists][Building Lists]], =concat= in
+[[file:04-strings-and-characters.org::#creating-strings][Creating Strings]], and =vconcat= in [[#vector-functions][Vector Functions]],
+for other ways to copy sequences.
+
+#+begin_example
+(setq bar (list 1 2))
+     ⇒ (1 2)
+(setq x (vector 'foo bar))
+     ⇒ [foo (1 2)]
+(setq y (copy-sequence x))
+     ⇒ [foo (1 2)]
+
+(eq x y)
+     ⇒ nil
+(equal x y)
+     ⇒ t
+(eq (elt x 1) (elt y 1))
+     ⇒ t
+
+;; Replacing an element of one sequence.
+(aset x 0 'quux)
+x ⇒ [quux (1 2)]
+y ⇒ [foo (1 2)]
+
+;; Modifying the inside of a shared element.
+(setcar (aref x 1) 69)
+x ⇒ [quux (69 2)]
+y ⇒ [foo (69 2)]
+#+end_example
+
+** Function: =reverse= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-reverse
+:END:
+
+This function creates a new sequence whose elements are the elements
+of /sequence/, but in reverse order.  The original argument /sequence/
+is /not/ altered.  Note that char-tables cannot be reversed.
+
+#+begin_example
+(setq x '(1 2 3 4))
+     ⇒ (1 2 3 4)
+(reverse x)
+     ⇒ (4 3 2 1)
+x
+     ⇒ (1 2 3 4)
+(setq x [1 2 3 4])
+     ⇒ [1 2 3 4]
+(reverse x)
+     ⇒ [4 3 2 1]
+x
+     ⇒ [1 2 3 4]
+(setq x "xyzzy")
+     ⇒ "xyzzy"
+(reverse x)
+     ⇒ "yzzyx"
+x
+     ⇒ "xyzzy"
+#+end_example
+
+** Function: =nreverse= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-nreverse
+:END:
+
+This function reverses the order of the elements of /sequence/.
+Unlike =reverse= the original /sequence/ may be modified.
+
+For example:
+
+#+begin_example
+(setq x (list 'a 'b 'c))
+     ⇒ (a b c)
+x
+     ⇒ (a b c)
+(nreverse x)
+     ⇒ (c b a)
+;; The cons cell that was first is now last.
+x
+     ⇒ (a)
+#+end_example
+
+To avoid confusion, we usually store the result of =nreverse=
+back in the same variable which held the original list:
+
+#+begin_src emacs-lisp
+(setq x (nreverse x))
+#+end_src
+
+Here is the =nreverse= of our favorite example, =(a b c)=,
+presented graphically:
+
+#+begin_example
+Original list head:                       Reversed list:
+ -------------        -------------        ------------
+| car  | cdr  |      | car  | cdr  |      | car | cdr  |
+|   a  |  nil |<--   |   b  |   o  |<--   |   c |   o  |
+|      |      |   |  |      |   |  |   |  |     |   |  |
+ -------------    |   --------- | -    |   -------- | -
+                  |             |      |            |
+                   -------------        ------------
+#+end_example
+
+For the vector, it is even simpler because you don't need setq:
+
+#+begin_example
+(setq x (copy-sequence [1 2 3 4]))
+     ⇒ [1 2 3 4]
+(nreverse x)
+     ⇒ [4 3 2 1]
+x
+     ⇒ [4 3 2 1]
+#+end_example
+
+Note that unlike =reverse=, this function doesn't work with strings.
+Although you can alter string data by using =aset=, it is strongly
+encouraged to treat strings as immutable even when they are mutable.
+See [[file:02-lisp-data-types.org::#mutability][Mutability]].
+
+** Function: =sort= /sequence/ &rest /keyword-args/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-sort
+:END:
+
+This function sorts /sequence/, which must be a list or vector, and
+returns a sorted sequence of the same type.
+The sort is stable, which means that elements with equal sort keys maintain
+their relative order.  It takes the following optional keyword arguments:
+
+- =:key KEYFUNC= :: Use /keyfunc/, a function that takes a single element from
+  /sequence/ and returns its key value, to generate the keys used in
+  comparison.  If this argument is absent or if /keyfunc/ is
+  =nil= then =identity= is assumed; that is, the elements
+  themselves are used as sorting keys.
+
+- =:lessp PREDICATE= :: Use /predicate/ to order the keys.  /predicate/ is a function
+  that takes two sort keys as arguments and returns non-=nil= if the
+  first should come before the second.  If this argument is absent or
+  /predicate/ is =nil=, then =value<= is used, which
+  is applicable to many different Lisp types and generally sorts in
+  ascending order (see [[definition-of-value][definition of value<]], below).
+
+  For consistency, any predicate must obey the following rules:
+  - It must be /antisymmetric/: it cannot both order /a/ before
+    /b/ and /b/ before /a/.
+  - It must be /transitive/: if it orders /a/ before /b/ and
+    /b/ before /c/, then it must also order /a/ before /c/.
+
+- =:reverse FLAG= :: If /flag/ is non-=nil=, the sorting order is reversed.  With
+  the default =:lessp= predicate this means sorting in descending order.
+
+- =:in-place FLAG= :: If /flag/ is non-=nil=, then /sequence/ is sorted in-place
+  (destructively) and returned.  If =nil=, or if this argument is not
+  given, a sorted copy of the input is returned and /sequence/ itself
+  remains unmodified.  In-place sorting is slightly faster, but the
+  original sequence is lost.
+
+If the default behavior is not suitable for your needs, it is usually
+easier and faster to supply a new =:key= function than a different
+=:lessp= predicate.  For example, consider sorting these strings:
+
+#+begin_example
+(setq numbers '("one" "two" "three" "four" "five" "six"))
+(sort numbers)
+     ⇒ ("five" "four" "one" "six" "three" "two")
+#+end_example
+
+You can sort the strings by length instead by supplying a different key
+function:
+
+#+begin_example
+(sort numbers :key #'length)
+     ⇒ ("one" "two" "six" "four" "five" "three")
+#+end_example
+
+Note how strings of the same length keep their original order, thanks to
+the sorting stability.  Now suppose you want to sort by length, but use
+the string contents to break ties.  The easiest way is to specify a key
+function that transforms an element to a value that is sorted this way.
+Since =value<= orders compound objects (conses, lists,
+vectors and records) lexicographically, you could do:
+
+#+begin_example
+(sort numbers :key (lambda (x) (cons (length x) x)))
+     ⇒ ("one" "six" "two" "five" "four" "three")
+#+end_example
+
+because =(3 . "six")= is ordered before =(3 . "two")= and so on.
+
+For compatibility with previous versions of Emacs, the =sort=
+function can also be called using the fixed two-argument form:
+
+#+begin_example
+(sort SEQUENCE PREDICATE)
+#+end_example
+
+where /predicate/ is the =:lessp= argument.  When using this
+form, sorting is always done in-place.
+
+See [[file:33-text.org::#sorting][Sorting]], for more functions that perform sorting.  See
+=documentation= in [[file:25-documentation.org::#accessing-documentation][Accessing Documentation]], for a useful
+example of =sort=.
+
+<<definition-of-value>>
+
+** Function: =value<= /a/ /b/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-value_3c
+:END:
+
+This function returns non-=nil= if /a/ comes before /b/ in
+the standard sorting order; this means that it returns =nil= when
+/b/ comes before /a/, or if they are equal or unordered.
+
+The arguments /a/ and /b/ must have the same type.
+Specifically:
+
+- Numbers are compared using =<= (see [[file:03-numbers.org::definition-of][definition of <]]).
+- Strings are compared using =string-lessp= (see [[file:04-strings-and-characters.org::definition-of-string-lessp][definition of string-lessp]]) and symbols are compared by comparing their names as
+  strings.
+- Conses, lists, vectors and records are compared lexicographically.  This
+  means that the two sequences are compared element-wise from left to
+  right until they differ, and the result is then that of =value<= on
+  the first pair of differing elements.  If one sequence runs out of
+  elements before the other, the shorter sequence comes before the longer.
+- Markers are compared first by buffer, then by position.
+- Buffers and processes are compared by comparing their names as strings.
+  Dead buffers (whose name is =nil=) will compare before any live
+  buffer.
+- Other types are considered unordered and the return value will be
+  =nil=.
+
+Examples:
+#+begin_example
+(value< -4 3.5) ⇒ t
+(value< "dog" "cat") ⇒ nil
+(value< 'yip 'yip) ⇒ nil
+(value< '(3 2) '(3 2 0)) ⇒ t
+(value< [3 2 "a"] [3 2 "b"]) ⇒ t
+#+end_example
+
+Note that =nil= is treated as either a symbol or an empty list,
+depending on what it is compared against:
+
+#+begin_example
+(value< nil '(0)) ⇒ t
+(value< 'nib nil) ⇒ t
+#+end_example
+
+There is no limit to the length of sequences (lists, vectors and so on)
+that can be compared, but =value<= may fail with an error if used
+to compare circular or deeply nested data structures.
+
+The =seq.el= library provides the following additional sequence
+manipulation macros and functions, prefixed with =seq-=.
+
+All functions defined in this library are free of side-effects;
+i.e., they do not modify any sequence (list, vector, or string) that
+you pass as an argument.  Unless otherwise stated, the result is a
+sequence of the same type as the input.  For those functions that take
+a predicate, this should be a function of one argument.
+
+The =seq.el= library can be extended to work with additional
+types of sequential data-structures.  For that purpose, all functions
+are defined using =cl-defgeneric=.  See [[file:13-functions.org::#generic-functions][Generic Functions]], for
+more details about using =cl-defgeneric= for adding extensions.
+
+** Function: =seq-elt= /sequence/ /index/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-elt
+:END:
+
+This function returns the element of /sequence/ at the specified
+/index/, which is an integer whose valid value range is zero to
+one less than the length of /sequence/.  For out-of-range values
+on built-in sequence types, =seq-elt= behaves like =elt=.
+For the details, see [[definition-of-elt][Definition of elt]].
+
+#+begin_example
+(seq-elt [1 2 3 4] 2)
+⇒ 3
+#+end_example
+
+=seq-elt= returns places settable using =setf=
+(see [[file:12-variables.org::#setting-generalized-variables][Setting Generalized Variables]]).
+
+#+begin_example
+(setq vec [1 2 3 4])
+(setf (seq-elt vec 2) 5)
+vec
+⇒ [1 2 5 4]
+#+end_example
+
+** Function: =seq-length= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-length
+:END:
+
+This function returns the number of elements in /sequence/.  For
+built-in sequence types, =seq-length= behaves like =length=.
+See [[definition-of-length][Definition of length]].
+
+** Function: =seqp= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seqp
+:END:
+
+This function returns non-=nil= if /object/ is a sequence
+(a list or array), or any additional type of sequence defined via
+=seq.el= generic functions.  This is an extensible variant of
+=sequencep=.
+
+#+begin_example
+(seqp [1 2])
+⇒ t
+(seqp 2)
+⇒ nil
+#+end_example
+
+** Function: =seq-drop= /sequence/ /n/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-drop
+:END:
+
+This function returns all but the first /n/ (an integer)
+elements of /sequence/.  If /n/ is negative or zero,
+the result is /sequence/.
+
+#+begin_example
+(seq-drop [1 2 3 4 5 6] 3)
+⇒ [4 5 6]
+(seq-drop "hello world" -4)
+⇒ "hello world"
+#+end_example
+
+** Function: =seq-take= /sequence/ /n/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-take
+:END:
+
+This function returns the first /n/ (an integer) elements of
+/sequence/.  If /n/ is negative or zero, the result
+is =nil=.
+
+#+begin_example
+(seq-take '(1 2 3 4) 3)
+⇒ (1 2 3)
+(seq-take [1 2 3 4] 0)
+⇒ []
+#+end_example
+
+** Function: =seq-take-while= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-take-while
+:END:
+
+This function returns the members of /sequence/ in order,
+stopping before the first one for which /predicate/ returns =nil=.
+
+#+begin_example
+(seq-take-while (lambda (elt) (> elt 0)) '(1 2 3 -1 -2))
+⇒ (1 2 3)
+(seq-take-while (lambda (elt) (> elt 0)) [-1 4 6])
+⇒ []
+#+end_example
+
+** Function: =seq-drop-while= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-drop-while
+:END:
+
+This function returns the members of /sequence/ in order,
+starting from the first one for which /predicate/ returns =nil=.
+
+#+begin_example
+(seq-drop-while (lambda (elt) (> elt 0)) '(1 2 3 -1 -2))
+⇒ (-1 -2)
+(seq-drop-while (lambda (elt) (< elt 0)) [1 4 6])
+⇒ [1 4 6]
+#+end_example
+
+** Function: =seq-split= /sequence/ /length/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-split
+:END:
+
+This function returns a list consisting of sub-sequences of
+/sequence/ of (at most) length /length/.  (The final element
+may be shorter than /length/ if the length of /sequence/ isn't
+a multiple of /length/.
+
+#+begin_example
+(seq-split [0 1 2 3 4] 2)
+⇒ ([0 1] [2 3] [4])
+#+end_example
+
+** Function: =seq-do= /function/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-do
+:END:
+
+This function applies /function/ to each element of
+/sequence/ in turn (presumably for side effects), and returns
+/sequence/.
+
+** Function: =seq-map= /function/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-map
+:END:
+
+This function returns the result of applying /function/ to each
+element of /sequence/.  The returned value is a list.
+
+#+begin_example
+(seq-map #'1+ '(2 4 6))
+⇒ (3 5 7)
+(seq-map #'symbol-name [foo bar])
+⇒ ("foo" "bar")
+#+end_example
+
+** Function: =seq-map-indexed= /function/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-map-indexed
+:END:
+
+This function returns the result of applying /function/ to each
+element of /sequence/ and its index within /seq/.  The
+returned value is a list.
+
+#+begin_example
+(seq-map-indexed (lambda (elt idx)
+                   (list idx elt))
+                 '(a b c))
+⇒ ((0 a) (1 b) (2 c))
+#+end_example
+
+** Function: =seq-mapn= /function/ &rest /sequences/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-mapn
+:END:
+
+This function returns the result of applying /function/ to each
+element of /sequences/.  The arity (see [[file:13-functions.org::#what-is-a-function][What Is a Function]]) of /function/ must match the number of sequences.
+Mapping stops at the end of the shortest sequence, and the returned
+value is a list.
+
+#+begin_example
+(seq-mapn #'+ '(2 4 6) '(20 40 60))
+⇒ (22 44 66)
+(seq-mapn #'concat '("moskito" "bite") ["bee" "sting"])
+⇒ ("moskitobee" "bitesting")
+#+end_example
+
+** Function: =seq-filter= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-filter
+:END:
+
+This function returns a list of all the elements in /sequence/
+for which /predicate/ returns non-=nil=.
+
+#+begin_example
+(seq-filter (lambda (elt) (> elt 0)) [1 -1 3 -3 5])
+⇒ (1 3 5)
+(seq-filter (lambda (elt) (> elt 0)) '(-1 -3 -5))
+⇒ nil
+#+end_example
+
+** Function: =seq-remove= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-remove
+:END:
+
+This function returns a list of all the elements in /sequence/
+for which /predicate/ returns =nil=.
+
+#+begin_example
+(seq-remove (lambda (elt) (> elt 0)) [1 -1 3 -3 5])
+⇒ (-1 -3)
+(seq-remove (lambda (elt) (< elt 0)) '(-1 -3 -5))
+⇒ nil
+#+end_example
+
+** Function: =seq-remove-at-position= /sequence/ /n/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-remove-at-position
+:END:
+
+This function returns a copy of /sequence/ where the element at
+(zero-based) index /n/ got removed.  The result is a sequence of
+the same type as /sequence/.
+
+#+begin_example
+(seq-remove-at-position [1 -1 3 -3 5] 0)
+⇒ [-1 3 -3 5]
+(seq-remove-at-position [1 -1 3 -3 5] 3)
+⇒ [1 -1 3 5]
+#+end_example
+
+** Function: =seq-keep= /function/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-keep
+:END:
+
+This function returns a list of all non-=nil= results from
+calling /function/ on the elements in /sequence/.
+
+#+begin_example
+(seq-keep #'cl-digit-char-p '(?6 ?a ?7))
+⇒ (6 7)
+#+end_example
+
+** Function: =seq-reduce= /function/ /sequence/ /initial-value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-reduce
+:END:
+
+This function returns the result of calling /function/ with
+/initial-value/ and the first element of /sequence/, then calling
+/function/ with that result and the second element of /sequence/,
+then with that result and the third element of /sequence/, etc.
+/function/ should be a function of two arguments.
+
+/function/ is called with two arguments.  /initial-value/
+(and then the accumulated value) is used as the first argument, and
+the elements in /sequence/ are used for the second argument.
+
+If /sequence/ is empty, this returns /initial-value/ without
+calling /function/.
+
+#+begin_example
+(seq-reduce #'+ [1 2 3 4] 0)
+⇒ 10
+(seq-reduce #'+ '(1 2 3 4) 5)
+⇒ 15
+(seq-reduce #'+ '() 3)
+⇒ 3
+#+end_example
+
+** Function: =seq-some= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-some
+:END:
+
+This function returns the first non-=nil= value returned by
+applying /predicate/ to each element of /sequence/ in turn.
+
+#+begin_example
+(seq-some #'numberp ["abc" 1 nil])
+⇒ t
+(seq-some #'numberp ["abc" "def"])
+⇒ nil
+(seq-some #'null ["abc" 1 nil])
+⇒ t
+(seq-some #'1+ [2 4 6])
+⇒ 3
+#+end_example
+
+** Function: =seq-find= /predicate/ /sequence/ &optional /default/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-find
+:END:
+
+This function returns the first element in /sequence/ for which
+/predicate/ returns non-=nil=.  If no element matches
+/predicate/, the function returns /default/.
+
+Note that this function has an ambiguity if the found element is
+identical to /default/, as in that case it cannot be known whether
+an element was found or not.
+
+#+begin_example
+(seq-find #'numberp ["abc" 1 nil])
+⇒ 1
+(seq-find #'numberp ["abc" "def"])
+⇒ nil
+#+end_example
+
+** Function: =seq-every-p= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-every-p
+:END:
+
+This function returns non-=nil= if applying /predicate/
+to every element of /sequence/ returns non-=nil=.
+
+#+begin_example
+(seq-every-p #'numberp [2 4 6])
+⇒ t
+(seq-every-p #'numberp [2 4 "6"])
+⇒ nil
+#+end_example
+
+** Function: =seq-empty-p= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-empty-p
+:END:
+
+This function returns non-=nil= if /sequence/ is empty.
+
+#+begin_example
+(seq-empty-p "not empty")
+⇒ nil
+(seq-empty-p "")
+⇒ t
+#+end_example
+
+** Function: =seq-count= /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-count
+:END:
+
+This function returns the number of elements in /sequence/ for which
+/predicate/ returns non-=nil=.
+
+#+begin_example
+(seq-count (lambda (elt) (> elt 0)) [-1 2 0 3 -2])
+⇒ 2
+#+end_example
+
+** Function: =seq-sort= /function/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-sort
+:END:
+
+This function returns a copy of /sequence/ that is sorted
+according to /function/, a function of two arguments that returns
+non-=nil= if the first argument should sort before the second.
+
+** Function: =seq-sort-by= /function/ /predicate/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-sort-by
+:END:
+
+This function is similar to =seq-sort=, but the elements of
+/sequence/ are transformed by applying /function/ on them
+before being sorted.  /function/ is a function of one argument.
+
+#+begin_example
+(seq-sort-by #'seq-length #'> ["a" "ab" "abc"])
+⇒ ["abc" "ab" "a"]
+#+end_example
+
+** Function: =seq-contains-p= /sequence/ /elt/ &optional /function/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-contains-p
+:END:
+
+This function returns non-=nil= if at least one element in
+/sequence/ is equal to /elt/.  If the optional argument
+/function/ is non-=nil=, it is a function of two arguments to
+use instead of the default =equal=.
+
+#+begin_example
+(seq-contains-p '(symbol1 symbol2) 'symbol1)
+⇒ t
+(seq-contains-p '(symbol1 symbol2) 'symbol3)
+⇒ nil
+#+end_example
+
+** Function: =seq-set-equal-p= /sequence1/ /sequence2/ &optional /testfn/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-set-equal-p
+:END:
+
+This function checks whether /sequence1/ and /sequence2/
+contain the same elements, regardless of the order.  If the optional
+argument /testfn/ is non-=nil=, it is a function of two
+arguments to use instead of the default =equal=.
+
+#+begin_example
+(seq-set-equal-p '(a b c) '(c b a))
+⇒ t
+(seq-set-equal-p '(a b c) '(c b))
+⇒ nil
+(seq-set-equal-p '("a" "b" "c") '("c" "b" "a"))
+⇒ t
+(seq-set-equal-p '("a" "b" "c") '("c" "b" "a") #'eq)
+⇒ nil
+#+end_example
+
+** Function: =seq-position= /sequence/ /elt/ &optional /function/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-position
+:END:
+
+This function returns the (zero-based) index of the first element in
+/sequence/ that is equal to /elt/.  If the optional argument
+/function/ is non-=nil=, it is a function of two arguments to
+use instead of the default =equal=.
+
+#+begin_example
+(seq-position '(a b c) 'b)
+⇒ 1
+(seq-position '(a b c) 'd)
+⇒ nil
+#+end_example
+
+** Function: =seq-positions= /sequence/ /elt/ &optional /testfn/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-positions
+:END:
+
+This function returns a list of the (zero-based) indices of the
+elements in /sequence/ for which /testfn/ returns
+non-=nil= when passed the element and /elt/ as
+arguments. /testfn/ defaults to =equal=.
+
+#+begin_example
+(seq-positions '(a b c a d) 'a)
+⇒ (0 3)
+(seq-positions '(a b c a d) 'z)
+⇒ nil
+(seq-positions '(11 5 7 12 9 15) 10 #'>=)
+⇒ (0 3 5)
+#+end_example
+
+** Function: =seq-uniq= /sequence/ &optional /function/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-uniq
+:END:
+
+This function returns a list of the elements of /sequence/ with
+duplicates removed.  If the optional argument /function/ is non-=nil=,
+it is a function of two arguments to use instead of the default =equal=.
+
+#+begin_example
+(seq-uniq '(1 2 2 1 3))
+⇒ (1 2 3)
+(seq-uniq '(1 2 2.0 1.0) #'=)
+⇒ (1 2)
+#+end_example
+
+** Function: =seq-subseq= /sequence/ /start/ &optional /end/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-subseq
+:END:
+
+This function returns a subset of /sequence/ from /start/
+to /end/, both integers (/end/ defaults to the last element).
+If /start/ or /end/ is negative, it counts from the end of
+/sequence/.
+
+#+begin_example
+(seq-subseq '(1 2 3 4 5) 1)
+⇒ (2 3 4 5)
+(seq-subseq '[1 2 3 4 5] 1 3)
+⇒ [2 3]
+(seq-subseq '[1 2 3 4 5] -3 -1)
+⇒ [3 4]
+#+end_example
+
+** Function: =seq-concatenate= /type/ &rest /sequences/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-concatenate
+:END:
+
+This function returns a sequence of type /type/ made of the
+concatenation of /sequences/.  /type/ may be: =vector=,
+=list= or =string=.
+
+#+begin_example
+(seq-concatenate 'list '(1 2) '(3 4) [5 6])
+⇒ (1 2 3 4 5 6)
+(seq-concatenate 'string "Hello " "world")
+⇒ "Hello world"
+#+end_example
+
+** Function: =seq-mapcat= /function/ /sequence/ &optional /type/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-mapcat
+:END:
+
+This function returns the result of applying =seq-concatenate=
+to the result of applying /function/ to each element of
+/sequence/.  The result is a sequence of type /type/, or a
+list if /type/ is =nil=.
+
+#+begin_example
+(seq-mapcat #'seq-reverse '((3 2 1) (6 5 4)))
+⇒ (1 2 3 4 5 6)
+#+end_example
+
+** Function: =seq-partition= /sequence/ /n/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-partition
+:END:
+
+This function returns a list of the elements of /sequence/
+grouped into sub-sequences of length /n/.  The last sequence may
+contain less elements than /n/.  /n/ must be an integer.  If
+/n/ is a negative integer or 0, the return value is =nil=.
+
+#+begin_example
+(seq-partition '(0 1 2 3 4 5 6 7) 3)
+⇒ ((0 1 2) (3 4 5) (6 7))
+#+end_example
+
+** Function: =seq-union= /sequence1/ /sequence2/ &optional /function/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-union
+:END:
+
+This function returns a list of the elements that appear either in
+/sequence1/ or /sequence2/.  The elements of the returned list
+are all unique, in the sense that no two elements there will compare
+equal.  If the optional argument /function/ is non-=nil=, it
+should be a function of two arguments to use to compare elements,
+instead of the default =equal=.
+
+#+begin_example
+(seq-union [1 2 3] [3 5])
+⇒ (1 2 3 5)
+#+end_example
+
+** Function: =seq-intersection= /sequence1/ /sequence2/ &optional /function/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-intersection
+:END:
+
+This function returns a list of the elements that appear both in
+/sequence1/ and /sequence2/.  If the optional argument
+/function/ is non-=nil=, it is a function of two arguments to
+use to compare elements instead of the default =equal=.
+
+#+begin_example
+(seq-intersection [2 3 4 5] [1 3 5 6 7])
+⇒ (3 5)
+#+end_example
+
+** Function: =seq-difference= /sequence1/ /sequence2/ &optional /function/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-difference
+:END:
+
+This function returns a list of the elements that appear in
+/sequence1/ but not in /sequence2/.  If the optional argument
+/function/ is non-=nil=, it is a function of two arguments to
+use to compare elements instead of the default =equal=.
+
+#+begin_example
+(seq-difference '(2 3 4 5) [1 3 5 6 7])
+⇒ (2 4)
+#+end_example
+
+** Function: =seq-group-by= /function/ /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-group-by
+:END:
+
+This function separates the elements of /sequence/ into an alist
+whose keys are the result of applying /function/ to each element
+of /sequence/.  Keys are compared using =equal=.
+
+#+begin_example
+(seq-group-by #'integerp '(1 2.1 3 2 3.2))
+⇒ ((t 1 3 2) (nil 2.1 3.2))
+(seq-group-by #'car '((a 1) (b 2) (a 3) (c 4)))
+⇒ ((b (b 2)) (a (a 1) (a 3)) (c (c 4)))
+#+end_example
+
+** Function: =seq-into= /sequence/ /type/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-into
+:END:
+
+This function converts the sequence /sequence/ into a sequence
+of type /type/.  /type/ can be one of the following symbols:
+=vector=, =string= or =list=.
+
+#+begin_example
+(seq-into [1 2 3] 'list)
+⇒ (1 2 3)
+(seq-into nil 'vector)
+⇒ []
+(seq-into "hello" 'vector)
+⇒ [104 101 108 108 111]
+#+end_example
+
+** Function: =seq-min= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-min
+:END:
+
+This function returns the smallest element of /sequence/.  The
+elements of /sequence/ must be numbers or markers
+(see [[file:32-markers.org][Markers]]).
+
+#+begin_example
+(seq-min [3 1 2])
+⇒ 1
+(seq-min "Hello")
+⇒ 72
+#+end_example
+
+** Function: =seq-max= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-max
+:END:
+
+This function returns the largest element of /sequence/.  The
+elements of /sequence/ must be numbers or markers.
+
+#+begin_example
+(seq-max [1 3 2])
+⇒ 3
+(seq-max "Hello")
+⇒ 111
+#+end_example
+
+** Macro: =seq-doseq= (/var/ /sequence/) body… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-seq-doseq
+:END:
+
+This macro is like =dolist= (see [[file:11-control-structures.org::#iteration][Iteration]]), except
+that /sequence/ can be a list, vector or string.  This is
+primarily useful for side-effects.
+
+<<seq-let>>
+
+** Macro: =seq-let= /var-sequence/ /val-sequence/ body… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-seq-let
+:END:
+
+This macro binds the variables defined in /var-sequence/ to the
+values that are the corresponding elements of /val-sequence/.
+This is known as /destructuring binding/.  The elements of
+/var-sequence/ can themselves include sequences, allowing for
+nested destructuring.
+
+The /var-sequence/ sequence can also include the =&rest=
+marker followed by a variable name to be bound to the rest of
+/val-sequence/.
+
+#+begin_example
+(seq-let [first second] [1 2 3 4]
+  (list first second))
+⇒ (1 2)
+(seq-let (_ a _ b) '(1 2 3 4)
+  (list a b))
+⇒ (2 4)
+(seq-let [a [b [c]]] [1 [2 [3]]]
+  (list a b c))
+⇒ (1 2 3)
+(seq-let [a b &rest others] [1 2 3 4]
+  others)
+⇒ [3 4]
+#+end_example
+
+The =pcase= patterns provide an alternative facility for
+destructuring binding, see [[file:11-control-structures.org::#destructuring-with-pcase-patterns][Destructuring with pcase Patterns]].
+
+** Macro: =seq-setq= /var-sequence/ /val-sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-seq-setq
+:END:
+
+This macro works similarly to =seq-let=, except that values are
+assigned to variables as if by =setq= instead of as in a
+=let= binding.
+
+#+begin_example
+(let ((a nil)
+      (b nil))
+  (seq-setq (_ a _ b) '(1 2 3 4))
+  (list a b))
+⇒ (2 4)
+#+end_example
+
+** Function: =seq-random-elt= /sequence/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-seq-random-elt
+:END:
+
+This function returns an element of /sequence/ taken at random.
+
+#+begin_example
+(seq-random-elt [1 2 3 4])
+⇒ 3
+(seq-random-elt [1 2 3 4])
+⇒ 2
+(seq-random-elt [1 2 3 4])
+⇒ 4
+(seq-random-elt [1 2 3 4])
+⇒ 2
+(seq-random-elt [1 2 3 4])
+⇒ 1
+#+end_example
+
+If /sequence/ is empty, this function signals an error.
+
+* Arrays
+:PROPERTIES:
+:CUSTOM_ID: arrays
+:END:
+
+In Info: [[info:elisp#Arrays][Arrays]].
+
+An /array/ object has slots that hold a number of other Lisp
+objects, called the elements of the array.  Any element of an array
+may be accessed in constant time.  In contrast, the time to access an
+element of a list is proportional to the position of that element in
+the list.
+
+Emacs defines four types of array, all one-dimensional:
+/strings/ (see [[file:02-lisp-data-types.org::#string-type][String Type]]), /vectors/ (see [[file:02-lisp-data-types.org::#vector-type][Vector Type]]), /bool-vectors/ (see [[file:02-lisp-data-types.org::#bool-vector-type][Bool-Vector Type]]), and
+/char-tables/ (see [[file:02-lisp-data-types.org::#char-table-type][Char-Table Type]]).  Vectors and char-tables
+can hold elements of any type, but strings can only hold characters,
+and bool-vectors can only hold =t= and =nil=.
+
+All four kinds of array share these characteristics:
+
+- The first element of an array has index zero, the second element has
+  index 1, and so on.  This is called /zero-origin/ indexing.  For
+  example, an array of four elements has indices 0, 1, 2, and 3.
+
+- The length of the array is fixed once you create it; you cannot
+  change the length of an existing array.
+
+- For purposes of evaluation, the array is a constant—i.e.,
+  it evaluates to itself.
+
+- The elements of an array may be referenced or changed with the functions
+  =aref= and =aset=, respectively (see [[#array-functions][Array Functions]]).
+
+When you create an array, other than a char-table, you must specify
+its length.  You cannot specify the length of a char-table, because that
+is determined by the range of character codes.
+
+In principle, if you want an array of text characters, you could use
+either a string or a vector.  In practice, we always choose strings for
+such applications, for four reasons:
+
+- They occupy one-fourth the space of a vector of the same elements.
+
+- Strings are printed in a way that shows the contents more clearly
+  as text.
+
+- Strings can hold text properties.  See [[file:33-text.org::#text-properties][Text Properties]].
+
+- Many of the specialized editing and I/O facilities of Emacs accept only
+  strings.  For example, you cannot insert a vector of characters into a
+  buffer the way you can insert a string.  See [[file:04-strings-and-characters.org][Strings and Characters]].
+
+By contrast, for an array of keyboard input characters (such as a key
+sequence), a vector may be necessary, because many keyboard input
+characters are outside the range that will fit in a string.  See [[file:22-command-loop.org::#key-sequence-input][Key Sequence Input]].
+
+* Functions that Operate on Arrays
+:PROPERTIES:
+:CUSTOM_ID: array-functions
+:END:
+
+In Info: [[info:elisp#Array Functions][Array Functions]].
+
+In this section, we describe the functions that accept all types of
+arrays.
+
+** Function: =arrayp= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-arrayp
+:END:
+
+This function returns =t= if /object/ is an array (i.e., a
+vector, a string, a bool-vector or a char-table).
+
+#+begin_example
+(arrayp [a])
+     ⇒ t
+(arrayp "asdf")
+     ⇒ t
+(arrayp (syntax-table))    ;; A char-table.
+     ⇒ t
+#+end_example
+
+** Function: =aref= /arr/ /index/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-aref
+:END:
+
+This function returns the indexth element of the array or record
+/arr/.  The first element is at index zero.
+
+#+begin_example
+(setq primes [2 3 5 7 11 13])
+     ⇒ [2 3 5 7 11 13]
+(aref primes 4)
+     ⇒ 11
+(aref "abcdefg" 1)
+     ⇒ 98           ; b is ASCII code 98.
+#+end_example
+
+See also the function =elt=, in [[#sequence-functions][Sequence Functions]].
+
+** Function: =aset= /array/ /index/ /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-aset
+:END:
+
+This function sets the indexth element of /array/ to be
+/object/.  It returns /object/.
+
+#+begin_example
+(setq w (vector 'foo 'bar 'baz))
+     ⇒ [foo bar baz]
+(aset w 0 'fu)
+     ⇒ fu
+w
+     ⇒ [fu bar baz]
+
+;; copy-sequence copies the string to be modified later.
+(setq x (copy-sequence "asdfasfd"))
+     ⇒ "asdfasfd"
+(aset x 3 ?Z)
+     ⇒ 90
+x
+     ⇒ "asdZasfd"
+#+end_example
+
+The /array/ should be mutable.  See [[file:02-lisp-data-types.org::#mutability][Mutability]].
+
+If /array/ is a string and /object/ is not a character, a
+=wrong-type-argument= error results.  The function converts a
+unibyte string to multibyte if necessary to insert a character.
+
+** Function: =fillarray= /array/ /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-fillarray
+:END:
+
+This function fills the array /array/ with /object/, so that
+each element of /array/ is /object/.  It returns /array/.
+
+#+begin_example
+(setq a (copy-sequence [a b c d e f g]))
+     ⇒ [a b c d e f g]
+(fillarray a 0)
+     ⇒ [0 0 0 0 0 0 0]
+a
+     ⇒ [0 0 0 0 0 0 0]
+(setq s (copy-sequence "When in the course"))
+     ⇒ "When in the course"
+(fillarray s ?-)
+     ⇒ "------------------"
+#+end_example
+
+If /array/ is a string and /object/ is not a character, a
+=wrong-type-argument= error results.
+
+The general sequence functions =copy-sequence= and =length=
+are often useful for objects known to be arrays.  See [[#sequence-functions][Sequence Functions]].
+
+* Vectors
+:PROPERTIES:
+:CUSTOM_ID: vectors
+:END:
+
+In Info: [[info:elisp#Vectors][Vectors]].
+
+A /vector/ is a general-purpose array whose elements can be any
+Lisp objects.  (By contrast, the elements of a string can only be
+characters.  See [[file:04-strings-and-characters.org][Strings and Characters]].)  Vectors are used in
+Emacs for many purposes: as key sequences (see [[file:23-keymaps.org::#key-sequences][Key Sequences]]), as
+symbol-lookup tables (see [[file:09-symbols.org::#creating-symbols][Creating Symbols]]), as part of the
+representation of a byte-compiled function (see [[file:17-byte-compilation.org][Byte Compilation]]),
+and more.
+
+Like other arrays, vectors use zero-origin indexing: the first
+element has index 0.
+
+Vectors are printed with square brackets surrounding the elements.
+Thus, a vector whose elements are the symbols =a=, =b= and
+=a= is printed as =[a b a]=.  You can write vectors in the
+same way in Lisp input.
+
+A vector, like a string or a number, is considered a constant for
+evaluation: the result of evaluating it is the same vector.  This does
+not evaluate or even examine the elements of the vector.
+See [[file:10-evaluation.org::#self-evaluating-forms][Self-Evaluating Forms]].  Vectors written with square brackets
+should not be modified via =aset= or other destructive
+operations.  See [[file:02-lisp-data-types.org::#mutability][Mutability]].
+
+Here are examples illustrating these principles:
+
+#+begin_example
+(setq avector [1 two '(three) "four" [five]])
+     ⇒ [1 two '(three) "four" [five]]
+(eval avector)
+     ⇒ [1 two '(three) "four" [five]]
+(eq avector (eval avector))
+     ⇒ t
+#+end_example
+
+* Functions for Vectors
+:PROPERTIES:
+:CUSTOM_ID: vector-functions
+:END:
+
+In Info: [[info:elisp#Vector Functions][Vector Functions]].
+
+Here are some functions that relate to vectors:
+
+** Function: =vectorp= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-vectorp
+:END:
+
+This function returns =t= if /object/ is a vector.
+
+#+begin_example
+(vectorp [a])
+     ⇒ t
+(vectorp "asdf")
+     ⇒ nil
+#+end_example
+
+** Function: =vector= &rest /objects/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-vector
+:END:
+
+This function creates and returns a vector whose elements are the
+arguments, /objects/.
+
+#+begin_example
+(vector 'foo 23 [bar baz] "rats")
+     ⇒ [foo 23 [bar baz] "rats"]
+(vector)
+     ⇒ []
+#+end_example
+
+** Function: =make-vector= /length/ /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-make-vector
+:END:
+
+This function returns a new vector consisting of /length/ elements,
+each initialized to /object/.
+
+#+begin_example
+(setq sleepy (make-vector 9 'Z))
+     ⇒ [Z Z Z Z Z Z Z Z Z]
+#+end_example
+
+** Function: =vconcat= &rest /sequences/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-vconcat
+:END:
+
+This function returns a new vector containing all the elements of
+/sequences/.  The arguments /sequences/ may be proper lists,
+vectors, strings or bool-vectors.  If no /sequences/ are given,
+the empty vector is returned.
+
+The value is either the empty vector, or is a newly constructed
+nonempty vector that is not =eq= to any existing vector.
+
+#+begin_example
+(setq a (vconcat '(A B C) '(D E F)))
+     ⇒ [A B C D E F]
+(eq a (vconcat a))
+     ⇒ nil
+(vconcat)
+     ⇒ []
+(vconcat [A B C] "aa" '(foo (6 7)))
+     ⇒ [A B C 97 97 foo (6 7)]
+#+end_example
+
+The =vconcat= function also allows byte-code function objects as
+arguments.  This is a special feature to make it easy to access the entire
+contents of a byte-code function object.  See [[file:17-byte-compilation.org::#closure-objects][Closure Objects]].
+
+For other concatenation functions, see =mapconcat= in [[file:13-functions.org::#mapping-functions][Mapping Functions]], =concat= in [[file:04-strings-and-characters.org::#creating-strings][Creating Strings]], and =append=
+in [[file:05-lists.org::#building-lists][Building Lists]].
+
+The =append= function also provides a way to convert a vector into a
+list with the same elements:
+
+#+begin_example
+(setq avector [1 two (quote (three)) "four" [five]])
+     ⇒ [1 two '(three) "four" [five]]
+(append avector nil)
+     ⇒ (1 two '(three) "four" [five])
+#+end_example
+
+* Char-Tables
+:PROPERTIES:
+:CUSTOM_ID: char-tables
+:END:
+
+In Info: [[info:elisp#Char-Tables][Char-Tables]].
+
+A char-table is much like a vector, except that it is indexed by
+character codes.  Any valid character code, without modifiers, can be
+used as an index in a char-table.  You can access a char-table's
+elements with =aref= and =aset=, as with any array.  In
+addition, a char-table can have /extra slots/ to hold additional
+data not associated with particular character codes.  Like vectors,
+char-tables are constants when evaluated, and can hold elements of any
+type.
+
+Each char-table has a /subtype/, a symbol, which serves two
+purposes:
+
+- The subtype provides an easy way to tell what the char-table is for.
+  For instance, display tables are char-tables with =display-table=
+  as the subtype, and syntax tables are char-tables with
+  =syntax-table= as the subtype.  The subtype can be queried using
+  the function =char-table-subtype=, described below.
+
+- The subtype controls the number of /extra slots/ in the
+  char-table.  This number is specified by the subtype's
+  =char-table-extra-slots= symbol property (see [[file:09-symbols.org::#symbol-properties][Symbol Properties]]), whose value should be an integer between 0 and 10.  If
+  the subtype has no such symbol property, the char-table has no extra
+  slots.
+
+A char-table can have a /parent/, which is another char-table.  If
+it does, then whenever the char-table specifies =nil= for a
+particular character /c/, it inherits the value specified in the
+parent.  In other words, =(aref CHAR-TABLE C)= returns
+the value from the parent of /char-table/ if /char-table/ itself
+specifies =nil=.
+
+A char-table can also have a /default value/.  If so, then
+=(aref CHAR-TABLE C)= returns the default value
+whenever the char-table does not specify any other non-=nil= value.
+
+** Function: =make-char-table= /subtype/ &optional /init/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-make-char-table
+:END:
+
+Return a newly-created char-table, with subtype /subtype/ (a
+symbol).  Each element is initialized to /init/, which defaults to
+=nil=.  You cannot alter the subtype of a char-table after the
+char-table is created.
+
+There is no argument to specify the length of the char-table, because
+all char-tables have room for any valid character code as an index.
+
+If /subtype/ has the =char-table-extra-slots= symbol
+property, that specifies the number of extra slots in the char-table.
+This should be an integer between 0 and 10; otherwise,
+=make-char-table= raises an error.  If /subtype/ has no
+=char-table-extra-slots= symbol property (see [[file:05-lists.org::#property-lists][Property Lists]]), the char-table has no extra slots.
+
+** Function: =char-table-p= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-char-table-p
+:END:
+
+This function returns =t= if /object/ is a char-table, and
+=nil= otherwise.
+
+** Function: =char-table-subtype= /char-table/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-char-table-subtype
+:END:
+
+This function returns the subtype symbol of /char-table/.
+
+There is no special function to access default values in a char-table.
+To do that, use =char-table-range= (see below).
+
+** Function: =char-table-parent= /char-table/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-char-table-parent
+:END:
+
+This function returns the parent of /char-table/.  The parent is
+always either =nil= or another char-table.
+
+** Function: =set-char-table-parent= /char-table/ /new-parent/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-set-char-table-parent
+:END:
+
+This function sets the parent of /char-table/ to /new-parent/.
+
+** Function: =char-table-extra-slot= /char-table/ /n/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-char-table-extra-slot
+:END:
+
+This function returns the contents of extra slot /n/ (zero based)
+of /char-table/.  The number of extra slots in a char-table is
+determined by its subtype.
+
+** Function: =set-char-table-extra-slot= /char-table/ /n/ /value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-set-char-table-extra-slot
+:END:
+
+This function stores /value/ in extra slot /n/ (zero based) of
+/char-table/.
+
+A char-table can specify an element value for a single character code;
+it can also specify a value for an entire character set.
+
+** Function: =char-table-range= /char-table/ /range/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-char-table-range
+:END:
+
+This returns the value specified in /char-table/ for a range of
+characters /range/.  Here are the possibilities for /range/:
+
+- =nil= :: Refers to the default value.
+
+- /char/ :: Refers to the element for character /char/
+  (supposing /char/ is a valid character code).
+
+- =(FROM . TO)= :: A cons cell refers to all the characters in the inclusive range
+  =[FROM..TO]=.  In this case, the function returns the
+  value for the character specified by /from/.
+
+** Function: =set-char-table-range= /char-table/ /range/ /value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-set-char-table-range
+:END:
+
+This function sets the value in /char-table/ for a range of
+characters /range/.  Here are the possibilities for /range/:
+
+- =nil= :: Refers to the default value.
+
+- =t= :: Refers to the whole range of character codes.
+
+- /char/ :: Refers to the element for character /char/
+  (supposing /char/ is a valid character code).
+
+- =(FROM . TO)= :: A cons cell refers to all the characters in the inclusive range
+  =[FROM..TO]=.
+
+** Function: =map-char-table= /function/ /char-table/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-map-char-table
+:END:
+
+This function calls its argument /function/ for each element of
+/char-table/ that has a non-=nil= value.  The call to
+/function/ is with two arguments, a key and a value.  The key
+is a possible /range/ argument for ‘char-table-range’—either
+a valid character or a cons cell =(FROM . TO)=,
+specifying a range of characters that share the same value.  The value is
+what =(char-table-range CHAR-TABLE KEY)= returns.
+
+Overall, the key-value pairs passed to /function/ describe all the
+values stored in /char-table/.
+
+The return value is always =nil=; to make calls to
+=map-char-table= useful, /function/ should have side effects.
+For example, here is how to examine the elements of the syntax table:
+
+#+begin_example
+(let (accumulator)
+   (map-char-table
+    (lambda (key value)
+      (setq accumulator
+            (cons (list
+                   (if (consp key)
+                       (list (car key) (cdr key))
+                     key)
+                   value)
+                  accumulator)))
+    (syntax-table))
+   accumulator)
+⇒
+(((2597602 4194303) (2)) ((2597523 2597601) (3))
+ ... (65379 (5 . 65378)) (65378 (4 . 65379)) (65377 (1))
+ ... (12 (0)) (11 (3)) (10 (12)) (9 (0)) ((0 8) (3)))
+#+end_example
+
+* Bool-vectors
+:PROPERTIES:
+:CUSTOM_ID: bool-vectors
+:END:
+
+In Info: [[info:elisp#Bool-Vectors][Bool-Vectors]].
+
+A bool-vector is much like a vector, except that it stores only the
+values =t= and =nil=.  If you try to store any non-=nil=
+value into an element of the bool-vector, the effect is to store
+=t= there.  As with all arrays, bool-vector indices start from 0,
+and the length cannot be changed once the bool-vector is created.
+Bool-vectors are constants when evaluated.
+
+Several functions work specifically with bool-vectors; aside
+from that, you manipulate them with same functions used for other kinds
+of arrays.
+
+** Function: =make-bool-vector= /length/ /initial/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-make-bool-vector
+:END:
+
+Return a new bool-vector of /length/ elements,
+each one initialized to /initial/.
+
+** Function: =bool-vector= &rest /objects/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector
+:END:
+
+This function creates and returns a bool-vector whose elements are the
+arguments, /objects/.
+
+** Function: =bool-vector-p= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-p
+:END:
+
+This returns =t= if /object/ is a bool-vector,
+and =nil= otherwise.
+
+There are also some bool-vector set operation functions, described below:
+
+** Function: =bool-vector-exclusive-or= /a/ /b/ &optional /c/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-exclusive-or
+:END:
+
+Return /bitwise exclusive or/ of bool vectors /a/ and /b/.
+If optional argument /c/ is given, the result of this operation is
+stored into /c/.  All arguments should be bool vectors of the same length.
+
+** Function: =bool-vector-union= /a/ /b/ &optional /c/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-union
+:END:
+
+Return /bitwise or/ of bool vectors /a/ and /b/.  If
+optional argument /c/ is given, the result of this operation is
+stored into /c/.  All arguments should be bool vectors of the same length.
+
+** Function: =bool-vector-intersection= /a/ /b/ &optional /c/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-intersection
+:END:
+
+Return /bitwise and/ of bool vectors /a/ and /b/.  If
+optional argument /c/ is given, the result of this operation is
+stored into /c/.  All arguments should be bool vectors of the same length.
+
+** Function: =bool-vector-set-difference= /a/ /b/ &optional /c/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-set-difference
+:END:
+
+Return /set difference/ of bool vectors /a/ and /b/.  If
+optional argument /c/ is given, the result of this operation is
+stored into /c/.  All arguments should be bool vectors of the same length.
+
+** Function: =bool-vector-not= /a/ &optional /b/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-not
+:END:
+
+Return /set complement/ of bool vector /a/.  If optional
+argument /b/ is given, the result of this operation is stored into
+/b/.  All arguments should be bool vectors of the same length.
+
+** Function: =bool-vector-subsetp= /a/ /b/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-subsetp
+:END:
+
+Return =t= if every =t= value in /a/ is also =t= in
+/b/, =nil= otherwise.  All arguments should be bool vectors of the
+same length.
+
+** Function: =bool-vector-count-consecutive= /a/ /b/ /i/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-count-consecutive
+:END:
+
+Return the number of consecutive elements in /a/ equal /b/
+starting at /i/.  =a= is a bool vector, /b/ is =t=
+or =nil=, and /i/ is an index into =a=.
+
+** Function: =bool-vector-count-population= /a/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-bool-vector-count-population
+:END:
+
+Return the number of elements that are =t= in bool vector /a/.
+
+The printed form represents up to 8 boolean values as a single
+character:
+
+#+begin_example
+(bool-vector t nil t nil)
+     ⇒ #&4"^E"
+(bool-vector)
+     ⇒ #&0""
+#+end_example
+
+You can use =vconcat= to print a bool-vector like other vectors:
+
+#+begin_example
+(vconcat (bool-vector nil t nil t))
+     ⇒ [nil t nil t]
+#+end_example
+
+Here is another example of creating, examining, and updating a
+bool-vector:
+
+#+begin_example
+(setq bv (make-bool-vector 5 t))
+     ⇒ #&5"^_"
+(aref bv 1)
+     ⇒ t
+(aset bv 3 nil)
+     ⇒ nil
+bv
+     ⇒ #&5"^W"
+#+end_example
+
+These results make sense because the binary codes for control-_ and
+control-W are 11111 and 10111, respectively.
+
+* Managing a Fixed-Size Ring of Objects
+:PROPERTIES:
+:CUSTOM_ID: rings
+:END:
+
+In Info: [[info:elisp#Rings][Rings]].
+
+A /ring/ is a fixed-size data structure that supports insertion,
+deletion, rotation, and modulo-indexed reference and traversal.  An
+efficient ring data structure is implemented by the =ring=
+package.  It provides the functions listed in this section.
+
+Note that several rings in Emacs, like the kill ring and the
+mark ring, are actually implemented as simple lists, /not/ using
+the =ring= package; thus the following functions won't work on
+them.
+
+** Function: =make-ring= /size/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-make-ring
+:END:
+
+This returns a new ring capable of holding /size/ objects.
+/size/ should be an integer.
+
+** Function: =ring-p= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-p
+:END:
+
+This returns =t= if /object/ is a ring, =nil= otherwise.
+
+** Function: =ring-size= /ring/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-size
+:END:
+
+This returns the maximum capacity of the /ring/.
+
+** Function: =ring-length= /ring/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-length
+:END:
+
+This returns the number of objects that /ring/ currently contains.
+The value will never exceed that returned by =ring-size=.
+
+** Function: =ring-elements= /ring/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-elements
+:END:
+
+This returns a list of the objects in /ring/, in order, newest first.
+
+** Function: =ring-copy= /ring/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-copy
+:END:
+
+This returns a new ring which is a copy of /ring/.
+The new ring contains the same (=eq=) objects as /ring/.
+
+** Function: =ring-empty-p= /ring/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-empty-p
+:END:
+
+This returns =t= if /ring/ is empty, =nil= otherwise.
+
+The newest element in the ring always has index 0.  Higher indices
+correspond to older elements.  Indices are computed modulo the ring
+length.  Index −1 corresponds to the oldest element, −2
+to the next-oldest, and so forth.
+
+** Function: =ring-ref= /ring/ /index/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-ref
+:END:
+
+This returns the object in /ring/ found at index /index/.
+/index/ may be negative or greater than the ring length.  If
+/ring/ is empty, =ring-ref= signals an error.
+
+** Function: =ring-insert= /ring/ /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-insert
+:END:
+
+This inserts /object/ into /ring/, making it the newest
+element, and returns /object/.
+
+If the ring is full, insertion removes the oldest element to
+make room for the new element.
+
+** Function: =ring-remove= /ring/ &optional /index/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-remove
+:END:
+
+Remove an object from /ring/, and return that object.  The
+argument /index/ specifies which item to remove; if it is
+=nil=, that means to remove the oldest item.  If /ring/ is
+empty, =ring-remove= signals an error.
+
+** Function: =ring-insert-at-beginning= /ring/ /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-insert-at-beginning
+:END:
+
+This inserts /object/ into /ring/, treating it as the oldest
+element.  The return value is not significant.
+
+If the ring is full, this function removes the newest element to make
+room for the inserted element.
+
+** Function: =ring-resize= /ring/ /size/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-ring-resize
+:END:
+
+Set the size of /ring/ to /size/.  If the new size is smaller,
+then the oldest items in the ring are discarded.
+
+If you are careful not to exceed the ring size, you can
+use the ring as a first-in-first-out queue.  For example:
+
+#+begin_example
+(let ((fifo (make-ring 5)))
+  (mapc (lambda (obj) (ring-insert fifo obj))
+        '(0 one "two"))
+  (list (ring-remove fifo) t
+        (ring-remove fifo) t
+        (ring-remove fifo)))
+     ⇒ (0 t one t "two")
+#+end_example

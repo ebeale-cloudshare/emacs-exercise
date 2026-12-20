@@ -1,0 +1,119 @@
+#+TITLE: GNU Emacs Lisp Reference Manual: an Org edition
+#+STARTUP: showall
+
+The /GNU Emacs Lisp Reference Manual/ as Org documents: the whole
+text of the manual, one file per chapter, with its examples as
+source blocks where they are plain Lisp.  The original is in Info:
+[[info:elisp#Top][Emacs Lisp]].
+
+* How to use this edition
+- Every function, macro, special form, variable and user option the
+  manual defines is a heading of its own, tagged =:def:=.  Each chapter
+  opens folded to its headings: =TAB= on a heading unfolds it, and
+  =S-TAB= cycles the whole file.  =C-c / m def RET= shows only the
+  definitions.  The folder's =.dir-locals.el= sets =org-imenu-depth= to
+  4, so imenu reaches every definition (Emacs asks once; =!= says yes).
+- Definitions keep their place in the text, so the paragraphs that
+  follow a definition in the manual sit under its heading here.
+- =C-c C-c= in a source block runs it.  Not every block is meant to
+  run on its own: many are fragments, or need a buffer set up first.
+- Each section links to the same node in Info, where the manual's
+  indexes are: =i= in Info looks a name up.
+- This folder is generated from the manual's Texinfo source by
+  =build/build-elisp-manual-book.el= (or =.py=).  Edits here are lost
+  when it is rebuilt; =git checkout elisp-manual-book= undoes them.
+
+* Contents
+- [[file:01-introduction.org][1. Introduction]]
+- [[file:02-lisp-data-types.org][2. Lisp Data Types]]
+- [[file:03-numbers.org][3. Numbers]]
+- [[file:04-strings-and-characters.org][4. Strings and Characters]]
+- [[file:05-lists.org][5. Lists]]
+- [[file:06-sequences-arrays-vectors.org][6. Sequences, Arrays, and Vectors]]
+- [[file:07-records.org][7. Records]]
+- [[file:08-hash-tables.org][8. Hash Tables]]
+- [[file:09-symbols.org][9. Symbols]]
+- [[file:10-evaluation.org][10. Evaluation]]
+- [[file:11-control-structures.org][11. Control Structures]]
+- [[file:12-variables.org][12. Variables]]
+- [[file:13-functions.org][13. Functions]]
+- [[file:14-macros.org][14. Macros]]
+- [[file:15-customization.org][15. Customization Settings]]
+- [[file:16-loading.org][16. Loading]]
+- [[file:17-byte-compilation.org][17. Byte Compilation]]
+- [[file:18-native-compilation.org][18. Compilation of Lisp to Native Code]]
+- [[file:19-debugging.org][19. Debugging Lisp Programs]]
+- [[file:20-read-and-print.org][20. Reading and Printing Lisp Objects]]
+- [[file:21-minibuffers.org][21. Minibuffers]]
+- [[file:22-command-loop.org][22. Command Loop]]
+- [[file:23-keymaps.org][23. Keymaps]]
+- [[file:24-modes.org][24. Major and Minor Modes]]
+- [[file:25-documentation.org][25. Documentation]]
+- [[file:26-files.org][26. Files]]
+- [[file:27-backups-and-auto-saving.org][27. Backups and Auto-Saving]]
+- [[file:28-buffers.org][28. Buffers]]
+- [[file:29-windows.org][29. Windows]]
+- [[file:30-frames.org][30. Frames]]
+- [[file:31-positions.org][31. Positions]]
+- [[file:32-markers.org][32. Markers]]
+- [[file:33-text.org][33. Text]]
+- [[file:34-non-ascii-characters.org][34. Non-ASCII Characters]]
+- [[file:35-searching-and-matching.org][35. Searching and Matching]]
+- [[file:36-syntax-tables.org][36. Syntax Tables]]
+- [[file:37-parsing-expression-grammars.org][37. Parsing Expression Grammars]]
+- [[file:38-parsing-program-source.org][38. Parsing Program Source]]
+- [[file:39-abbrevs.org][39. Abbrevs and Abbrev Expansion]]
+- [[file:40-threads.org][40. Threads]]
+- [[file:41-processes.org][41. Processes]]
+- [[file:42-display.org][42. Emacs Display]]
+- [[file:43-system-interface.org][43. Operating System Interface]]
+- [[file:44-packaging.org][44. Preparing Lisp code for distribution]]
+- [[file:a-antinews.org][Appendix A: Emacs 29 Antinews]]
+- [[file:b-gnu-free-documentation-license.org][Appendix B: GNU Free Documentation License]]
+- [[file:c-gpl.org][Appendix C: GNU General Public License]]
+- [[file:d-tips.org][Appendix D: Tips and Conventions]]
+- [[file:e-gnu-emacs-internals.org][Appendix E: GNU Emacs Internals]]
+- [[file:f-standard-errors.org][Appendix F: Standard Errors]]
+- [[file:g-standard-keymaps.org][Appendix G: Standard Keymaps]]
+- [[file:h-standard-hooks.org][Appendix H: Standard Hooks]]
+
+* About this manual
+
+* Copyright and licence
+This is the /GNU Emacs Lisp Reference Manual/
+corresponding to Emacs version 31.0.50.
+
+Copyright © 1990–1996, 1998–2024 Free Software Foundation,
+Inc.
+
+#+begin_quote
+Permission is granted to copy, distribute and/or modify this document
+under the terms of the GNU Free Documentation License, Version 1.3 or
+any later version published by the Free Software Foundation; with the
+Invariant Sections being “GNU General Public License,” with the
+Front-Cover Texts being “A GNU Manual,” and with the Back-Cover
+Texts as in (a) below.  A copy of the license is included in the
+section entitled “GNU Free Documentation License.”
+
+(a) The FSF's Back-Cover Text is: “You have the freedom to copy and
+modify this GNU manual.  Buying copies from the FSF supports it in
+developing GNU and promoting software freedom.”
+#+end_quote
+
+This edition is a /Modified Version/ of the manual, as the GNU Free
+Documentation License defines it, published under the same license
+(version 1.3 or any later version; see [[file:b-gnu-free-documentation-license.org][b-gnu-free-documentation-license.org]]).
+Copyright © 2026 the emacs-exercise project, for the modifications:
+the conversion to Org, which is part of this Modified Version.  Its
+Invariant Section is “GNU General Public License” ([[file:c-gpl.org][c-gpl.org]]),
+unchanged; the Front-Cover Text is “A GNU Manual” and the Back-Cover
+Text is as in (a) above.  The original is distributed with GNU Emacs
+and at [[https://www.gnu.org/software/emacs/manual/elisp.html]].
+
+* History
+- 2026: /GNU Emacs Lisp Reference Manual: an Org edition/, published by the emacs-exercise
+  project.  Converted to Org from the Texinfo source of the GNU Emacs
+  31.0.50 development tree (commit 489c49e190d): one file per chapter, a
+  heading for each definition, examples made into source blocks.
+  Authors of the original: Bil Lewis, Dan LaLiberte, Richard
+  Stallman, the GNU Manual Group, et al.

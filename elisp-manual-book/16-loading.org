@@ -1,0 +1,1391 @@
+#+TITLE: 16. Loading
+#+STARTUP: content
+
+Part of /GNU Emacs Lisp Reference Manual: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:elisp#Loading][Loading]].
+
+Loading a file of Lisp code means bringing its contents into the
+Lisp environment in the form of Lisp objects.  Emacs finds and opens
+the file, reads the text, evaluates each form, and then closes the
+file.  Such a file is also called a /Lisp library/.
+
+The load functions evaluate all the expressions in a file just
+as the =eval-buffer= function evaluates all the
+expressions in a buffer.  The difference is that the load functions
+read and evaluate the text in the file as found on disk, not the text
+in an Emacs buffer.
+
+The loaded file must contain Lisp expressions, either as source code
+or as byte-compiled code.  Each form in the file is called a
+/top-level form/.  There is no special format for the forms in a
+loadable file; any form in a file may equally well be typed directly
+into a buffer and evaluated there.  (Indeed, most code is tested this
+way.)  Most often, the forms are function definitions and variable
+definitions.
+
+Emacs can also load compiled dynamic modules: shared libraries that
+provide additional functionality for use in Emacs Lisp programs, just
+like a package written in Emacs Lisp would.  When a dynamic module is
+loaded, Emacs calls a specially-named initialization function which
+the module needs to implement, and which exposes the additional
+functions and variables to Emacs Lisp programs.
+
+For on-demand loading of external libraries which are known in advance
+to be required by certain Emacs primitives, see [[file:43-system-interface.org::#dynamic-libraries][Dynamic Libraries]].
+
+* How Programs Do Loading
+:PROPERTIES:
+:CUSTOM_ID: how-programs-do-loading
+:END:
+
+In Info: [[info:elisp#How Programs Do Loading][How Programs Do Loading]].
+
+Emacs Lisp has several interfaces for loading.  For example,
+=autoload= creates a placeholder object for a function defined in a
+file; trying to call the autoloading function loads the file to get the
+function's real definition (see [[#autoload][Autoload]]).  =require= loads a
+file if it isn't already loaded (see [[#named-features][Named Features]]).  Ultimately,
+all these facilities call the =load= function to do the work.
+
+** Function: =load= /filename/ &optional /missing-ok/ /nomessage/ /nosuffix/ /must-suffix/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-load
+:END:
+
+This function finds and opens a file of Lisp code, evaluates all the
+forms in it, and closes the file.
+
+To find the file, =load= first looks for a file named
+=FILENAME.elc=, that is, for a file whose name is
+/filename/ with the extension =.elc= appended.  If such a
+file exists, and Emacs was compiled with native-compilation support
+(see [[file:18-native-compilation.org][Native Compilation]]), =load= attempts to find a
+corresponding =.eln= file, and if found, loads it instead of
+=FILENAME.elc=.  Otherwise, it loads
+=FILENAME.elc= (and starts a background native compilation
+to produce the missing =.eln= file, followed by loading that
+file).  If there is no =FILENAME.elc=, then =load=
+looks for a file named =FILENAME.el=.  If that file exists,
+it is loaded.  If Emacs was compiled with support for dynamic modules
+(see [[#dynamic-modules][Dynamic Modules]]), =load= next looks for a file named
+=FILENAME.EXT=, where /ext/ is a system-dependent
+file-name extension of shared libraries (=.so= on GNU and Unix
+systems).  Finally, if neither of those names is found, =load=
+looks for a file named /filename/ with nothing appended, and loads
+it if it exists.  (The =load= function is not clever about
+looking at /filename/.  In the perverse case of a file named
+=foo.el.el=, evaluation of =(load "foo.el")= will indeed
+find it.)
+
+If Auto Compression mode is enabled, as it is by default, then if
+=load= can not find a file, it searches for a compressed version
+of the file before trying other file names.  It decompresses and loads
+it if it exists.  It looks for compressed versions by appending each
+of the suffixes in =jka-compr-load-suffixes= to the file name.
+The value of this variable must be a list of strings.  Its standard
+value is =(".gz")=.
+
+If the optional argument /nosuffix/ is non-=nil=, then
+=load= does not try the suffixes =.elc= and =.el=.  In
+this case, you must specify the precise file name you want, except
+that, if Auto Compression mode is enabled, =load= will still use
+=jka-compr-load-suffixes= to find compressed versions.  By
+specifying the precise file name and using =t= for
+/nosuffix/, you can prevent file names like =foo.el.el= from
+being tried.
+
+If the optional argument /must-suffix/ is non-=nil=, then
+=load= insists that the file name used must end in either
+=.el= or =.elc= (possibly extended with a compression
+suffix) or the shared-library extension, unless it contains an
+explicit directory name.
+
+If the option =load-prefer-newer= is non-=nil=, then when
+searching suffixes, =load= selects whichever version of a file
+(=.elc=, =.el=, etc.) has been modified most recently.
+In this case, =load= doesn't load the =.eln=
+natively-compiled file even if it exists.
+
+If /filename/ is a relative file name, such as =foo= or
+=baz/foo.bar=, =load= searches for the file using the variable
+=load-path=.  It appends /filename/ to each of the directories
+listed in =load-path=, and loads the first file it finds whose name
+matches.  The current default directory is tried only if it is specified
+in =load-path=, where =nil= stands for the default directory.
+=load= tries all three possible suffixes in the first directory in
+=load-path=, then all three suffixes in the second directory, and
+so on.  See [[#library-search][Library Search]].
+
+Whatever the name under which the file is eventually found, and the
+directory where Emacs found it, Emacs sets the value of the variable
+=load-file-name= to that file's name.
+
+If you get a warning that =foo.elc= is older than =foo.el=, it
+means you should consider recompiling =foo.el=.  See [[file:17-byte-compilation.org][Byte Compilation]].
+
+When loading a source file (not compiled), =load= performs
+character set translation just as Emacs would do when visiting the file.
+See [[file:34-non-ascii-characters.org::#coding-systems][Coding Systems]].
+
+When loading an uncompiled file, Emacs tries to expand any macros
+that the file contains (see [[file:14-macros.org][Macros]]).  We refer to this as
+/eager macro expansion/.  Doing this (rather than deferring
+the expansion until the relevant code runs) can significantly speed
+up the execution of uncompiled code.  Sometimes, this macro expansion
+cannot be done, owing to a cyclic dependency.  In the simplest
+example of this, the file you are loading refers to a macro defined
+in another file, and that file in turn requires the file you are
+loading.  Emacs will issue an error about
+(=Eager macro-expansion skipped due to cycle…=)
+giving details of the problem.  You have to restructure
+your code so that this does not happen.  Loading a compiled file does
+not cause macroexpansion, because this should already have happened
+during compilation.  See [[file:14-macros.org::#compiling-macros][Compiling Macros]].
+
+Messages like =Loading foo...= and =Loading foo...done= appear
+in the echo area during loading unless /nomessage/ is
+non-=nil=.  If a natively-compiled =.eln= file is loaded,
+the message says so.
+
+Any unhandled errors while loading a file terminate loading.  If the
+load was done for the sake of =autoload=, any function definitions
+made during the loading are undone.
+
+If =load= can't find the file to load, then normally it signals a
+=file-error= (with =Cannot open load file
+FILENAME=).  But if /missing-ok/ is non-=nil=, then
+=load= just returns =nil=.
+
+You can use the variable =load-read-function= to specify a function
+for =load= to use instead of =read= for reading expressions.
+See below.
+
+=load= returns =t= if the file loads successfully.
+
+** Command: =load-file= /filename/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-command-load-file
+:END:
+
+This command loads the file /filename/.  If /filename/ is a
+relative file name, then the current default directory is assumed.
+This command does not use =load-path=, and does not append
+suffixes.  However, it does look for compressed versions (if Auto
+Compression Mode is enabled).  Use this command if you wish to specify
+precisely the file name to load.
+
+** Command: =load-library= /library/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-command-load-library
+:END:
+
+This command loads the library named /library/.  It is equivalent to
+=load=, except for the way it reads its argument interactively.
+See [[info:emacs#Lisp Libraries][Lisp Libraries]].
+
+** Variable: =load-in-progress= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-in-progress
+:END:
+
+This variable is non-=nil= if Emacs is in the process of loading a
+file, and it is =nil= otherwise.
+
+** Variable: =load-file-name= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-file-name
+:END:
+
+When Emacs is in the process of loading a file, this variable's value
+is the name of that file, as Emacs found it during the search
+described earlier in this section.
+
+** Variable: =load-read-function= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-read-function
+:END:
+
+<<definition-of-load-read-function>>
+This variable specifies an alternate expression-reading function for
+=load= and =eval-region= to use instead of =read=.
+The function should accept one argument, just as =read= does.
+
+By default, this variable's value is =read=.  See [[file:20-read-and-print.org::#input-functions][Input Functions]].
+
+Instead of using this variable, it is cleaner to use another, newer
+feature: to pass the function as the /read-function/ argument to
+=eval-region=.  See [[file:10-evaluation.org::definition-of-eval-region][Eval]].
+
+For information about how =load= is used in building Emacs, see
+[[file:e-gnu-emacs-internals.org::#building-emacs][Building Emacs]].
+
+* Load Suffixes
+:PROPERTIES:
+:CUSTOM_ID: load-suffixes
+:END:
+
+In Info: [[info:elisp#Load Suffixes][Load Suffixes]].
+
+We now describe some technical details about the exact suffixes that
+=load= tries.
+
+** Variable: =load-suffixes= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-suffixes
+:END:
+
+This is a list of suffixes indicating (compiled or source) Emacs Lisp
+files.  It should not include the empty string.  =load= uses
+these suffixes in order when it appends Lisp suffixes to the specified
+file name.  The standard value is =(".elc" ".el")= which produces
+the behavior described in the previous section.
+
+** Variable: =load-file-rep-suffixes= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-file-rep-suffixes
+:END:
+
+This is a list of suffixes that indicate representations of the same
+file.  This list should normally start with the empty string.
+When =load= searches for a file it appends the suffixes in this
+list, in order, to the file name, before searching for another file.
+
+Enabling Auto Compression mode appends the suffixes in
+=jka-compr-load-suffixes= to this list and disabling Auto
+Compression mode removes them again.  The standard value of
+=load-file-rep-suffixes= if Auto Compression mode is disabled is
+=("")=.  Given that the standard value of
+=jka-compr-load-suffixes= is =(".gz")=, the standard value
+of =load-file-rep-suffixes= if Auto Compression mode is enabled
+is =("" ".gz")=.
+
+** Function: =get-load-suffixes= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-get-load-suffixes
+:END:
+
+This function returns the list of all suffixes that =load= should
+try, in order, when its /must-suffix/ argument is non-=nil=.
+This takes both =load-suffixes= and =load-file-rep-suffixes=
+into account.  If =load-suffixes=, =jka-compr-load-suffixes=
+and =load-file-rep-suffixes= all have their standard values, this
+function returns =(".elc" ".elc.gz" ".el" ".el.gz")= if Auto
+Compression mode is enabled and =(".elc" ".el")= if Auto
+Compression mode is disabled.
+
+To summarize, =load= normally first tries the suffixes in the
+value of =(get-load-suffixes)= and then those in
+=load-file-rep-suffixes=.  If /nosuffix/ is non-=nil=,
+it skips the former group, and if /must-suffix/ is non-=nil=,
+it skips the latter group.
+
+** User Option: =load-prefer-newer= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-user-option-load-prefer-newer
+:END:
+
+If this option is non-=nil=, then rather than stopping at the
+first suffix that exists, =load= tests them all, and uses
+whichever file is the newest.
+
+* Library Search
+:PROPERTIES:
+:CUSTOM_ID: library-search
+:END:
+
+In Info: [[info:elisp#Library Search][Library Search]].
+
+When Emacs loads a Lisp library, it searches for the library
+in a list of directories specified by the variable =load-path=.
+
+** Variable: =load-path= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-path
+:END:
+
+The value of this variable is a list of directories to search when
+loading files with =load=.  Each element is a string (which must be
+a directory) or =nil= (which stands for the current working
+directory).
+
+When Emacs starts up, it sets up the value of =load-path= in
+several steps.  First, it looks for the directory containing its own
+Lisp files, using default locations set when Emacs was compiled.  It
+saves this directory in =lisp-directory=.  Normally, this is a
+directory where the =*.elc= files are installed, something like
+
+#+begin_src emacs-lisp
+"/usr/local/share/emacs/VERSION/lisp"
+#+end_src
+
+where /version/ is the Emacs version.  (In this and the following
+examples, replace =/usr/local= with the prefix appropriate for
+your Emacs installation.)  This directory and its subdirectories
+contain the standard Lisp files that come with Emacs.  If Emacs cannot
+find its own Lisp files, it will not start correctly.
+
+If you run Emacs from the directory where it was built—that is, an
+executable that has not been installed yet—Emacs instead initializes
+=lisp-directory= using the =lisp= subdirectory of the
+directory containing the sources from which it was built.
+
+Emacs then initializes =load-path= with this =lisp-directory=.
+If you built Emacs in a separate directory from the
+sources, it also adds the =lisp= subdirectory of the build directory.
+
+All of these directories are stored in the above two variables as
+absolute file names.
+
+Unless you start Emacs with the =--no-site-lisp= option,
+it then adds two more =site-lisp= directories to the front of
+=load-path=.  These are intended for locally installed Lisp files,
+and are normally of the form:
+
+#+begin_src emacs-lisp
+"/usr/local/share/emacs/VERSION/site-lisp"
+#+end_src
+
+and
+
+#+begin_src emacs-lisp
+"/usr/local/share/emacs/site-lisp"
+#+end_src
+
+The first one is for locally installed files for the current Emacs
+/version/; the second is for locally installed files meant for use
+with any installed Emacs version.  (If Emacs is running uninstalled,
+it also adds =site-lisp= subdirectories from the source and build
+directories, if they exist.  However, normally the source and build
+directories do not contain =site-lisp= subdirectories.)
+
+If the environment variable =EMACSLOADPATH= is set, it modifies
+the above initialization procedure.  Emacs initializes
+=load-path= based on the value of the environment variable.
+
+The syntax of =EMACSLOADPATH= is the same as used for =PATH=;
+directories are separated by =:= (or =;=, on some
+operating systems).
+Here is an example of how to set =EMACSLOADPATH= variable (from a
+=sh=-style shell):
+
+#+begin_example
+export EMACSLOADPATH=/home/foo/.emacs.d/lisp:
+#+end_example
+
+An empty element in the value of the environment variable, whether
+trailing (as in the above example, note the trailing =:=),
+leading, or embedded, is replaced by the default value of
+=load-path= as determined by the standard initialization
+procedure.  If there are no such empty elements, then
+=EMACSLOADPATH= specifies the entire =load-path=.  You must
+include either an empty element, or the explicit path to the directory
+containing the standard Lisp files, else Emacs will not function.
+(Another way to modify =load-path= is to use the =-L=
+command-line option when starting Emacs; see below.)
+
+For each directory in =load-path=, Emacs then checks to see if
+it contains a file =subdirs.el=, and if so, loads it.  The
+=subdirs.el= file is created when Emacs is built/installed,
+and contains code that causes Emacs to add any subdirectories of those
+directories to =load-path=.  Both immediate subdirectories and
+subdirectories multiple levels down are added.  But it excludes
+subdirectories whose names do not start with a letter or digit, and
+subdirectories named =RCS= or =CVS=, and subdirectories
+containing a file named =.nosearch=.
+
+Next, Emacs adds any extra load directories that you specify using the
+=-L= command-line option (see [[info:emacs#Action Arguments][Action Arguments]]).  It also adds the directories where optional
+packages are installed, if any (see [[file:44-packaging.org::#packaging-basics][Packaging Basics]]).
+
+It is common to add code to one's init file (see [[file:43-system-interface.org::#init-file][Init File]]) to
+add one or more directories to =load-path=.  For example:
+
+#+begin_src emacs-lisp
+(push "~/.emacs.d/lisp" load-path)
+#+end_src
+
+See [[file:05-lists.org::#list-variables][List Variables]], for the description of =push=.
+
+Dumping Emacs uses a special value of =load-path=.  If you use
+a =site-load.el= or =site-init.el= file to customize the
+dumped Emacs (see [[file:e-gnu-emacs-internals.org::#building-emacs][Building Emacs]]), any changes to =load-path=
+that these files make will be lost after dumping.
+
+** Variable: =lisp-directory= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-lisp-directory
+:END:
+
+This variable holds a string naming the directory which holds
+Emacs's own =*.el= and =*.elc= files.  This is usually the
+place where those files are located in the Emacs installation tree,
+unless Emacs is run from its build directory in which case it points
+to the =lisp= subdirectory in the source directory from which
+Emacs was built.
+
+** Command: =locate-library= /library/ &optional /nosuffix/ /path/ /interactive-call/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-command-locate-library
+:END:
+
+This command finds the precise file name for library /library/.  It
+searches for the library in the same way =load= does, and the
+argument /nosuffix/ has the same meaning as in =load=: don't
+add suffixes =.elc= or =.el= to the specified name
+/library/.
+
+If the /path/ is non-=nil=, that list of directories is used
+instead of =load-path=.
+
+When =locate-library= is called from a program, it returns the file
+name as a string.  When the user runs =locate-library=
+interactively, the argument /interactive-call/ is =t=, and this
+tells =locate-library= to display the file name in the echo area.
+
+** Command: =list-load-path-shadows= &optional /stringp/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-command-list-load-path-shadows
+:END:
+
+This command shows a list of /shadowed/ Emacs Lisp files.  A
+shadowed file is one that will not normally be loaded, despite being
+in a directory on =load-path=, due to the existence of another
+similarly-named file in a directory earlier on =load-path=.
+
+For instance, suppose =load-path= is set to
+
+#+begin_src emacs-lisp
+  ("/opt/emacs/site-lisp" "/usr/share/emacs/29.1/lisp")
+#+end_src
+
+and that both these directories contain a file named =foo.el=.
+Then =(require 'foo)= never loads the file in the second
+directory.  Such a situation might indicate a problem in the way Emacs
+was installed.
+
+When called from Lisp, this function prints a message listing the
+shadowed files, instead of displaying them in a buffer.  If the
+optional argument =stringp= is non-=nil=, it instead returns
+the shadowed files as a string.
+
+If Emacs was compiled with support for native compilation
+(see [[file:18-native-compilation.org][Native Compilation]]), then when a =.elc= byte-compiled
+file is found by searching =load-path=, Emacs will try to look
+for a corresponding =.eln= file holding the corresponding
+natively-compiled code.  The natively-compiled files are looked up in
+the directories listed by the =native-comp-eln-load-path=.
+
+** Variable: =native-comp-eln-load-path= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-native-comp-eln-load-path
+:END:
+
+This variable holds a list of directories where Emacs looks for
+natively-compiled =.eln= files.  File names in the list that are
+not absolute are interpreted as relative to =invocation-directory=
+(see [[file:43-system-interface.org::#system-environment][System Environment]]).  The last directory in the list is the
+system directory, i.e. the directory with =.eln= files
+installed by the Emacs build and installation procedure.  In each of
+the directories in the list, Emacs looks for =.eln= files in a
+subdirectory whose name is constructed from the Emacs version and an
+8-character hash that depends on the current native-compilation
+ABI; the name of this subdirectory is stored in the variable
+=comp-native-version-dir=.
+
+* Loading Non-ASCII Characters
+:PROPERTIES:
+:CUSTOM_ID: loading-non-ascii
+:END:
+
+In Info: [[info:elisp#Loading Non-ASCII][Loading Non-ASCII]].
+
+When Emacs Lisp programs contain string constants with non-ASCII
+characters, these can be represented within Emacs either as unibyte
+strings or as multibyte strings (see [[file:34-non-ascii-characters.org::#text-representations][Text Representations]]).  Which
+representation is used depends on how the file is read into Emacs.  If
+it is read with decoding into multibyte representation, the text of the
+Lisp program will be multibyte text, and its string constants will be
+multibyte strings.  If a file containing Latin-1 characters (for
+example) is read without decoding, the text of the program will be
+unibyte text, and its string constants will be unibyte strings.
+See [[file:34-non-ascii-characters.org::#coding-systems][Coding Systems]].
+
+In most Emacs Lisp programs, the fact that non-ASCII
+strings are multibyte strings should not be noticeable, since
+inserting them in unibyte buffers converts them to unibyte
+automatically.  However, if this does make a difference, you can force
+a particular Lisp file to be interpreted as unibyte by writing
+=coding: raw-text= in a local variables section.  With
+that designator, the file will unconditionally be interpreted as
+unibyte.  This can matter when making key bindings to
+non-ASCII characters written as =?vLITERAL=.
+
+* Autoload
+:PROPERTIES:
+:CUSTOM_ID: autoload
+:END:
+
+In Info: [[info:elisp#Autoload][Autoload]].
+
+The /autoload/ facility lets you register the existence of a
+function or macro, but put off loading the file that defines it.  The
+first call to the function automatically loads the proper library, in
+order to install the real definition and other associated code, then
+runs the real definition as if it had been loaded all along.
+Autoloading can also be triggered by looking up the documentation of
+the function or macro (see [[file:25-documentation.org::#documentation-basics][Documentation Basics]]), and completion
+of variable and function names (see [[#autoload-by-prefix][Autoload by Prefix]] below).
+
+There are two ways to set up an autoloaded function: by calling
+=autoload=, and by writing a “magic” comment in the
+source before the real definition.  =autoload= is the low-level
+primitive for autoloading; any Lisp program can call =autoload= at
+any time.  Magic comments are the most convenient way to make a function
+autoload, for packages installed along with Emacs.  These comments do
+nothing on their own, but they serve as a guide for the command
+=loaddefs-generate=, which constructs calls to =autoload=
+and arranges to execute them when Emacs is built.
+
+** Function: =autoload= /function/ /filename/ &optional /docstring/ /interactive/ /type/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-autoload
+:END:
+
+This function defines the function (or macro) named /function/ so as
+to load automatically from /filename/.  The string /filename/
+specifies the file to load to get the real definition of /function/.
+
+If /filename/ does not contain either a directory name, or the
+suffix =.el= or =.elc=, this function insists on adding one
+of these suffixes, and it will not load from a file whose name is just
+/filename/ with no added suffix.  (The variable
+=load-suffixes= specifies the exact required suffixes.)
+
+The argument /docstring/ is the documentation string for the
+function.  Specifying the documentation string in the call to
+=autoload= makes it possible to look at the documentation without
+loading the function's real definition.  Normally, this should be
+identical to the documentation string in the function definition
+itself.  If it isn't, the function definition's documentation string
+takes effect when it is loaded.
+
+If /interactive/ is non-=nil=, that says /function/ can be
+called interactively.  This lets completion in =M-x= work without
+loading /function/'s real definition.  The complete interactive
+specification is not given here; it's not needed unless the user
+actually calls /function/, and when that happens, it's time to load
+the real definition.
+
+If /interactive/ is a list, it is interpreted as a list of modes
+this command is applicable for.
+
+You can autoload macros and keymaps as well as ordinary functions.
+Specify /type/ as =macro= if /function/ is really a macro.
+Specify /type/ as =keymap= if /function/ is really a
+keymap.  Various parts of Emacs need to know this information without
+loading the real definition.
+
+An autoloaded keymap loads automatically during key lookup when a prefix
+key's binding is the symbol /function/.  Autoloading does not occur
+for other kinds of access to the keymap.  In particular, it does not
+happen when a Lisp program gets the keymap from the value of a variable
+and calls =keymap-set=; not even if the variable name is the same
+symbol /function/.
+
+If /function/ already has a non-void function definition that is not
+an autoload object, this function does nothing and returns =nil=.
+Otherwise, it constructs an autoload object (see [[file:02-lisp-data-types.org::#autoload-type][Autoload Type]]),
+and stores it as the function definition for /function/.  The
+autoload object has this form:
+
+#+begin_example
+(autoload FILENAME DOCSTRING INTERACTIVE TYPE)
+#+end_example
+
+For example,
+
+#+begin_example
+(symbol-function 'run-prolog)
+     ⇒ (autoload "prolog" 169681 t nil)
+#+end_example
+
+In this case, ="prolog"= is the name of the file to load, 169681
+refers to the documentation string in the
+=emacs/etc/DOC= file (see [[file:25-documentation.org::#documentation-basics][Documentation Basics]]),
+=t= means the function is interactive, and =nil= that it is
+not a macro or a keymap.
+
+** Function: =autoloadp= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-autoloadp
+:END:
+
+This function returns non-=nil= if /object/ is an autoload
+object.  For example, to check if =run-prolog= is defined as an
+autoloaded function, evaluate
+
+#+begin_src emacs-lisp
+(autoloadp (symbol-function 'run-prolog))
+#+end_src
+
+The autoloaded file usually contains other definitions and may require
+or provide one or more features.  If the file is not completely loaded
+(due to an error in the evaluation of its contents), any function
+definitions or =provide= calls that occurred during the load are
+undone.  This is to ensure that the next attempt to call any function
+autoloading from this file will try again to load the file.  If not for
+this, then some of the functions in the file might be defined by the
+aborted load, but fail to work properly for the lack of certain
+subroutines not loaded successfully because they come later in the file.
+
+If the autoloaded file fails to define the desired Lisp function or
+macro, then an error is signaled with data ="Autoloading failed to
+define function FUNCTION-NAME"=.
+
+<<autoload-cookie>>
+A magic autoload comment (often called an /autoload cookie/)
+consists of =;;;###autoload=, on a line by itself,
+just before the real definition of the function in its
+autoloadable source file.  The function =loaddefs-generate=
+writes a corresponding =autoload= call into =loaddefs.el=.
+(The string that serves as the autoload cookie and the name of the
+file generated by =loaddefs-generate= can be changed from the
+above defaults, see below.)
+Building Emacs loads =loaddefs.el= and thus calls =autoload=.
+
+The same magic comment can copy any kind of form into
+=loaddefs.el=.  The form following the magic comment is copied
+verbatim, /except/ if it is one of the forms which the autoload
+facility handles specially (e.g., by conversion into an
+=autoload= call).  The forms which are not copied verbatim are
+the following:
+
+- Definitions for function or function-like objects: :: =defun= and =defmacro=; also =cl-defun= and
+  =cl-defmacro= (see [[info:cl#Argument Lists][Argument Lists]]),
+  and =define-overloadable-function= (see the commentary in
+  =mode-local.el=).
+
+- Definitions for major or minor modes: :: =define-minor-mode=, =define-globalized-minor-mode=,
+  =define-generic-mode=, =define-derived-mode=,
+  =define-compilation-mode=, and =define-global-minor-mode=.
+
+- Other definition types: :: =defcustom=, =defgroup=, =deftheme=, =defclass=
+  (see [[info:eieio#Top][Top]]), and =define-skeleton=
+  (see [[info:autotype#Top][Top]]).
+
+You can also use a magic comment to execute a form at build time
+/without/ executing it when the file itself is loaded.  To do this,
+write the form /on the same line/ as the magic comment.  Since it
+is in a comment, it does nothing when you load the source file; but
+=loaddefs-generate= copies it to =loaddefs.el=, where
+it is executed while building Emacs.
+
+The following example shows how =doctor= is prepared for
+autoloading with a magic comment:
+
+#+begin_src emacs-lisp
+;;;###autoload
+(defun doctor ()
+  "Switch to *doctor* buffer and start giving psychotherapy."
+  (interactive)
+  (switch-to-buffer "*doctor*")
+  (doctor-mode))
+#+end_src
+
+Here's what that produces in =loaddefs.el=:
+
+#+begin_src emacs-lisp
+(autoload 'doctor "doctor" "\
+Switch to *doctor* buffer and start giving psychotherapy.
+
+\(fn)" t nil)
+#+end_src
+
+While the =loaddefs.el= isn't for editing, we try to keep it
+somewhat readable for people.  For instance, control characters in
+=defvar= values are escaped, and we insert a backslash and
+newline immediately following the double-quote of the doc string to
+keep the line length down.  =(fn)= in the usage part of the
+documentation string is replaced with the function's name when the
+various help functions (see [[file:25-documentation.org::#help-functions][Help Functions]]) display it.
+
+If you write a function definition with an unusual macro that is not
+one of the known and recognized function definition methods, use of an
+ordinary magic autoload comment would copy the whole definition into
+=loaddefs.el=.  That is not desirable.  You can put the desired
+=autoload= call into =loaddefs.el= instead by writing this:
+
+#+begin_src emacs-lisp
+;;;###autoload (autoload 'foo "myfile")
+(mydefunmacro foo
+  ...)
+#+end_src
+
+You can use a non-default string as the autoload cookie and have the
+corresponding autoload calls written into a file whose name is
+different from the default =loaddefs.el=.  Emacs provides two
+variables to control this:
+
+** Variable: =lisp-mode-autoload-regexp= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-lisp-mode-autoload-regexp
+:END:
+
+The value of this constant is a regexp that matches autoload cookies.
+=loaddefs-generate= copies the Lisp form that follows the
+cookie into the autoload file it generates.  This will match comments
+like =;;;###autoload= and =;;;###calc-autoload=.
+
+** Variable: =generated-autoload-file= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-generated-autoload-file
+:END:
+
+The value of this variable names an Emacs Lisp file where the autoload
+calls should go.  The default value is =loaddefs.el=, but you can
+override that, e.g., in the local variables section of a
+=.el= file (see [[file:12-variables.org::#file-local-variables][File Local Variables]]).  The autoload file is
+assumed to contain a trailer starting with a formfeed character.
+
+The following function may be used to explicitly load the library
+specified by an autoload object:
+
+** Function: =autoload-do-load= /autoload/ &optional /name/ /macro-only/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-autoload-do-load
+:END:
+
+This function performs the loading specified by /autoload/, which
+should be an autoload object.  The optional argument /name/, if
+non-=nil=, should be a symbol whose function value is
+/autoload/; in that case, the return value of this function is the
+symbol's new function value.  If the value of the optional argument
+/macro-only/ is =macro=, this function avoids loading a
+function, only a macro.
+
+** Autoload by Prefix
+:PROPERTIES:
+:CUSTOM_ID: autoload-by-prefix
+:END:
+
+In Info: [[info:elisp#Autoload by Prefix][Autoload by Prefix]].
+
+During completion for the commands =describe-variable= and
+=describe-function=, Emacs will try to load files which may
+contain definitions matching the prefix being completed.  The variable
+=definition-prefixes= holds a hashtable which maps a prefix to
+the corresponding list of files to load for it.  Entries to this
+mapping are added by calls to =register-definition-prefixes=
+which are generated by =loaddefs-generate=
+(see [[#autoload][Autoload]]).  Files which don't contain any definitions worth
+loading (test files, for example), should set
+=autoload-compute-prefixes= to =nil= as a file-local
+variable.
+
+** When to Use Autoload
+:PROPERTIES:
+:CUSTOM_ID: when-to-autoload
+:END:
+
+In Info: [[info:elisp#When to Autoload][When to Autoload]].
+
+Do not add an autoload comment unless it is really necessary.
+Autoloading code means it is always globally visible.  Once an item is
+autoloaded, there is no compatible way to transition back to it not
+being autoloaded (after people become accustomed to being able to use it
+without an explicit load).
+
+- The most common items to autoload are the interactive entry points to a
+  library.  For example, if =python.el= is a library defining a
+  major-mode for editing Python code, autoload the definition of the
+  =python-mode= function, so that people can simply use =M-x
+  python-mode= to load the library.
+
+- Variables usually don't need to be autoloaded.  An exception is if the
+  variable on its own is generally useful without the whole defining
+  library being loaded.  (An example of this might be something like
+  =find-exec-terminator=.)
+
+- Don't autoload a user option just so that a user can set it.
+
+- Never add an autoload /comment/ to silence a compiler warning in
+  another file.  In the file that produces the warning, use
+  =(defvar foo)= to silence an undefined variable warning, and
+  =declare-function= (see [[file:13-functions.org::#declaring-functions][Declaring Functions]]) to silence an
+  undefined function warning; or require the relevant library; or use an
+  explicit autoload /statement/.
+
+* Repeated Loading
+:PROPERTIES:
+:CUSTOM_ID: repeated-loading
+:END:
+
+In Info: [[info:elisp#Repeated Loading][Repeated Loading]].
+
+You can load a given file more than once in an Emacs session.  For
+example, after you have rewritten and reinstalled a function definition
+by editing it in a buffer, you may wish to return to the original
+version; you can do this by reloading the file it came from.
+
+When you load or reload files, bear in mind that the =load= and
+=load-library= functions automatically load a byte-compiled file
+rather than a non-compiled file of similar name.  If you rewrite a file
+that you intend to save and reinstall, you need to byte-compile the new
+version; otherwise Emacs will load the older, byte-compiled file instead
+of your newer, non-compiled file!  If that happens, the message
+displayed when loading the file includes, =(compiled; note, source is
+newer)=, to remind you to recompile it.
+
+When writing the forms in a Lisp library file, keep in mind that the
+file might be loaded more than once.  For example, think about whether
+each variable should be reinitialized when you reload the library;
+=defvar= does not change the value if the variable is already
+initialized.  (See [[file:12-variables.org::#defining-variables][Defining Variables]].)
+
+The simplest way to add an element to an alist is like this:
+
+#+begin_src emacs-lisp
+(push '(leif-mode " Leif") minor-mode-alist)
+#+end_src
+
+But this would add multiple elements if the library is reloaded.  To
+avoid the problem, use =add-to-list= (see [[file:05-lists.org::#list-variables][List Variables]]):
+
+#+begin_src emacs-lisp
+(add-to-list 'minor-mode-alist '(leif-mode " Leif"))
+#+end_src
+
+Occasionally you will want to test explicitly whether a library has
+already been loaded.  If the library uses =provide= to provide a
+named feature, you can use =featurep= earlier in the file to test
+whether the =provide= call has been executed before (see [[#named-features][Named Features]]).  Alternatively, you could use something like this:
+
+#+begin_example
+(defvar foo-was-loaded nil)
+
+(unless foo-was-loaded
+  EXECUTE-FIRST-TIME-ONLY
+  (setq foo-was-loaded t))
+#+end_example
+
+* Features
+:PROPERTIES:
+:CUSTOM_ID: named-features
+:END:
+
+In Info: [[info:elisp#Named Features][Named Features]].
+
+=provide= and =require= are an alternative to
+=autoload= for loading files automatically.  They work in terms of
+named /features/.  Autoloading is triggered by calling a specific
+function, but a feature is loaded the first time another program asks
+for it by name.
+
+A feature name is a symbol that stands for a collection of functions,
+variables, etc.  The file that defines them should /provide/ the
+feature.  Another program that uses them may ensure they are defined by
+/requiring/ the feature.  This loads the file of definitions if it
+hasn't been loaded already.
+
+To require the presence of a feature, call =require= with the
+feature name as argument.  =require= looks in the global variable
+=features= to see whether the desired feature has been provided
+already.  If not, it loads the feature from the appropriate file.  This
+file should call =provide= at the top level to add the feature to
+=features=; if it fails to do so, =require= signals an error.
+
+For example, in =idlwave.el=, the definition for
+=idlwave-complete-filename= includes the following code:
+
+#+begin_src emacs-lisp
+(defun idlwave-complete-filename ()
+  "Use the comint stuff to complete a file name."
+   (require 'comint)
+   (let* ((comint-file-name-chars "~/A-Za-z0-9+@:_.$#%={}\\-")
+          (comint-completion-addsuffix nil)
+          ...)
+       (comint-dynamic-complete-filename)))
+#+end_src
+
+The expression =(require 'comint)= loads the file =comint.el=
+if it has not yet been loaded, ensuring that
+=comint-dynamic-complete-filename= is defined.  Features are
+normally named after the files that provide them, so that
+=require= need not be given the file name.  (Note that it is
+important that the =require= statement be outside the body of the
+=let=.  Loading a library while its variables are let-bound can
+have unintended consequences, namely the variables becoming unbound
+after the let exits.)
+
+The =comint.el= file contains the following top-level expression:
+
+#+begin_src emacs-lisp
+(provide 'comint)
+#+end_src
+
+This adds =comint= to the global =features= list, so that
+=(require 'comint)= will henceforth know that nothing needs to be
+done.
+
+When =require= is used at top level in a file, it takes effect
+when you byte-compile that file (see [[file:17-byte-compilation.org][Byte Compilation]]) as well as
+when you load it.  This is in case the required package contains macros
+that the byte compiler must know about.  It also avoids byte compiler
+warnings for functions and variables defined in the file loaded with
+=require=.
+
+Although top-level calls to =require= are evaluated during
+byte compilation, =provide= calls are not.  Therefore, you can
+ensure that a file of definitions is loaded before it is byte-compiled
+by including a =provide= followed by a =require= for the same
+feature, as in the following example.
+
+#+begin_src emacs-lisp
+(provide 'my-feature)  ; Ignored by byte compiler,
+                       ;   evaluated by load.
+(require 'my-feature)  ; Evaluated by byte compiler.
+#+end_src
+
+The compiler ignores the =provide=, then processes the
+=require= by loading the file in question.  Loading the file does
+execute the =provide= call, so the subsequent =require= call
+does nothing when the file is loaded.
+
+** Function: =provide= /feature/ &optional /subfeatures/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-provide
+:END:
+
+This function announces that /feature/ is now loaded, or being
+loaded, into the current Emacs session.  This means that the facilities
+associated with /feature/ are or will be available for other Lisp
+programs.
+
+The direct effect of calling =provide= is to add /feature/ to
+the front of =features= if it is not already in that list and
+call any =eval-after-load= code waiting for it (see [[#hooks-for-loading][Hooks for Loading]]).  The argument /feature/ must be a symbol.
+=provide= returns /feature/.
+
+If provided, /subfeatures/ should be a list of symbols indicating
+a set of specific subfeatures provided by this version of
+/feature/.  You can test the presence of a subfeature using
+=featurep=.  The idea of subfeatures is that you use them when a
+package (which is one /feature/) is complex enough to make it
+useful to give names to various parts or functionalities of the
+package, which might or might not be loaded, or might or might not be
+present in a given version.  See [[file:41-processes.org::#network-feature-testing][Network Feature Testing]], for
+an example.
+
+#+begin_example
+features
+     ⇒ (bar bish)
+
+(provide 'foo)
+     ⇒ foo
+features
+     ⇒ (foo bar bish)
+#+end_example
+
+When a file is loaded to satisfy an autoload, and it stops due to an
+error in the evaluation of its contents, any function definitions or
+=provide= calls that occurred during the load are undone.
+See [[#autoload][Autoload]].
+
+** Function: =require= /feature/ &optional /filename/ /noerror/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-require
+:END:
+
+This function checks whether /feature/ is present in the current
+Emacs session (using =(featurep FEATURE)=; see below).  The
+argument /feature/ must be a symbol.
+
+If the feature is not present, then =require= loads /filename/
+with =load=.  If /filename/ is not supplied, then the name of
+the symbol /feature/ is used as the base file name to load.
+However, in this case, =require= insists on finding /feature/
+with an added =.el= or =.elc= suffix (possibly extended with
+a compression suffix); a file whose name is just /feature/ won't
+be used.  (The variable =load-suffixes= specifies the exact
+required Lisp suffixes.)
+
+If /noerror/ is non-=nil=, that suppresses errors from actual
+loading of the file.  In that case, =require= returns =nil=
+if loading the file fails.  Normally, =require= returns
+/feature/.
+
+If loading the file succeeds but does not provide /feature/,
+=require= signals an error about the missing feature.
+
+** Function: =require-with-check= /feature/ &optional /filename/ /noerror/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-require-with-check
+:END:
+
+This function works like =require=, except if /feature/ is
+already loaded (i.e. is already a member of the list in
+=features=, see below).  If /feature/ is already loaded, this
+function checks if /feature/ was provided by a file different from
+/filename/, and if so, it by default signals an error.  If the
+value of the optional argument /noerror/ is =reload=, the
+function doesn't signal an error, but instead forcibly reloads
+/filename/; if /noerror/ is some other non-=nil= value,
+the function emits a warning about /feature/ being already
+provided by another file.
+
+** Function: =featurep= /feature/ &optional /subfeature/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-featurep
+:END:
+
+This function returns =t= if /feature/ has been provided in
+the current Emacs session (i.e., if /feature/ is a member of
+=features=.)  If /subfeature/ is non-=nil=, then the
+function returns =t= only if that subfeature is provided as well
+(i.e., if /subfeature/ is a member of the =subfeature=
+property of the /feature/ symbol.)
+
+** Variable: =features= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-features
+:END:
+
+The value of this variable is a list of symbols that are the features
+loaded in the current Emacs session.  Each symbol was put in this list
+with a call to =provide=.  The order of the elements in the
+=features= list is not significant.
+
+The =use-package= macro provides a convenient way of loading a
+feature and configuring it for use.  It provides a means to combine
+requiring a feature, like =require= does, with code to be run
+when the feature is actually loaded, similar to load-time hooks
+(see [[#hooks-for-loading][Hooks for Loading]]).  The declarative syntax of
+=use-package= makes it exceptionally easy to use in user init
+files.
+
+** Macro: =use-package= /feature/ &rest /args/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-use-package
+:END:
+
+This macro specifies how to load the named /feature/ and how to
+configure and customize it for use.  The arguments /args/ are
+keyword-value pairs.  Some of the important keywords and their values
+are:
+
+- =:init FORMS= :: Specifies /forms/ to execute before /feature/ is loaded.
+
+- =:config FORMS= :: Specifies /forms/ to execute after loading /feature/.
+
+- =:defer CONDITION= :: If /condition/ is non-=nil=, it specifies to defer loading
+  /feature/ until any of the autoloaded commands or variables of
+  /feature/ are first used.  If /condition/ is a number /n/,
+  it specifies that /feature/ should be loaded after /n/
+  seconds of idle time.
+
+- =:commands COMMANDS…= :: Specifies commands of /feature/ to be autoloaded.
+
+- =:bind KEYBINDINGS…= :: Specifies the /keybindings/ for features commands.  Each
+  binding has the form
+
+  #+begin_example
+  (KEY-SEQUENCE . COMMAND)
+  #+end_example
+  or
+  #+begin_example
+  (:map KEYMAP (KEY-SEQUENCE . COMMAND))
+  #+end_example
+
+  where /key-sequence/ is in the form accepted by the =kbd=
+  macro (see [[file:23-keymaps.org::#key-sequences][Key Sequences]]).
+
+For more details about =use-package=, see [[info:use-package#Top][Top]].
+
+* Which File Defined a Certain Symbol
+:PROPERTIES:
+:CUSTOM_ID: where-defined
+:END:
+
+In Info: [[info:elisp#Where Defined][Where Defined]].
+
+** Function: =symbol-file= /symbol/ &optional /type/ /native-p/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-symbol-file
+:END:
+
+This function returns the name of the file that defined /symbol/.
+If /type/ is =nil=, then any kind of definition is acceptable.
+If /type/ is =defun=, =defvar=, or =defface=, that
+specifies function definition, variable definition, or face definition
+only.
+
+The value is normally an absolute file name.  It can also be =nil=,
+if the definition is not associated with any file.  If /symbol/
+specifies an autoloaded function, the value can be a relative file name
+without extension.
+
+If the optional third argument /native-p/ is non-=nil=, and
+Emacs was built with native compilation support (see [[file:18-native-compilation.org][Native Compilation]]), this function will try to find the =.eln= file
+that defined /symbol/, instead of the =.elc= or =.el=
+file.  If such a =.eln= file is found and is not outdated, the
+function will return its absolute file name; otherwise it will report
+the name of either the source or the byte-compiled file.
+
+The basis for =symbol-file= is the data in the variable
+=load-history=.
+
+** Variable: =load-history= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-load-history
+:END:
+
+The value of this variable is an alist that associates the names of
+loaded library files with the names of the functions and variables
+they defined, as well as the features they provided or required.
+
+Each element in this alist describes one loaded library (including
+libraries that are preloaded at startup).  It is a list whose CAR
+is the absolute file name of the library (a string).  The rest of the
+list elements have these forms:
+
+- =VAR= :: The symbol /var/ was defined as a variable.
+- =(defun . FUN)= :: The function /fun/ was defined.
+  =(defun . FUN)=, which represents defining /fun/ as a
+  function.
+- =(defface . FACE)= :: The face /face/ was defined.
+- =(require . FEATURE)= :: The feature /feature/ was required.
+- =(provide . FEATURE)= :: The feature /feature/ was provided.
+- =(cl-defmethod METHOD SPECIALIZERS)= :: The named /method/ was defined by using =cl-defmethod=, with
+  /specializers/ as its specializers.
+- =(define-type . TYPE)= :: The type /type/ was defined.
+
+The value of =load-history= may have one element whose CAR is
+=nil=.  This element describes definitions made with
+=eval-buffer= on a buffer that is not visiting a file.
+
+The command =eval-region= updates =load-history=, but does so
+by adding the symbols defined to the element for the file being visited,
+rather than replacing that element.  See [[file:10-evaluation.org::#eval][Eval]].
+
+In addition to =load-history=, every function keeps track of its
+own history in the symbol property =function-history=.
+The reason why functions are treated specially in this respect is that
+it is common for functions to be defined in two steps in two different
+files (typically, one of them is an autoload), so in order to be
+able to properly /unload/ a file, we need to know more precisely
+what that file did to the function definition.
+
+The symbol property =function-history= holds a list of the form
+=(FILE1 DEF2 FILE2 DEF3 ...)=, where
+/file1/ is the last file that changed the definition and
+/def2/ was the definition before /file1/, set by /file2/,
+etc.  Logically this list should end with the name of the first file
+that defined this function, but to save space this last element
+is usually omitted.
+
+* Unloading
+:PROPERTIES:
+:CUSTOM_ID: unloading
+:END:
+
+In Info: [[info:elisp#Unloading][Unloading]].
+
+You can discard the functions and variables loaded by a library to
+reclaim memory for other Lisp objects.  To do this, use the function
+=unload-feature=:
+
+** Command: =unload-feature= /feature/ &optional /force/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-command-unload-feature
+:END:
+
+This command unloads the library that provided feature /feature/.
+It undefines all functions, macros, and variables defined in that
+library with =defun=, =defalias=, =defsubst=,
+=defmacro=, =defconst=, =defvar=, and =defcustom=.
+It then restores any autoloads formerly associated with those symbols.
+(Loading saves these in the =function-history= property of the symbol.)
+
+Before restoring the previous definitions, =unload-feature= runs
+=remove-hook= to remove functions defined by the library from certain
+hooks.  These hooks include variables whose names end in =-hook=
+(or the deprecated suffix =-hooks=), plus those listed in
+=unload-feature-special-hooks=, as well as
+=auto-mode-alist=.  This is to prevent Emacs from ceasing to
+function because important hooks refer to functions that are no longer
+defined.
+
+Standard unloading activities also undo ELP profiling of functions
+in that library, unprovides any features provided by the library, and
+cancels timers held in variables defined by the library.
+
+If these measures are not sufficient to prevent malfunction, a library
+can define an explicit unloader named =FEATURE-unload-function=.
+If that symbol is defined as a function, =unload-feature= calls
+it with no arguments before doing anything else.  It can do whatever
+is appropriate to unload the library.  If it returns =nil=,
+=unload-feature= proceeds to take the normal unload actions.
+Otherwise it considers the job to be done.
+
+Ordinarily, =unload-feature= refuses to unload a library on which
+other loaded libraries depend.  (A library /a/ depends on library
+/b/ if /a/ contains a =require= for /b/.)  If the
+optional argument /force/ is non-=nil=, dependencies are
+ignored and you can unload any library.
+
+The =unload-feature= function is written in Lisp; its actions are
+based on the variable =load-history=.
+
+** Variable: =unload-feature-special-hooks= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-unload-feature-special-hooks
+:END:
+
+This variable holds a list of hooks to be scanned before unloading a
+library, to remove functions defined in the library.
+
+* Hooks for Loading
+:PROPERTIES:
+:CUSTOM_ID: hooks-for-loading
+:END:
+
+In Info: [[info:elisp#Hooks for Loading][Hooks for Loading]].
+
+You can ask for code to be executed each time Emacs loads a library,
+by using the variable =after-load-functions=:
+
+** Variable: =after-load-functions= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-after-load-functions
+:END:
+
+This abnormal hook is run after loading a file.  Each function in the
+hook is called with a single argument, the absolute filename of the
+file that was just loaded.
+
+If you want code to be executed when a /particular/ library is
+loaded, use the macro =with-eval-after-load=:
+
+** Macro: =with-eval-after-load= /library/ body… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-with-eval-after-load
+:END:
+
+This macro arranges to evaluate /body/ at the end of loading
+the file /library/, each time /library/ is loaded.  If
+/library/ is already loaded, it evaluates /body/ right away.
+
+You don't need to give a directory or extension in the file name
+/library/.  Normally, you just give a bare file name, like this:
+
+#+begin_src emacs-lisp
+(with-eval-after-load "js" (keymap-set js-mode-map "C-c C-c" 'js-eval))
+#+end_src
+
+To restrict which files can trigger the evaluation, include a
+directory or an extension or both in /library/.  Only a file whose
+absolute true name (i.e., the name with all symbolic links chased out)
+matches all the given name components will match.  In the following
+example, =my_inst.elc= or =my_inst.elc.gz= in some directory
+=..../foo/bar= will trigger the evaluation, but not
+=my_inst.el=:
+
+#+begin_example
+(with-eval-after-load "foo/bar/my_inst.elc" …)
+#+end_example
+
+/library/ can also be a feature (i.e., a symbol), in which case
+/body/ is evaluated at the end of any file where
+=(provide LIBRARY)= is called.
+
+An error in /body/ does not undo the load, but does prevent
+execution of the rest of /body/.
+
+Normally, well-designed Lisp programs should not use
+=with-eval-after-load=.  If you need to examine and set the
+variables defined in another library (those meant for outside use),
+you can do it immediately—there is no need to wait until the library
+is loaded.  If you need to call functions defined by that library, you
+should load the library, preferably with =require= (see [[#named-features][Named Features]]).
+
+* Emacs Dynamic Modules
+:PROPERTIES:
+:CUSTOM_ID: dynamic-modules
+:END:
+
+In Info: [[info:elisp#Dynamic Modules][Dynamic Modules]].
+
+A /dynamic Emacs module/ is a shared library that provides
+additional functionality for use in Emacs Lisp programs, just like a
+package written in Emacs Lisp would.
+
+Functions that load Emacs Lisp packages can also load dynamic
+modules.  They recognize dynamic modules by looking at their file-name
+extension, a.k.a. “suffix”.  This suffix is platform-dependent.
+
+** Variable: =module-file-suffix= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-module-file-suffix
+:END:
+
+This variable holds the system-dependent value of the file-name
+extension of the module files.  Its value is =.so= on POSIX
+hosts, =.dylib= on macOS, and =.dll= on MS-Windows.
+
+On macOS, dynamic modules can also have the suffix =.so= in
+addition to =.dylib=.
+
+Every dynamic module should export a C-callable function named
+=emacs_module_init=, which Emacs will call as part of the call to
+=load= or =require= which loads the module.  It should also
+export a symbol named =plugin_is_GPL_compatible= to indicate that
+its code is released under the GPL or compatible license; Emacs will
+signal an error if your program tries to load modules that don't
+export such a symbol.
+
+If a module needs to call Emacs functions, it should do so through the
+API (Application Programming Interface) defined and
+documented in the header file =emacs-module.h= that is part of
+the Emacs distribution.  See [[file:e-gnu-emacs-internals.org::#writing-dynamic-modules][Writing Dynamic Modules]], for details
+of using that API when writing your own modules.
+
+Modules can create =user-ptr= Lisp objects that embed pointers to
+C struct's defined by the module.  This is useful for keeping around
+complex data structures created by a module, to be passed back to the
+module's functions.  User-ptr objects can also have associated
+/finalizers/ – functions to be run when the object is GC'ed; this
+is useful for freeing any resources allocated for the underlying data
+structure, such as memory, open file descriptors, etc.  See [[file:e-gnu-emacs-internals.org::#module-values][Module Values]].
+
+** Function: =user-ptrp= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-user-ptrp
+:END:
+
+This function returns =t= if its argument is a =user-ptr=
+object.
+
+** Function: =module-load= /file/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-module-load
+:END:
+
+Emacs calls this low-level primitive to load a module from the
+specified /file/ and perform the necessary initialization of the
+module.  This is the primitive which makes sure the module exports the
+=plugin_is_GPL_compatible= symbol, calls the module's
+=emacs_module_init= function, and signals an error if that
+function returns an error indication, or if the user typed =C-g=
+during the initialization.  If the initialization succeeds,
+=module-load= returns =t=.  Note that /file/ must
+already have the proper file-name extension, as this function doesn't
+try looking for files with known extensions, unlike =load=.
+
+Unlike =load=, =module-load= doesn't record the module in
+=load-history=, doesn't print any messages, and doesn't protect
+against recursive loads.  Most users should therefore use =load=,
+=load-file=, =load-library=, or =require= instead of
+=module-load=.
+
+Loadable modules in Emacs are enabled by using the
+=--with-modules= option at configure time.

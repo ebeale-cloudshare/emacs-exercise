@@ -1,0 +1,134 @@
+#+TITLE: Appendix H: Standard Hooks
+#+STARTUP: content
+
+Part of /GNU Emacs Lisp Reference Manual: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:elisp#Standard Hooks][Standard Hooks]].
+
+The following is a list of some hook variables that let you provide
+functions to be called from within Emacs on suitable occasions.
+
+Most of these variables have names ending with =-hook=.  They are
+/normal hooks/, run by means of =run-hooks=.  The value of such
+a hook is a list of functions; the functions are called with no
+arguments and their values are completely ignored.  The recommended way
+to put a new function on such a hook is to call =add-hook=.
+See [[file:24-modes.org::#hooks][Hooks]], for more information about using hooks.
+
+The variables whose names end in =-functions= are usually
+/abnormal hooks/ (some old code may also use the deprecated
+=-hooks= suffix).  Their values are lists of functions, but these
+functions are called in a special way: they are either passed
+arguments, or their return values are used in some way.  The variables
+whose names end in =-function= have single functions as their
+values.
+
+This is not an exhaustive list, it only covers the more general hooks.
+For example, every major mode defines a hook named
+=MODENAME-mode-hook=.  The major mode command runs this
+normal hook with =run-mode-hooks= as the very last thing it does.
+See [[file:24-modes.org::#mode-hooks][Mode Hooks]].  Most minor modes have mode hooks too.
+
+A special feature allows you to specify expressions to evaluate if and
+when a file is loaded (see [[file:16-loading.org::#hooks-for-loading][Hooks for Loading]]).  That feature is
+not exactly a hook, but does a similar job.
+
+- =activate-mark-hook=, =deactivate-mark-hook= :: See [[file:32-markers.org::#the-mark][The Mark]].
+
+- =after-change-functions=, =before-change-functions=, =first-change-hook= :: See [[file:33-text.org::#change-hooks][Change Hooks]].
+
+- =after-change-major-mode-hook=, =change-major-mode-after-body-hook= :: See [[file:24-modes.org::#mode-hooks][Mode Hooks]].
+
+- =after-init-hook=, =before-init-hook=, =emacs-startup-hook=, =window-setup-hook= :: See [[file:43-system-interface.org::#init-file][Init File]].
+
+- =after-insert-file-functions=, =write-region-annotate-functions=, =write-region-post-annotation-function= :: See [[file:26-files.org::#format-conversion][Format Conversion]].
+
+- =after-make-frame-functions=, =before-make-frame-hook=, =server-after-make-frame-hook= :: See [[file:30-frames.org::#creating-frames][Creating Frames]].
+
+- =after-save-hook=, =before-save-hook=, =write-contents-functions=, =write-file-functions= :: See [[file:26-files.org::#saving-buffers][Saving Buffers]].
+
+- =after-setting-font-hook= :: Hook run after a frame's font changes.
+
+- =auto-save-hook= :: See [[file:27-backups-and-auto-saving.org::#auto-saving][Auto-Saving]].
+
+- =before-hack-local-variables-hook=, =hack-local-variables-hook= :: See [[file:12-variables.org::#file-local-variables][File Local Variables]].
+
+- =buffer-access-fontify-functions= :: See [[file:33-text.org::#lazy-properties][Lazy Properties]].
+
+- =buffer-list-update-hook= :: Hook run when the buffer list changes (see [[file:28-buffers.org::#buffer-list][Buffer List]]).
+
+- =buffer-quit-function= :: Function to call to quit the current buffer.
+
+- =change-major-mode-hook= :: See [[file:12-variables.org::#creating-buffer-local][Creating Buffer-Local]].
+
+- =comint-password-function= :: This abnormal hook permits a derived mode to supply a password for the
+  underlying command interpreter without prompting the user.
+
+- =command-line-functions= :: See [[file:43-system-interface.org::#command-line-arguments][Command-Line Arguments]].
+
+- =delayed-warnings-hook= :: The command loop runs this soon after =post-command-hook= (q.v.).
+
+- =focus-in-hook=, =focus-out-hook= :: See [[file:30-frames.org::#input-focus][Input Focus]].
+
+- =delete-frame-functions=, =after-delete-frame-functions= :: See [[file:30-frames.org::#deleting-frames][Deleting Frames]].
+
+- =delete-terminal-functions= :: See [[file:30-frames.org::#multiple-terminals][Multiple Terminals]].
+
+- =pop-up-frame-function=, =split-window-preferred-function= :: See [[file:29-windows.org::#choosing-window-options][Choosing Window Options]].
+
+- =echo-area-clear-hook= :: See [[file:42-display.org::#echo-area-customization][Echo Area Customization]].
+
+- =find-file-hook=, =find-file-not-found-functions= :: See [[file:26-files.org::#visiting-functions][Visiting Functions]].
+
+- =font-lock-extend-after-change-region-function= :: See [[file:24-modes.org::#region-to-refontify][Region to Refontify]].
+
+- =font-lock-extend-region-functions= :: See [[file:24-modes.org::#multiline-font-lock][Multiline Font Lock]].
+
+- =font-lock-fontify-buffer-function=, =font-lock-fontify-region-function=, =font-lock-mark-block-function=, =font-lock-unfontify-buffer-function=, =font-lock-unfontify-region-function= :: See [[file:24-modes.org::#other-font-lock-variables][Other Font Lock Variables]].
+
+- =fontification-functions= :: See [[file:42-display.org::#auto-faces][Automatic Face Assignment]].
+
+- =frame-auto-hide-function= :: See [[file:29-windows.org::#quitting-windows][Quitting Windows]].
+
+- =quit-window-hook= :: See [[file:29-windows.org::#quitting-windows][Quitting Windows]].
+
+- =kill-buffer-hook=, =kill-buffer-query-functions= :: See [[file:28-buffers.org::#killing-buffers][Killing Buffers]].
+
+- =kill-emacs-hook=, =kill-emacs-query-functions= :: See [[file:43-system-interface.org::#killing-emacs][Killing Emacs]].
+
+- =menu-bar-update-hook= :: See [[file:23-keymaps.org::#menu-bar][Menu Bar]].
+
+- =minibuffer-setup-hook=, =minibuffer-exit-hook= :: See [[file:21-minibuffers.org::#minibuffer-misc][Minibuffer Misc]].
+
+- =mouse-leave-buffer-hook= :: Hook run when the user mouse-clicks in a window.
+
+- =mouse-position-function= :: See [[file:30-frames.org::#mouse-position][Mouse Position]].
+
+- =prefix-command-echo-keystrokes-functions= :: An abnormal hook run by prefix commands (such as =C-u=) which
+  should return a string describing the current prefix state.  For
+  example, =C-u= produces =C-u-= and =C-u 1 2 3-=.  Each
+  hook function is called with no arguments and should return a string
+  describing the current prefix state, or =nil= if there's no
+  prefix state.  See [[file:22-command-loop.org::#prefix-command-arguments][Prefix Command Arguments]].
+
+- =prefix-command-preserve-state-hook= :: Hook run when a prefix command needs to preserve the prefix by passing
+  the current prefix command state to the next command.  For example,
+  =C-u= needs to pass the state to the next command when the user
+  types =C-u -= or follows =C-u= with a digit.
+
+- =pre-redisplay-functions= :: Hook run in each window just before redisplaying it.  See [[file:42-display.org::#forcing-redisplay][Forcing Redisplay]].
+
+- =post-command-hook=, =pre-command-hook= :: See [[file:22-command-loop.org::#command-overview][Command Overview]].
+
+- =post-gc-hook= :: See [[file:e-gnu-emacs-internals.org::#garbage-collection][Garbage Collection]].
+
+- =post-self-insert-hook= :: See [[file:24-modes.org::#keymaps-and-minor-modes][Keymaps and Minor Modes]].
+
+- =suspend-hook=, =suspend-resume-hook=, =suspend-tty-functions=, =resume-tty-functions= :: See [[file:43-system-interface.org::#suspending-emacs][Suspending Emacs]].
+
+- =syntax-begin-function=, =syntax-propertize-extend-region-functions=, =syntax-propertize-function=, =font-lock-syntactic-face-function= :: See [[file:24-modes.org::#syntactic-font-lock][Syntactic Font Lock]].  See [[file:36-syntax-tables.org::#syntax-properties][Syntax Properties]].
+
+- =temp-buffer-setup-hook=, =temp-buffer-show-function=, =temp-buffer-show-hook= :: See [[file:42-display.org::#temporary-displays][Temporary Displays]].
+
+- =tty-setup-hook= :: See [[file:43-system-interface.org::#terminal-specific][Terminal-Specific]].
+
+- =window-configuration-change-hook=, =window-scroll-functions=, =window-size-change-functions= :: See [[file:29-windows.org::#window-hooks][Window Hooks]].
