@@ -50,16 +50,17 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
           same)
       (delete-directory dir t))))
 
-(defun verify-book-build (&optional _only)
-  "Rebuild elisp-intro-book/ in a temp dir with the Elisp converter; compare bytes."
+(defun verify-book-build (book &optional _only)
+  "Rebuild BOOK/ in a temp dir with build/build-BOOK.el; compare bytes."
   (let ((dir (make-temp-file "emacs-exercise-verify-" t))
-        (committed (verify-project-file "elisp-intro-book")))
+        (committed (verify-project-file book))
+        (converter (format "build-%s.el" book)))
     (unwind-protect
         (pcase-let* ((`(,exit ,stdout ,stderr)
                       (verify-run-emacs
-                       (list "-l" (verify-project-file "build/build-elisp-intro-book.el") dir)
-                       :timeout 120))
-                     (names (lambda (d) (directory-files d nil "\\`[^.]")))
+                       (list "-l" (verify-project-file (concat "build/" converter)) dir)
+                       :timeout 300))
+                     (names (lambda (d) (directory-files d nil directory-files-no-dot-files-regexp)))
                      (differ (and (eql exit 0)
                                   (append
                                    (seq-difference (funcall names committed) (funcall names dir))
@@ -71,10 +72,10 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
                      (same (and (eql exit 0) (null differ))))
           (verify-out "%s" stdout)
           (unless (eql exit 0) (verify-out "%s" (verify-tail stderr 800)))
-          (verify-out "%s build-elisp-intro-book.el output is byte-identical to elisp-intro-book/%s\n"
-                      (if same "OK " "BAD")
-                      (if same "" (format ": rerun build/build-elisp-intro-book.el (differs: %s)"
-                                          (string-join differ " "))))
+          (verify-out "%s %s output is byte-identical to %s/%s\n"
+                      (if same "OK " "BAD") converter book
+                      (if same "" (format ": rerun build/%s (differs: %s)"
+                                          converter (string-join differ " "))))
           same)
       (delete-directory dir t))))
 
@@ -86,13 +87,20 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
 
 (defconst verify-steps
   `(("info-build" "the info source builds the committed .info" ,#'verify-info-build)
-    ("book-build" "the converter rebuilds the committed elisp-intro-book/" ,#'verify-book-build)
+    ("book-build" "the converter rebuilds the committed elisp-intro-book/"
+     ,(lambda (_) (verify-book-build "elisp-intro-book")))
+    ("elisp-manual-build" "the converter rebuilds the committed elisp-manual-book/"
+     ,(lambda (_) (verify-book-build "elisp-manual-book")))
+    ("org-manual-build" "the splitter rebuilds the committed org-manual-book/"
+     ,(lambda (_) (verify-book-build "org-manual-book")))
     ("info" "Info navigation lessons" ,(lambda (_) (verify-nav "info")))
     ("org" "Org navigation clues" ,(lambda (_) (verify-nav "org")))
     ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
     ("tangle" "Org Babel tangling lessons" ,(lambda (_) (verify-nav "tangle")))
     ("elisp-intro" "Interactive Emacs Lisp Intro" ,(lambda (_) (verify-nav "elisp-intro")))
     ("elisp-intro-book" "Org edition of the Emacs Lisp Intro" ,(lambda (_) (verify-nav "elisp-intro-book")))
+    ("elisp-manual-book" "Org edition of the Emacs Lisp Reference Manual" ,(lambda (_) (verify-nav "elisp-manual-book")))
+    ("org-manual-book" "the Org Manual in chapters" ,(lambda (_) (verify-nav "org-manual-book")))
     ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
     ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
     ("window-golf" "window golf holes, with your config" ,(lambda (_) (verify-nav "window-golf")))
@@ -146,7 +154,7 @@ Return t when everything passed."
 (defun verify--usage ()
   (verify-out "Usage: emacs --batch -Q -l build/verify/elisp/run.el [--no-pty | help | NAME [ARG ...]]\n\nNAME is one of:\n")
   (pcase-dolist (`(,name ,desc ,_) verify-steps)
-    (verify-out "  %-11s %s\n" name desc)))
+    (verify-out "  %-18s %s\n" name desc)))
 
 (defun verify-main (args)
   "Batch entry point: run what ARGS ask for; return t on success."

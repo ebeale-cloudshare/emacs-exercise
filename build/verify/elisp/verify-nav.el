@@ -13,6 +13,8 @@
     ("tangle" . "org-babel-tangle-exercise")
     ("elisp-intro" . "elisp-intro-exercise")
     ("elisp-intro-book" . "elisp-intro-book")
+    ("elisp-manual-book" . "elisp-manual-book")
+    ("org-manual-book" . "org-manual-book")
     ("dired-nav" . "dired-nav-exercise.txt")
     ("config-golf" . "config-golf.txt")
     ("window-golf" . "window-golf.txt")
@@ -30,7 +32,7 @@
                    (verify-run-emacs
                     (list "-l" (expand-file-name "check-lib.el" verify-dir)
                           "-l" (expand-file-name (format "check-%s.el" name) verify-dir))
-                    :timeout 300 :env (list (concat "VERIFY_FILE=" work)))))
+                    :timeout 600 :env (list (concat "VERIFY_FILE=" work)))))
         (verify-out "%s" out)
         (unless (or (eql exit 0) (string-suffix-p "FAILED" (string-trim-right out)))
           ;; Crashed before check-lib's summary line: show why.

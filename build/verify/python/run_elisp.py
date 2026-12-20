@@ -19,6 +19,8 @@ TESTS = {
     'tangle': 'org-babel-tangle-exercise',
     'elisp-intro': 'elisp-intro-exercise',
     'elisp-intro-book': 'elisp-intro-book',
+    'elisp-manual-book': 'elisp-manual-book',
+    'org-manual-book': 'org-manual-book',
     'dired-nav': 'dired-nav-exercise.txt',
     'config-golf': 'config-golf.txt',
     'window-golf': 'window-golf.txt',
@@ -33,7 +35,7 @@ def run(name):
     try:
         r = batch(['-l', os.path.join(ELISP, 'check-lib.el'),
                    '-l', os.path.join(ELISP, 'check-%s.el' % name)],
-                  timeout=300, env={'VERIFY_FILE': work})
+                  timeout=600, env={'VERIFY_FILE': work})
         sys.stdout.write(r.stdout)
         if r.returncode and not r.stdout.rstrip().endswith('FAILED'):
             # Crashed before verify-finish: show why.

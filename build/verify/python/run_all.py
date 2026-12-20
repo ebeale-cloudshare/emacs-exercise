@@ -19,13 +19,17 @@ from common import EMACS, HERE, ROOT
 
 STEPS = [
     ('info source builds the committed .info', None),
-    ('book build matches elisp-intro-book/', 'book'),
+    ('book build matches elisp-intro-book/', ('book', 'elisp-intro-book')),
+    ('book build matches elisp-manual-book/', ('book', 'elisp-manual-book')),
+    ('book build matches org-manual-book/', ('book', 'org-manual-book')),
     ('info-nav', ['run_elisp.py', 'info']),
     ('org-mode-nav', ['run_elisp.py', 'org']),
     ('org-babel-nav', ['run_elisp.py', 'babel']),
     ('org-babel-tangle', ['run_elisp.py', 'tangle']),
     ('elisp-intro', ['run_elisp.py', 'elisp-intro']),
     ('elisp-intro-book', ['run_elisp.py', 'elisp-intro-book']),
+    ('elisp-manual-book', ['run_elisp.py', 'elisp-manual-book']),
+    ('org-manual-book', ['run_elisp.py', 'org-manual-book']),
     ('dired-nav', ['run_elisp.py', 'dired-nav']),
     ('config-golf', ['run_elisp.py', 'config-golf']),
     ('window-golf', ['run_elisp.py', 'window-golf']),
@@ -54,14 +58,15 @@ def info_is_current():
         return ok
 
 
-def book_is_current():
-    """Rebuild elisp-intro-book/ in a temp dir with the Python converter; compare bytes."""
-    committed = os.path.join(ROOT, 'elisp-intro-book')
+def book_is_current(book):
+    """Rebuild BOOK/ in a temp dir with build/build-BOOK.py; compare bytes."""
+    committed = os.path.join(ROOT, book)
+    converter = 'build-%s.py' % book
     with tempfile.TemporaryDirectory() as d:
-        r = subprocess.run([sys.executable, os.path.join(ROOT, 'build', 'build-elisp-intro-book.py'), d],
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'build', converter), d],
                            capture_output=True, text=True)
         sys.stdout.write(r.stdout + r.stderr)
-        names = lambda p: sorted(f for f in os.listdir(p) if not f.startswith('.'))
+        names = lambda p: sorted(os.listdir(p))
         differ = []
         if r.returncode == 0:
             differ = [f for f in names(committed) if f not in names(d)]
@@ -69,9 +74,8 @@ def book_is_current():
                        if not os.path.exists(os.path.join(committed, f))
                        or not filecmp.cmp(os.path.join(d, f), os.path.join(committed, f), shallow=False)]
         ok = r.returncode == 0 and not differ
-        print('OK ' if ok else 'BAD', 'build-elisp-intro-book.py output is byte-identical'
-              ' to elisp-intro-book/' + ('' if ok else ': rerun build/build-elisp-intro-book.py'
-                                         ' (differs: %s)' % ' '.join(differ)))
+        print('OK ' if ok else 'BAD', '%s output is byte-identical to %s/' % (converter, book)
+              + ('' if ok else ': rerun build/%s (differs: %s)' % (converter, ' '.join(differ))))
         return ok
 
 
@@ -84,8 +88,8 @@ def main(args):
         print('\n=== %s' % name, flush=True)
         if cmd is None:
             ok = info_is_current()
-        elif cmd == 'book':
-            ok = book_is_current()
+        elif isinstance(cmd, tuple):
+            ok = book_is_current(cmd[1])
         else:
             ok = subprocess.run([sys.executable, os.path.join(HERE, cmd[0]), *cmd[1:]]).returncode == 0
         results.append((name, ok))

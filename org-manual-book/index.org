@@ -1,0 +1,78 @@
+#+TITLE: The Org Manual: a chapter-by-chapter edition
+#+STARTUP: showall
+
+/The Org Manual/, split into one Org file per chapter so each one
+opens quickly and folds to its own outline.  The manual's source is
+already Org; this edition keeps its text and examples as they are.
+The original is in Info: [[info:org#Top][Org Mode]].
+
+* How to use this edition
+- Each chapter opens folded to its headings: =TAB= on a heading
+  unfolds it, and =S-TAB= cycles the whole file.  =C-c C-o= on a link
+  follows it, into other chapters too; =C-c &= comes back.
+- The examples are Org syntax shown as text, so you can copy them
+  into a scratch Org buffer and try them.  Source blocks keep the
+  original's =:eval no=: they are for reading, and =C-c C-c= does
+  not run them.
+- The manual's indexes are in Info: =i= there looks a term up.
+- This folder is generated from the manual's source by
+  =build/build-org-manual-book.el= (or =.py=).  Edits here are lost
+  when it is rebuilt; =git checkout org-manual-book= undoes them.
+
+* Contents
+- [[file:01-introduction.org][1. Introduction]]
+- [[file:02-document-structure.org][2. Document Structure]]
+- [[file:03-tables.org][3. Tables]]
+- [[file:04-hyperlinks.org][4. Hyperlinks]]
+- [[file:05-todo-items.org][5. TODO Items]]
+- [[file:06-tags.org][6. Tags]]
+- [[file:07-properties-and-columns.org][7. Properties and Columns]]
+- [[file:08-dates-and-times.org][8. Dates and Times]]
+- [[file:09-refiling-and-archiving.org][9. Refiling and Archiving]]
+- [[file:10-capture-and-attachments.org][10. Capture and Attachments]]
+- [[file:11-agenda-views.org][11. Agenda Views]]
+- [[file:12-markup-for-rich-contents.org][12. Markup for Rich Contents]]
+- [[file:13-exporting.org][13. Exporting]]
+- [[file:14-publishing.org][14. Publishing]]
+- [[file:15-citation-handling.org][15. Citation handling]]
+- [[file:16-working-with-source-code.org][16. Working with Source Code]]
+- [[file:17-miscellaneous.org][17. Miscellaneous]]
+- [[file:a-hacking.org][Appendix A: Hacking]]
+- [[file:b-history-and-acknowledgments.org][Appendix B: History and Acknowledgments]]
+- [[file:c-gnu-free-documentation-license.org][Appendix C: GNU Free Documentation License]]
+
+* Copyright and licence
+
+This manual is for Org version 9.7.
+
+Copyright © 2004--2024 Free Software Foundation, Inc.
+
+#+begin_quote
+Permission is granted to copy, distribute and/or modify this document
+under the terms of the GNU Free Documentation License, Version 1.3 or
+any later version published by the Free Software Foundation; with no
+Invariant Sections, with the Front-Cover Texts being "A GNU Manual,"
+and with the Back-Cover Texts as in (a) below.  A copy of the license
+is included in the section entitled "GNU Free Documentation License."
+
+(a) The FSF's Back-Cover Text is: "You have the freedom to copy and
+modify this GNU manual."
+#+end_quote
+
+This edition is a /Modified Version/ of the manual, as the GNU Free
+Documentation License defines it, published under the same license
+(version 1.3 or any later version; see [[file:c-gnu-free-documentation-license.org][c-gnu-free-documentation-license.org]]).
+Copyright © 2026 the emacs-exercise project, for the modifications:
+the division into chapter files and the conversion of the
+Texinfo-only markup, which are part of this Modified Version.  It has
+no Invariant Sections; the Front-Cover Text is “A GNU Manual” and the
+Back-Cover Text is as in (a) above.  The original is distributed with
+GNU Emacs and at [[https://orgmode.org/manual/]].
+
+* History
+- 2026: /The Org Manual: a chapter-by-chapter edition/, published by the emacs-exercise
+  project.  Split into chapter files from =doc/misc/org.org= of the
+  GNU Emacs 31.0.50 development tree (commit 489c49e190d), Org 9.7;
+  Texinfo-only macros, keywords, properties and definition blocks
+  rewritten as plain Org or removed.
+  Authors of the original: the Org Mode developers.
