@@ -13,7 +13,17 @@ three kinds:
   keystrokes as possible.  A harness counts your keys and scores you
   against par.
 
-Every file is self-contained, and every file has its answers or
+For learning Emacs Lisp there are also:
+
+- *An Emacs Lisp tutorial* ([[file:elisp-intro-exercise/][elisp-intro-exercise/]]): a chapter-by-chapter
+  course on /An Introduction to Programming in Emacs Lisp/, with
+  exercises that check your code.  The whole book is here too, in Org
+  ([[file:elisp-intro-book/][elisp-intro-book/]]).  See [[*An interactive Emacs Lisp Intro]].
+- *The Emacs Lisp Reference Manual* ([[file:elisp-manual-book/][elisp-manual-book/]]): the whole
+  manual in Org, with a heading for every function and variable it
+  defines.  See [[*The Emacs Lisp Reference Manual, book edition]].
+
+Every exercise file is self-contained, and every one has its answers or
 solutions at the end, after a spoiler warning (or in a folded =Answers=
 heading in the Org files).
 
