@@ -13,7 +13,7 @@ three kinds:
   keystrokes as possible.  A harness counts your keys and scores you
   against par.
 
-For learning Emacs Lisp there are also:
+There are also a course and some manuals to read in Org:
 
 - *An Emacs Lisp tutorial* ([[file:elisp-intro-exercise/][elisp-intro-exercise/]]): a chapter-by-chapter
   course on /An Introduction to Programming in Emacs Lisp/, with
@@ -22,6 +22,8 @@ For learning Emacs Lisp there are also:
 - *The Emacs Lisp Reference Manual* ([[file:elisp-manual-book/][elisp-manual-book/]]): the whole
   manual in Org, with a heading for every function and variable it
   defines.  See [[*The Emacs Lisp Reference Manual, book edition]].
+- *The Org Manual* ([[file:org-manual-book/][org-manual-book/]]): the whole manual, one Org
+  file per chapter.  See [[*The Org Manual, book edition]].
 
 Every exercise file is self-contained, and every one has its answers or
 solutions at the end, after a spoiler warning (or in a folded =Answers=
