@@ -2,6 +2,10 @@
 dired-sandbox/
 magit-sandbox/
 
+# Another repo tracking resoruces that are copywrited, do need to
+# be in a private repo, or local only
+/emacs-lisp-linux-system-scripting-and-administration-tutorial/
+
 # A clone of the worg repo (its own git repo), kept here for reference
 /worg/
 
