@@ -1,0 +1,169 @@
+#+TITLE: 1. Classes and Objects
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/01-quick-start.org][Quick Start]], [[file:../eieio-book/03-building-classes.org][Building Classes]] (=C-c C-o= on a link opens it).
+In Info: [[info:eieio#Quick Start][Quick Start]].
+
+A /class/ describes a kind of thing: what data each one holds.  An
+/object/ (or /instance/) is one such thing.  The pieces of data are
+/slots/.  EIEIO gives Emacs Lisp classes in the style of Common Lisp's
+CLOS: =defclass= makes a class, =make-instance= makes an object, and
+=slot-value= reads a slot.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 1.1 Defining a class
+Book: [[file:../eieio-book/03-building-classes.org::#def-macro-defclass][defclass]]
+
+=defclass= takes the class name, a list of parent classes (empty for
+now), and a list of slots.  Each slot is a list: its name, then
+options.  =:initarg= names the keyword that sets the slot when an
+object is made; =:initform= gives the value when no keyword does.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+
+(defclass ex1-book ()
+  ((title :initarg :title)
+   (pages :initarg :pages :initform 0))
+  "A book, with a title and a page count.")
+#+end_src
+
+The last string is the class's documentation: =C-h f ex1-book= shows
+it, with the slots.
+
+* 1.2 Making objects
+Book: [[file:../eieio-book/04-making-new-objects.org::#def-function-make-instance][make-instance]]
+
+=make-instance= takes the class and keyword arguments, one per
+=:initarg=.  A slot you leave out gets its =:initform=.
+
+#+begin_src emacs-lisp
+(make-instance 'ex1-book :title "SICP" :pages 657)
+#+end_src
+
+The result prints as =#s(ex1-book "SICP" 657)=: an EIEIO object is a
+record underneath.  The class name also works as a function that makes
+objects, so =(ex1-book :title "SICP")= does the same thing.
+
+* 1.3 Reading and writing slots
+Book: [[file:../eieio-book/05-accessing-slots.org][Accessing Slots]]
+
+=slot-value= reads a slot, and =setf= on it writes one.  =oref= and
+=oset= are shorter macros for the same thing: the slot name is not
+quoted.
+
+#+begin_src emacs-lisp
+(let ((b (make-instance 'ex1-book :title "SICP")))
+  (setf (slot-value b 'pages) 657)
+  (list (slot-value b 'title) (oref b pages)))
+#+end_src
+
+Reading a slot that has no value, and no =:initform=, is an error:
+the slot is /unbound/.
+
+#+NAME: error-unbound
+#+begin_src emacs-lisp
+(slot-value (make-instance 'ex1-book) 'title)
+#+end_src
+
+* 1.4 Asking an object what it is
+Book: [[file:../eieio-book/08-predicates.org][Predicates and Utilities]]
+
+=defclass= also defines a predicate named after the class, ending in
+=-p=.  =eieio-object-class= gives an object's class, and =cl-typep=
+works on classes too.
+
+#+begin_src emacs-lisp
+(let ((b (ex1-book :title "SICP")))
+  (list (ex1-book-p b) (ex1-book-p "SICP")
+        (eieio-object-class b) (cl-typep b 'ex1-book)))
+#+end_src
+
+* Summary
+- =(defclass NAME (PARENTS...) (SLOTS...) DOC)= makes a class.
+- A slot's =:initarg= is the keyword that sets it; =:initform= is its
+  default.
+- =make-instance=, or the class name as a function, makes an object.
+- =slot-value= and =oref= read slots; =setf= and =oset= write them.
+- =NAME-p= tests whether something is an object of the class.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 1.1: A point class
+Define a class =ex1-point= with two slots, =x= and =y=.  Each is set
+by a keyword of the same name (=:x=, =:y=) and is 0 when not given.
+
+#+NAME: ex-1.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "1.1")
+#+end_src
+
+** Exercise 1.2: Moving a point
+Define =(ex1-move POINT DX DY)=: add =DX= to =POINT='s =x= slot and
+=DY= to its =y= slot, changing the object, and return =POINT=.
+(Exercise 1.1 must pass first.)
+
+#+NAME: ex-1.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "1.2")
+#+end_src
+
+** Exercise 1.3: Points as lists
+Define =(ex1-point-to-list POINT)=, which returns =(X Y)=, and
+=(ex1-list-to-point LIST)=, which makes an =ex1-point= from such a
+list.
+
+#+NAME: ex-1.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "1.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-1.1
+#+begin_src emacs-lisp
+(defclass ex1-point ()
+  ((x :initarg :x :initform 0)
+   (y :initarg :y :initform 0)))
+#+end_src
+
+#+NAME: answer-1.2
+#+begin_src emacs-lisp
+(defun ex1-move (point dx dy)
+  (cl-incf (oref point x) dx)
+  (cl-incf (oref point y) dy)
+  point)
+#+end_src
+
+#+NAME: answer-1.3
+#+begin_src emacs-lisp
+(defun ex1-point-to-list (point)
+  (list (oref point x) (oref point y)))
+
+(defun ex1-list-to-point (list)
+  (ex1-point :x (nth 0 list) :y (nth 1 list)))
+#+end_src

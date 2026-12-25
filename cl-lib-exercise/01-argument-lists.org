@@ -1,0 +1,192 @@
+#+TITLE: 1. Argument Lists
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/01-overview.org::#usage][Usage]], [[file:../cl-lib-book/01-overview.org::#naming-conventions][Naming Conventions]], [[file:../cl-lib-book/03-program-structure.org::#argument-lists][Argument Lists]] (=C-c C-o= on a link opens it).
+In Info: [[info:cl#Overview][Overview]], [[info:cl#Argument Lists][Argument Lists]].
+
+=cl-lib= is a library that comes with Emacs and brings over a large
+part of Common Lisp: richer argument lists, places you can =setf=,
+=cl-loop=, structures, sequence functions and more.  Emacs Lisp has no
+namespaces, so everything in it carries the prefix =cl-=: =cl-defun=,
+=cl-incf=, =cl-remove-if=.  =(require 'cl-lib)= loads it.
+
+This chapter is about =cl-defun=, which works like =defun= but accepts
+a fuller argument list.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 1.1 Optional arguments with defaults
+Book: [[file:../cl-lib-book/03-program-structure.org::#def-macro-cl-defun][cl-defun]]
+
+With plain =defun=, an =&optional= argument that is left out is nil.
+With =cl-defun= you can write =(NAME DEFAULT)=, and the default is
+used instead.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(cl-defun ex1-power (base &optional (exponent 2))
+  (expt base exponent))
+
+(list (ex1-power 5) (ex1-power 5 3))
+#+end_src
+
+The default is used only when the argument is missing.  An explicit
+nil is a value like any other:
+
+#+begin_src emacs-lisp
+(cl-defun ex1-show (&optional (x 'default))
+  x)
+
+(list (ex1-show) (ex1-show nil))
+#+end_src
+
+* 1.2 Keyword arguments
+Book: [[file:../cl-lib-book/03-program-structure.org::#argument-lists][Argument Lists]]
+
+After =&key=, arguments are passed by name, in any order.  Each can
+have a default, and a default may use the arguments before it.
+
+#+begin_src emacs-lisp
+(cl-defun ex1-rect (&key (width 1) (height width) label)
+  (list width height label))
+
+(list (ex1-rect)
+      (ex1-rect :width 4)
+      (ex1-rect :label "door" :height 9))
+#+end_src
+
+A keyword the function does not know is an error, which catches typos.
+
+#+NAME: error-bad-keyword
+#+begin_src emacs-lisp
+(ex1-rect :wdith 3)
+#+end_src
+
+* 1.3 Was it given?
+Book: [[file:../cl-lib-book/03-program-structure.org::#argument-lists][Argument Lists]]
+
+=(NAME DEFAULT SUPPLIED-P)= names a third variable that is =t= when
+the caller passed the argument.  It tells "left out" from "passed
+nil".  It works with =&optional= too.
+
+#+begin_src emacs-lisp
+(cl-defun ex1-color (&key (color "black" color-p))
+  (list color color-p))
+
+(list (ex1-color) (ex1-color :color nil))
+#+end_src
+
+* 1.4 =&rest= together with =&key=
+Book: [[file:../cl-lib-book/03-program-structure.org::#argument-lists][Argument Lists]]
+
+With both, the =&rest= variable receives the whole keyword list as
+passed, and the keywords are picked out of it as well.  Add
+=&allow-other-keys= to accept keywords you don't name, for example to
+pass them on to another function.
+
+#+begin_src emacs-lisp
+(cl-defun ex1-wrap (&rest options &key name &allow-other-keys)
+  (list name options))
+
+(ex1-wrap :name "a" :size 3)
+#+end_src
+
+* 1.5 =&aux=
+Book: [[file:../cl-lib-book/03-program-structure.org::#argument-lists][Argument Lists]]
+
+=&aux= declares local variables in the argument list, like a =let*=
+around the body.  Callers cannot pass them.
+
+#+begin_src emacs-lisp
+(cl-defun ex1-hypotenuse (a b &aux (a2 (* a a)) (b2 (* b b)))
+  (sqrt (+ a2 b2)))
+
+(ex1-hypotenuse 3 4)
+#+end_src
+
+* Summary
+- =cl-lib= functions and macros start with =cl-=.
+- =&optional (X DEFAULT)= gives a default.
+- =&key= arguments are passed as =:name value=; unknown ones are errors
+  unless =&allow-other-keys=.
+- =(X DEFAULT X-P)= records whether the caller passed =X=.
+- =&aux= adds local variables.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 1.1: A greeting
+Define =(ex1-greet NAME &optional GREETING)= that returns a string
+such as ="Hello, Ada!"=.  =GREETING= is ="Hello"= when left out.
+#+NAME: ex-1.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "1.1")
+#+end_src
+
+** Exercise 1.2: A box
+Define =ex1-box=, which takes the keyword arguments =:width= and
+=:height= and returns the list =(WIDTH HEIGHT)=.  The width is 1 when
+left out; the height is the same as the width when left out.
+#+NAME: ex-1.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "1.2")
+#+end_src
+
+** Exercise 1.3: Volume control
+Define =ex1-volume=, which takes one keyword argument, =:level=, and
+returns:
+- ="unchanged"= when =:level= is not passed,
+- ="muted"= for =:level nil=,
+- ="level 7"= for =:level 7= (and so on for other numbers).
+#+NAME: ex-1.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "1.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-1.1
+#+begin_src emacs-lisp
+(cl-defun ex1-greet (name &optional (greeting "Hello"))
+  (format "%s, %s!" greeting name))
+#+end_src
+
+#+NAME: answer-1.2
+#+begin_src emacs-lisp
+(cl-defun ex1-box (&key (width 1) (height width))
+  (list width height))
+#+end_src
+
+#+NAME: answer-1.3
+#+begin_src emacs-lisp
+(cl-defun ex1-volume (&key (level nil level-p))
+  (cond ((not level-p) "unchanged")
+        ((null level) "muted")
+        (t (format "level %d" level))))
+#+end_src

@@ -24,6 +24,9 @@ There are also a course and some manuals to read in Org:
   defines.  See [[*The Emacs Lisp Reference Manual, book edition]].
 - *The Org Manual* ([[file:org-manual-book/][org-manual-book/]]): the whole manual, one Org
   file per chapter.  See [[*The Org Manual, book edition]].
+- *EIEIO, ERT and CL-Lib*: a hands-on course and the whole manual in
+  Org for each of these Emacs Lisp libraries: objects, tests, and the
+  Common Lisp extensions.  See [[*Courses and books: EIEIO, ERT and CL-Lib]].
 
 Every exercise file is self-contained, and every one has its answers or
 solutions at the end, after a spoiler warning (or in a folded =Answers=
@@ -43,6 +46,8 @@ heading in the Org files).
 - [[#the-emacs-lisp-intro-book-edition][The Emacs Lisp Intro, book edition]]
 - [[#the-emacs-lisp-reference-manual-book-edition][The Emacs Lisp Reference Manual, book edition]]
 - [[#the-org-manual-book-edition][The Org Manual, book edition]]
+- [[#courses-and-books-eieio-ert-and-cl-lib][Courses and books: EIEIO, ERT and CL-Lib]]
+- [[#org-cheatsheet][Org cheatsheet]]
 - [[#live-regexp-exercises][Live regexp exercises]]
 - [[#golf][Golf]]
   - [[#text-golf][Text golf]]
@@ -60,31 +65,39 @@ heading in the Org files).
   - [[#emacs-lisp-intro][Emacs Lisp Intro]]
   - [[#emacs-lisp-reference-manual][Emacs Lisp Reference Manual]]
   - [[#org-manual][Org Manual]]
+  - [[#eieio-ert-and-cl-lib][EIEIO, ERT and CL-Lib]]
 - [[#checking-the-exercises-after-a-change][Checking the exercises after a change]]
   - [[#elisp-port][Elisp port]]
   - [[#python-port][Python port]]
 
 * The files
 
-| File                       | Kind        | Teaches                                                              |
-|----------------------------+-------------+----------------------------------------------------------------------|
-| [[info:./info-nav-exercise.info][info-nav-exercise.info]]     | Navigation  | Moving around Info manuals                                           |
-| [[file:org-mode-nav-exercise.org][org-mode-nav-exercise.org]]  | Navigation  | Moving around Org outlines                                           |
-| [[file:org-babel-nav-exercise.org][org-babel-nav-exercise.org]] | Navigation  | Moving around, running and inspecting src blocks                     |
-| [[file:org-babel-tangle-exercise/][org-babel-tangle-exercise/]] | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs  |
-| [[file:elisp-intro-exercise/][elisp-intro-exercise/]]      | Course      | The Emacs Lisp Intro, chapter by chapter, with checked exercises     |
-| [[file:elisp-intro-book/][elisp-intro-book/]]          | Book        | The whole Emacs Lisp Intro as Org, runnable, with the same exercises |
-| [[file:elisp-manual-book/][elisp-manual-book/]]         | Book        | The Emacs Lisp Reference Manual as Org, a heading per definition     |
-| [[file:org-manual-book/][org-manual-book/]]           | Book        | The Org Manual, one Org file per chapter                             |
-| [[file:dired-nav-exercise.txt][dired-nav-exercise.txt]]     | Navigation  | Moving around folders in Dired                                       |
-| [[file:emacs-regexp-exercise.txt][emacs-regexp-exercise.txt]]  | Live regexp | Emacs regexp syntax and regexp commands                              |
-| [[file:emacs-golf.txt][emacs-golf.txt]]             | Golf        | Fast text editing                                                    |
-| [[file:dired-golf.txt][dired-golf.txt]]             | Golf        | Fast file management in Dired                                        |
-| [[file:config-golf.txt][config-golf.txt]]            | Golf        | Using your own config: consult, embark, orderless                    |
-| [[file:org-workflow-exercise.org][org-workflow-exercise.org]]  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks              |
-| [[file:magit-nav-exercise.txt][magit-nav-exercise.txt]]     | Navigation  | Magit: status, staging lines, commit, log, blame, stash              |
-| [[file:magit-golf.txt][magit-golf.txt]]             | Golf        | Fast git with Magit                                                  |
-| [[file:window-golf.txt][window-golf.txt]]            | Golf        | Window layouts: hydra-window, ace-window, zygospore                  |
+| File                       | Kind        | Teaches                                                                            |
+|----------------------------+-------------+------------------------------------------------------------------------------------|
+| [[info:./info-nav-exercise.info][info-nav-exercise.info]]     | Navigation  | Moving around Info manuals                                                         |
+| [[file:org-mode-nav-exercise.org][org-mode-nav-exercise.org]]  | Navigation  | Moving around Org outlines                                                         |
+| [[file:org-babel-nav-exercise.org][org-babel-nav-exercise.org]] | Navigation  | Moving around, running and inspecting src blocks                                   |
+| [[file:org-babel-tangle-exercise/][org-babel-tangle-exercise/]] | Navigation  | Tangling: targets, header args, noweb, detangling, literate configs                |
+| [[file:elisp-intro-exercise/][elisp-intro-exercise/]]      | Course      | The Emacs Lisp Intro, chapter by chapter, with checked exercises                   |
+| [[file:elisp-intro-book/][elisp-intro-book/]]          | Book        | The whole Emacs Lisp Intro as Org, runnable, with the same exercises               |
+| [[file:elisp-manual-book/][elisp-manual-book/]]         | Book        | The Emacs Lisp Reference Manual as Org, a heading per definition                   |
+| [[file:org-manual-book/][org-manual-book/]]           | Book        | The Org Manual, one Org file per chapter                                           |
+| [[file:eieio-exercise/][eieio-exercise/]]            | Course      | EIEIO, the object system: classes, methods, base classes, with checked exercises   |
+| [[file:eieio-book/][eieio-book/]]                | Book        | The EIEIO manual as Org, a heading per definition                                  |
+| [[file:ert-exercise/][ert-exercise/]]              | Course      | ERT, the testing tool: checks run your tests against buggy code                    |
+| [[file:ert-book/][ert-book/]]                  | Book        | The ERT manual as Org                                                              |
+| [[file:cl-lib-exercise/][cl-lib-exercise/]]           | Course      | CL-Lib, the Common Lisp extensions: cl-defun, setf, cl-loop, sequences, structures |
+| [[file:cl-lib-book/][cl-lib-book/]]               | Book        | The CL-Lib manual as Org, a heading per definition                                 |
+| [[file:org-cheatsheet.org][org-cheatsheet.org]]         | Reference   | Every Org key and its command, by task, with quick navigation                      |
+| [[file:dired-nav-exercise.txt][dired-nav-exercise.txt]]     | Navigation  | Moving around folders in Dired                                                     |
+| [[file:emacs-regexp-exercise.txt][emacs-regexp-exercise.txt]]  | Live regexp | Emacs regexp syntax and regexp commands                                            |
+| [[file:emacs-golf.txt][emacs-golf.txt]]             | Golf        | Fast text editing                                                                  |
+| [[file:dired-golf.txt][dired-golf.txt]]             | Golf        | Fast file management in Dired                                                      |
+| [[file:config-golf.txt][config-golf.txt]]            | Golf        | Using your own config: consult, embark, orderless                                  |
+| [[file:org-workflow-exercise.org][org-workflow-exercise.org]]  | Navigation  | Your TODO sequence, hydra-org, shell, awk and jq blocks                            |
+| [[file:magit-nav-exercise.txt][magit-nav-exercise.txt]]     | Navigation  | Magit: status, staging lines, commit, log, blame, stash                            |
+| [[file:magit-golf.txt][magit-golf.txt]]             | Golf        | Fast git with Magit                                                                |
+| [[file:window-golf.txt][window-golf.txt]]            | Golf        | Window layouts: hydra-window, ace-window, zygospore                                |
 
 A suggested order: Info first (it teaches you to read the Emacs manuals),
 then Org, Org Babel, Org Babel tangling, Dired navigation, the regexp exercises, and finally
@@ -299,6 +312,55 @@ one level, links between chapters become =file:= links, each chapter
 carries its own footnotes, and the Texinfo-only macros and keywords
 are written as plain Org or removed.  Start at =index.org=.  The same
 licence notes apply as above, without an Invariant Section.
+
+* Courses and books: EIEIO, ERT and CL-Lib
+
+Three libraries that come with Emacs, each with a course and its
+manual in Org:
+
+| Library                                   | Course           | Book         |
+|-------------------------------------------+------------------+--------------|
+| EIEIO, the object system ([[info:eieio#Top][info]])           | [[file:eieio-exercise/][eieio-exercise/]]  | [[file:eieio-book/][eieio-book/]]  |
+| ERT, the regression testing tool ([[info:ert#Top][info]])   | [[file:ert-exercise/][ert-exercise/]]    | [[file:ert-book/][ert-book/]]    |
+| CL-Lib, the Common Lisp extensions ([[info:cl#Top][info]]) | [[file:cl-lib-exercise/][cl-lib-exercise/]] | [[file:cl-lib-book/][cl-lib-book/]] |
+
+The courses work like [[*An interactive Emacs Lisp Intro]] (EIEIO: 8
+chapters, 27 exercises; ERT: 8 and 25; CL-Lib: 9 and 30): start at a
+course's =index.org=; each chapter explains a topic in its own words,
+links to the book's sections, has example blocks to run, and ends with
+exercises that check your code (=PASS= or what is wrong) and a folded
+=Answers= heading.  Passed exercises are remembered in the course's
+=.progress.eld=, which git ignores; =M-x course-forget-progress= clears
+it.
+
+The checks are ERT tests (=checks/NN.el= in each course), run by
+=course-lib/course.el=.  They are made with =make-ert-test= but never
+registered, so =M-x ert= lists only your own tests.  In the ERT course
+the checks test /your tests/: each runs your test against a correct
+function and against buggy versions of it, and passes only if your
+test passes on the first and fails on every bug.
+
+The books are the whole manuals, converted from their Texinfo source
+like the Elisp manual: one file per chapter, a =:def:= heading for each
+definition (ERT's manual has none), every section linked to Info.
+CL-Lib's definitions go a level deeper than imenu looks by default, so
+its folder has a =.dir-locals.el= that sets =org-imenu-depth= to 3.
+The manuals are under the GNU Free Documentation License with no
+Invariant Sections; each =index.org= carries the notices and a History
+entry.  The folders are generated; see [[*Rebuilding the book editions]].
+
+* Org cheatsheet
+
+[[file:org-cheatsheet.org][org-cheatsheet.org]]
+
+Every Org key, the command it runs and what it does, grouped by task.
+Open it normally.  The table at the top lists the keys for moving around
+the sheet, and =Contents= links to every section (=C-c C-o= to follow a
+link, =C-c &= to come back).
+
+A few rows come from =~/.emacs.d/config.org=: =C-c h= (the Org hydra),
+=M-g j= and the consult keys.  The last section lists the keys where Org
+and that config clash.
 
 * Live regexp exercises
 
@@ -536,6 +598,18 @@ into =build/org-manual-book/= with the licence text:
 : emacs --batch -Q -l build/build-org-manual-book.el
 : python3 build/build-org-manual-book.py
 
+** EIEIO, ERT and CL-Lib
+
+[[file:build/eieio-book/][build/eieio-book/]], [[file:build/ert-book/][build/ert-book/]], [[file:build/cl-lib-book/][build/cl-lib-book/]]
+
+The three small manuals share one converter,
+[[file:build/misc-manual-book.el][build/misc-manual-book.el]] (and [[file:build/misc_manual_book.py][misc_manual_book.py]]), with a table
+entry for each; =build-eieio-book=, =build-ert-book= and
+=build-cl-lib-book= (=.el= and =.py=) are thin wrappers:
+
+: emacs --batch -Q -l build/build-eieio-book.el
+: python3 build/build-eieio-book.py
+
 * Checking the exercises after a change
 
 =build/verify/= holds scripts that solve every exercise automatically
@@ -556,6 +630,7 @@ and exit non-zero on failure.
 | Book build                     | the converter rebuilds the committed =elisp-intro-book/= byte for byte                                                                                                                                                                   |
 | Elisp manual build             | the converter rebuilds the committed =elisp-manual-book/= byte for byte                                                                                                                                                                  |
 | Org manual build               | the splitter rebuilds the committed =org-manual-book/= byte for byte                                                                                                                                                                     |
+| EIEIO, ERT, CL-Lib builds      | the converter rebuilds the committed =eieio-book/=, =ert-book/= and =cl-lib-book/= byte for byte                                                                                                                                         |
 | Info lessons                   | menus, =n=/=u=/=]=, references, search, index, and that every cross reference resolves                                                                                                                                                   |
 | Org clues                      | tag, TODO and property searches, blocks, table moves, links, footnote, imenu                                                                                                                                                             |
 | Babel lessons                  | every code word, =:var=, noweb expansion, =#+CALL=, the final answer                                                                                                                                                                     |
@@ -564,6 +639,8 @@ and exit non-zero on failure.
 | Emacs Lisp Intro, book edition | every node of the source became a file or heading, every link resolves, every emacs-lisp block reads, no Texinfo is left, all exercises fail as given and pass with their answers, the licence notices are there                         |
 | Elisp manual, book edition     | a file per chapter, every node a file or heading linked to Info, every definition there with a unique CUSTOM_ID, every link resolves, org-lint is clean, every emacs-lisp block reads, no Texinfo is left, the licence notices are there |
 | Org manual, book edition       | a file per chapter, every heading there in order, every link resolves, org-lint is clean (footnotes too), no Texinfo-only markup is left, the licence notices are there                                                                  |
+| EIEIO, ERT, CL-Lib books       | as for the Elisp manual, and imenu reaches every definition                                                                                                                                                                              |
+| EIEIO, ERT, CL-Lib courses     | each chapter: every example block runs, error-* blocks signal, every exercise fails as given and passes with its answer; every link resolves (into the books, and info: links), org-lint is clean; progress is saved                     |
 | Dired lessons                  | every code word, =find-name-dired=, =F=, the answer and the sandbox safety check                                                                                                                                                         |
 | Regexp solutions               | every solution gives the expected text or count                                                                                                                                                                                          |
 | Text golf                      | every solution reaches the target, and its key count equals the par                                                                                                                                                                      |
@@ -625,7 +702,8 @@ terminal test, which needs Linux or macOS).  Each script also runs on
 its own: =verify_golf.py=, =verify_dired_golf.py= and =verify_regexp.py=
 take hole or exercise numbers, for example =verify_golf.py 05 18=;
 =run_elisp.py= takes the name of a check (=info=, =org=, =babel=,
-=tangle=, =elisp-intro=, =elisp-intro-book=, =elisp-manual-book=, =org-manual-book=, =dired-nav=, =config-golf=, =window-golf=, =org-workflow=, =magit-nav= or
+=tangle=, =elisp-intro=, =elisp-intro-book=, =elisp-manual-book=, =org-manual-book=,
+=eieio-book=, =ert-book=, =cl-lib-book=, =eieio-course=, =ert-course=, =cl-lib-course=, =dired-nav=, =config-golf=, =window-golf=, =org-workflow=, =magit-nav= or
 =magit-golf=); and =pty_harness.py= takes =golf=, =dired-golf=,
 =config-golf=, =window-golf=, =magit-nav= or =magit-golf=.
 

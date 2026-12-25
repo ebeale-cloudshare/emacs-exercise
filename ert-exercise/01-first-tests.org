@@ -1,0 +1,204 @@
+#+TITLE: 1. First Tests
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/01-introduction.org][Introduction]], [[file:../ert-book/03-how-to-write-tests.org::#the-should-macro][The should Macro]] (=C-c C-o= on a link opens it).
+In Info: [[info:ert#Introduction][Introduction]].
+
+A /test/ is a small piece of code that runs your code and complains
+when the result is not what you expected.  ERT is the test tool built
+into Emacs: =ert-deftest= defines a test, =should= states what must be
+true, and ERT runs tests and reports what passed.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 1.1 Defining a test
+Book: [[file:../ert-book/03-how-to-write-tests.org][How to Write Tests]]
+
+=ert-deftest= looks like =defun=: a name, an empty argument list, a
+docstring if you like, and a body.  Inside the body, =should= takes an
+expression that must give non-=nil=.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(defun ex1-add-tax (price)
+  "Return PRICE plus 10 percent, in whole cents."
+  (/ (* price 110) 100))
+
+(ert-deftest ex1-add-tax-test ()
+  "Ten percent is added."
+  (should (= (ex1-add-tax 200) 220)))
+#+end_src
+
+Defining a test does not run it.  Tests have their own namespace: there
+is no function =ex1-add-tax-test=, so a test may even have the same
+name as a function, though a =-test= ending keeps things clear.
+
+* 1.2 Running one test
+Book: [[file:../ert-book/05-extending-ert.org::#low-level-functions-for-working-with-tests][Low-Level Functions for Working with Tests]]
+
+From Lisp, =ert-get-test= finds a test by name, =ert-run-test= runs it
+and returns a /result/ object, and =ert-test-passed-p= asks whether
+that result is a pass.
+
+#+begin_src emacs-lisp
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex1-add-tax-test)))
+#+end_src
+
+=ert-run-tests-batch= runs every test that a /selector/ picks and
+prints a report to =*Messages*= (=C-h e=).  A string is a regexp
+matched against test names.
+
+#+begin_src emacs-lisp
+(let ((stats (ert-run-tests-batch "^ex1-add-tax")))
+  (list (ert-stats-completed-expected stats)
+        (ert-stats-completed-unexpected stats)))
+#+end_src
+
+The value says: one test did what was expected, none did not.
+
+* 1.3 Reading a failure
+Book: [[file:../ert-book/04-how-to-debug-tests.org::#understanding-explanations][Understanding Explanations]]
+
+Here is a test with a wrong expectation.  Running it does not signal
+an error: the failure is recorded in the result.
+
+#+begin_src emacs-lisp
+(ert-deftest ex1-wrong-test ()
+  (should (= (ex1-add-tax 200) 210)))
+
+(ert-test-result-with-condition-condition
+ (ert-run-test (ert-get-test 'ex1-wrong-test)))
+#+end_src
+
+Read the value from the inside out.  =(should (= (ex1-add-tax 200)
+210))= is what you wrote; =:form (= 220 210)= is that call with its
+arguments evaluated; =:value nil= is what it returned.  So the function
+gave 220 and the test wanted 210: here the test is wrong.
+
+* 1.4 M-x ert
+Book: [[file:../ert-book/02-how-to-run-tests.org::#running-tests-interactively][Running Tests Interactively]]
+
+The everyday way to run tests is =M-x ert=.  It asks for a selector
+(=t= means all tests) and shows a results buffer.
+
+#+NAME: manual-ert
+#+begin_src emacs-lisp
+(ert "^ex1-")
+#+end_src
+
+At the top are the counts, then one letter per test (=.= passed, =F=
+failed), then the failures.  Move to a test's name: =.= jumps to its
+definition, =r= runs it again, =l= lists the =should= forms it ran,
+and =q= leaves.
+
+The checks of this course are ERT tests too, in =checks/NN.el=.  They
+are built with =make-ert-test= and never registered by name, so
+=M-x ert= shows only the tests you and the examples define.  See
+=course-deftest= in [[file:../course-lib/course.el][course-lib/course.el]].
+
+* Summary
+- =(ert-deftest NAME () BODY...)= defines a test.
+- =(should FORM)= fails the test when =FORM= gives =nil=.
+- =M-x ert= runs tests and shows the results; from Lisp, =ert-run-test=
+  or =ert-run-tests-batch=.
+- A failure shows the form, its evaluated arguments and its value.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 1.1: Test a doubling function
+Here is a function.  Write a test named =ex1-double-test= for it.
+
+#+begin_src emacs-lisp
+(defun ex1-double (n)
+  (* 2 n))
+#+end_src
+
+The check runs your test against this function, where it must pass, and
+against broken versions of =ex1-double=, where it must fail.  Choose
+your numbers with care: some broken versions are right for some inputs.
+
+#+NAME: ex-1.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "1.1")
+#+end_src
+
+** Exercise 1.2: A function and its test
+Define =(ex1-shout STRING)=, which returns =STRING= in capitals with a
+=!= added: ="hi"= gives ="HI!"=.  Then, in the same block, write a test
+=ex1-shout-test= that would notice if either of the two steps were
+missing.  =equal= compares strings.
+
+#+NAME: ex-1.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "1.2")
+#+end_src
+
+** Exercise 1.3: Mend a wrong test
+The function below is right, but this test of it is not: the expected
+number is wrong.
+
+#+begin_src emacs-lisp
+(defun ex1-sum (list)
+  "Return the sum of the numbers in LIST."
+  (apply #'+ list))
+#+end_src
+
+#+begin_example
+(ert-deftest ex1-sum-test ()
+  (should (= (ex1-sum '(1 2 3)) 5)))
+#+end_example
+
+Copy the test into the block and correct it.
+
+#+NAME: ex-1.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "1.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-1.1
+#+begin_src emacs-lisp
+(ert-deftest ex1-double-test ()
+  (should (= (ex1-double 5) 10))
+  (should (= (ex1-double 7) 14)))
+#+end_src
+
+#+NAME: answer-1.2
+#+begin_src emacs-lisp
+(defun ex1-shout (string)
+  (concat (upcase string) "!"))
+
+(ert-deftest ex1-shout-test ()
+  (should (equal (ex1-shout "hi") "HI!")))
+#+end_src
+
+#+NAME: answer-1.3
+#+begin_src emacs-lisp
+(ert-deftest ex1-sum-test ()
+  (should (= (ex1-sum '(1 2 3)) 6)))
+#+end_src

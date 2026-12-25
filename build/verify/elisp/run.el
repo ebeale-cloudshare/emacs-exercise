@@ -93,6 +93,12 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
      ,(lambda (_) (verify-book-build "elisp-manual-book")))
     ("org-manual-build" "the splitter rebuilds the committed org-manual-book/"
      ,(lambda (_) (verify-book-build "org-manual-book")))
+    ("eieio-build" "the converter rebuilds the committed eieio-book/"
+     ,(lambda (_) (verify-book-build "eieio-book")))
+    ("ert-build" "the converter rebuilds the committed ert-book/"
+     ,(lambda (_) (verify-book-build "ert-book")))
+    ("cl-lib-build" "the converter rebuilds the committed cl-lib-book/"
+     ,(lambda (_) (verify-book-build "cl-lib-book")))
     ("info" "Info navigation lessons" ,(lambda (_) (verify-nav "info")))
     ("org" "Org navigation clues" ,(lambda (_) (verify-nav "org")))
     ("babel" "Org Babel lessons" ,(lambda (_) (verify-nav "babel")))
@@ -101,6 +107,12 @@ Runs build/build-info.el in its own batch Emacs, the way you would."
     ("elisp-intro-book" "Org edition of the Emacs Lisp Intro" ,(lambda (_) (verify-nav "elisp-intro-book")))
     ("elisp-manual-book" "Org edition of the Emacs Lisp Reference Manual" ,(lambda (_) (verify-nav "elisp-manual-book")))
     ("org-manual-book" "the Org Manual in chapters" ,(lambda (_) (verify-nav "org-manual-book")))
+    ("eieio-book" "Org edition of the EIEIO manual" ,(lambda (_) (verify-nav "eieio-book")))
+    ("ert-book" "Org edition of the ERT manual" ,(lambda (_) (verify-nav "ert-book")))
+    ("cl-lib-book" "Org edition of the CL-Lib manual" ,(lambda (_) (verify-nav "cl-lib-book")))
+    ("eieio-course" "Hands-on EIEIO course" ,(lambda (_) (verify-nav "eieio-course")))
+    ("ert-course" "Hands-on ERT course" ,(lambda (_) (verify-nav "ert-course")))
+    ("cl-lib-course" "Hands-on CL-Lib course" ,(lambda (_) (verify-nav "cl-lib-course")))
     ("dired-nav" "Dired navigation lessons" ,(lambda (_) (verify-nav "dired-nav")))
     ("config-golf" "config golf holes, with your config" ,(lambda (_) (verify-nav "config-golf")))
     ("window-golf" "window golf holes, with your config" ,(lambda (_) (verify-nav "window-golf")))

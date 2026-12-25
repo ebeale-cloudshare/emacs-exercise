@@ -1,0 +1,184 @@
+#+TITLE: 7. Introspection
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/08-predicates.org][Predicates and Utilities]], [[file:../eieio-book/11-introspection.org][Introspection]].
+In Info: [[info:eieio#Predicates][Predicates]], [[info:eieio#Introspection][Introspection]].
+
+A program can ask objects and classes about themselves: which slots
+exist, which have values, and how classes are related.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 7.1 Bound and existing slots
+Book: [[file:../eieio-book/08-predicates.org::#def-function-slot-exists-p][slot-exists-p]], [[file:../eieio-book/08-predicates.org::#def-function-slot-boundp][slot-boundp]], [[file:../eieio-book/05-accessing-slots.org::#def-function-slot-makeunbound][slot-makeunbound]]
+
+A slot can exist and still have no value.  =slot-makeunbound= takes
+a value away (which is not the same as setting it to =nil=).
+
+#+begin_src emacs-lisp
+(require 'eieio)
+(require 'cl-lib)
+
+(defclass ex7-pet ()
+  ((name :initarg :name)
+   (toy :initform "ball")))
+
+(let ((p (ex7-pet)))
+  (list (slot-exists-p p 'name) (slot-exists-p p 'wings)
+        (slot-boundp p 'name) (slot-boundp p 'toy)
+        (progn (slot-makeunbound p 'toy) (slot-boundp p 'toy))))
+#+end_src
+
+#+NAME: error-no-such-slot
+#+begin_src emacs-lisp
+(slot-value (ex7-pet) 'wings)
+#+end_src
+
+* 7.2 Listing slots
+Book: [[file:../eieio-book/11-introspection.org::#def-function-eieio-class-slots][eieio-class-slots]]
+
+=eieio-class-slots= returns a list of /slot descriptors/ for the
+per-object slots; =eieio-slot-descriptor-name= gets each one's name.
+
+#+begin_src emacs-lisp
+(mapcar #'eieio-slot-descriptor-name (eieio-class-slots 'ex7-pet))
+#+end_src
+
+* 7.3 Classes and their relatives
+Book: [[file:../eieio-book/08-predicates.org::#def-function-eieio-object-class][eieio-object-class]], [[file:../eieio-book/08-predicates.org::#def-function-eieio-class-parents][eieio-class-parents]], [[file:../eieio-book/08-predicates.org::#def-function-eieio-class-children][eieio-class-children]]
+
+=eieio-object-class= and =class-of= give an object's class as a
+symbol.  =eieio-class-children= returns symbols too, but
+=eieio-class-parents= returns class records; =eieio-class-name= turns
+a record into its symbol.
+
+#+begin_src emacs-lisp
+(defclass ex7-parrot (ex7-pet) ())
+
+(list (eieio-object-class (ex7-parrot))
+      (class-of (ex7-parrot))
+      (mapcar #'eieio-class-name (eieio-class-parents 'ex7-parrot))
+      (eieio-class-children 'ex7-pet))
+#+end_src
+
+* 7.4 =with-slots=
+Book: [[file:../eieio-book/05-accessing-slots.org::#def-function-with-slots][with-slots]]
+
+=with-slots= lets the body use slots as if they were variables.
+=setq= on such a name writes the slot.  An entry =(VAR SLOT)= picks a
+different variable name.
+
+#+begin_src emacs-lisp
+(let ((p (ex7-parrot :name "Polly")))
+  (with-slots (name (thing toy)) p
+    (setq thing (concat name "'s mirror")))
+  (oref p toy))
+#+end_src
+
+* Summary
+- =slot-exists-p= and =slot-boundp= are different questions.
+- =eieio-class-slots= with =eieio-slot-descriptor-name= lists slots.
+- =eieio-object-class=, =eieio-class-parents= and
+  =eieio-class-children= describe the family.
+- =with-slots= treats slots as variables.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 7.1: An object as an alist
+Define =(ex7-to-alist OBJ)=, which returns a list of =(SLOT . VALUE)=
+pairs for all of =OBJ='s slots, in the class's order.  A slot with no
+value gets the value =:unbound=.  It must work for any class.
+
+#+NAME: ex-7.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "7.1")
+#+end_src
+
+** Exercise 7.2: Forgetting a slot
+Define =(ex7-clear OBJ SLOT)=: if =OBJ= has a slot =SLOT=, remove its
+value and return =t=; otherwise return =nil= without an error.
+
+#+NAME: ex-7.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "7.2")
+#+end_src
+
+** Exercise 7.3: Parent names
+Define =(ex7-parent-names CLASS)=, which returns the names (symbols)
+of the direct parents of =CLASS=.
+
+#+NAME: ex-7.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "7.3")
+#+end_src
+
+** Exercise 7.4: Swapping with =with-slots=
+Define =(ex7-swap OBJ)=, which exchanges the values of =OBJ='s slots
+=left= and =right=.  Try it with =with-slots=.
+
+#+NAME: ex-7.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "7.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-7.1
+#+begin_src emacs-lisp
+(defun ex7-to-alist (obj)
+  (mapcar (lambda (d)
+            (let ((s (eieio-slot-descriptor-name d)))
+              (cons s (if (slot-boundp obj s)
+                          (slot-value obj s)
+                        :unbound))))
+          (eieio-class-slots (eieio-object-class obj))))
+#+end_src
+
+#+NAME: answer-7.2
+#+begin_src emacs-lisp
+(defun ex7-clear (obj slot)
+  (when (slot-exists-p obj slot)
+    (slot-makeunbound obj slot)
+    t))
+#+end_src
+
+#+NAME: answer-7.3
+#+begin_src emacs-lisp
+(defun ex7-parent-names (class)
+  (mapcar #'eieio-class-name (eieio-class-parents class)))
+#+end_src
+
+#+NAME: answer-7.4
+#+begin_src emacs-lisp
+(defun ex7-swap (obj)
+  (with-slots (left right) obj
+    (cl-psetq left right
+              right left)))
+#+end_src

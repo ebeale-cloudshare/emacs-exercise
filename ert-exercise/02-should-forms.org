@@ -1,0 +1,193 @@
+#+TITLE: 2. The should Forms
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/03-how-to-write-tests.org::#the-should-macro][The should Macro]].
+In Info: [[info:ert#The should Macro][The should Macro]].
+
+=should= has two companions: =should-not=, for things that must be
+false, and =should-error=, for things that must signal an error.  All
+three record what they saw, which is what makes failures readable.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 2.1 should-not
+Book: [[file:../ert-book/03-how-to-write-tests.org::#the-should-macro][The should Macro]]
+
+A predicate has two answers, and a test should ask for both.  A
+function that always returns =t= passes any test made only of =should=.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(defun ex2-blank-p (string)
+  (string-match-p "\\`[ \t\n]*\\'" string))
+
+(ert-deftest ex2-blank-test ()
+  (should (ex2-blank-p "  "))
+  (should-not (ex2-blank-p " a ")))
+
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex2-blank-test)))
+#+end_src
+
+* 2.2 should-error
+Book: [[file:../ert-book/03-how-to-write-tests.org::#the-should-macro][The should Macro]]
+
+=should-error= passes when its form signals.  Without =:type= /any/
+error will do, including one from a typo in your own test, so name the
+kind you expect.  A subtype counts: =wrong-type-argument= is a kind of
+=error=, and =arith-error= is what dividing by zero signals.
+
+#+begin_src emacs-lisp
+(ert-deftest ex2-zero-test ()
+  (should-error (/ 1 0) :type 'arith-error))
+
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex2-zero-test)))
+#+end_src
+
+There is no =should-not-error=: a test whose code signals an error
+fails anyway.
+
+* 2.3 The value of should-error
+Book: [[file:../ert-book/03-how-to-write-tests.org::#the-should-macro][The should Macro]]
+
+=should-error= returns the error it caught, as =(SYMBOL . DATA)=.  You
+can then test the message or the data.  =car= is the error's symbol;
+=error-message-string= gives the text a user would see.
+
+#+begin_src emacs-lisp
+(let ((err (should-error (user-error "No file %s" "notes") :type 'user-error)))
+  (list (car err) (cadr err) (error-message-string err)))
+#+end_src
+
+The =should= forms also work outside a test, as here.  There a failure
+is an ordinary error:
+
+#+NAME: error-should-outside-test
+#+begin_src emacs-lisp
+(should (equal (list 1 2) (list 1 3)))
+#+end_src
+
+* 2.4 What a failed should records
+Book: [[file:../ert-book/04-how-to-debug-tests.org::#understanding-explanations][Understanding Explanations]]
+
+The data of a failure is the =should= form followed by a property
+list: =:form= (the call with evaluated arguments), =:value=, and for
+some predicates =:explanation=.  A failed =should-error= adds
+=:condition= and =:fail-reason=.
+
+#+begin_src emacs-lisp
+(ert-deftest ex2-kind-test ()
+  (should-error (car 5) :type 'arith-error))
+
+(ert-test-result-with-condition-condition
+ (ert-run-test (ert-get-test 'ex2-kind-test)))
+#+end_src
+
+The test failed although =(car 5)= did signal: the =:condition= shows
+it was a =wrong-type-argument=, not an =arith-error=.
+
+* Summary
+- =(should-not FORM)= requires =nil=.
+- =(should-error FORM :type SYMBOL)= requires that kind of error, and
+  returns it.
+- A failure records the form, the evaluated call and the value.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 2.1: Both answers of a predicate
+Write =ex2-even-test= for this predicate, using =should= and
+=should-not=.
+
+#+begin_src emacs-lisp
+(defun ex2-even-p (n)
+  (= 0 (% n 2)))
+#+end_src
+
+The check runs your test against broken predicates, among them one that
+always says yes and one that always says no.
+
+#+NAME: ex-2.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "2.1")
+#+end_src
+
+** Exercise 2.2: The right kind of error
+=ex2-div= divides; dividing by 0 must signal =arith-error=.  Write
+=ex2-div-test=, which checks one ordinary quotient and the error.
+
+#+begin_src emacs-lisp
+(defun ex2-div (a b)
+  (/ a b))
+#+end_src
+
+One broken version signals an error, but the wrong kind.
+
+#+NAME: ex-2.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "2.2")
+#+end_src
+
+** Exercise 2.3: Looking inside the error
+=ex2-withdraw= returns the new balance.  When the amount is too large
+it signals a =user-error= whose message says how much is missing, as in
+="Short by 20"=.  Write =ex2-withdraw-test=: check a successful
+withdrawal, and check both the kind and the message of the error.
+
+#+begin_src emacs-lisp
+(defun ex2-withdraw (balance amount)
+  (if (> amount balance)
+      (user-error "Short by %d" (- amount balance))
+    (- balance amount)))
+#+end_src
+
+#+NAME: ex-2.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "2.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-2.1
+#+begin_src emacs-lisp
+(ert-deftest ex2-even-test ()
+  (should (ex2-even-p 4))
+  (should-not (ex2-even-p 7)))
+#+end_src
+
+#+NAME: answer-2.2
+#+begin_src emacs-lisp
+(ert-deftest ex2-div-test ()
+  (should (= (ex2-div 12 3) 4))
+  (should-error (ex2-div 1 0) :type 'arith-error))
+#+end_src
+
+#+NAME: answer-2.3
+#+begin_src emacs-lisp
+(ert-deftest ex2-withdraw-test ()
+  (should (= (ex2-withdraw 100 30) 70))
+  (let ((err (should-error (ex2-withdraw 50 70) :type 'user-error)))
+    (should (equal (cadr err) "Short by 20"))))
+#+end_src

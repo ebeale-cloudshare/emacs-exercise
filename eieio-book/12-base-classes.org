@@ -1,0 +1,330 @@
+#+TITLE: 12. Base Classes
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Base Classes][Base Classes]].
+
+All defined classes, if created with no specified parent class,
+inherit from a special class called =eieio-default-superclass=.
+See [[file:15-default-superclass.org][Default Superclass]].
+
+Often, it is more convenient to inherit from one of the other base
+classes provided by /EIEIO/, which have useful pre-defined
+properties.  (Since /EIEIO/ supports multiple inheritance, you can
+even inherit from more than one of these classes at once.)
+
+* =eieio-instance-inheritor=
+:PROPERTIES:
+:CUSTOM_ID: eieio-instance-inheritor
+:END:
+
+In Info: [[info:eieio#eieio-instance-inheritor][eieio-instance-inheritor]].
+
+This class is defined in the package =eieio-base=.
+
+Instance inheritance is a mechanism whereby the value of a slot in
+object instance can reference the parent instance.  If the parent's slot
+value is changed, then the child instance is also changed.  If the
+child's slot is set, then the parent's slot is not modified.
+
+** Class: =eieio-instance-inheritor= parent-instance :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-instance-inheritor
+:END:
+
+A class whose instances are enabled with instance inheritance.
+The /parent-instance/ slot indicates the instance which is
+considered the parent of the current instance.  Default is =nil=.
+
+To use this class, inherit from it with your own class.
+To make a new instance that inherits from and existing instance of your
+class, use the =clone= method with additional parameters
+to specify local values.
+
+The =eieio-instance-inheritor= class works by causing cloned
+objects to have all slots unbound.  This class' =slot-unbound=
+method will cause references to unbound slots to be redirected to the
+parent instance.  If the parent slot is also unbound, then
+=slot-unbound= will signal an error named =slot-unbound=.
+
+* =eieio-instance-tracker=
+:PROPERTIES:
+:CUSTOM_ID: eieio-instance-tracker
+:END:
+
+In Info: [[info:eieio#eieio-instance-tracker][eieio-instance-tracker]].
+
+This class is defined in the package =eieio-base=.
+
+Sometimes it is useful to keep a master list of all instances of a given
+class.  The class =eieio-instance-tracker= performs this task.
+
+** Class: =eieio-instance-tracker= tracking-symbol :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-instance-tracker
+:END:
+
+Enable instance tracking for this class.
+The slot /tracking-symbol/ should be initialized in inheritors of
+this class to a symbol created with =defvar=.  This symbol will
+serve as the variable used as a master list of all objects of the given
+class.
+
+** Method on eieio-instance-tracker: =initialize-instance= /obj/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-instance-tracker-initialize-instance
+:END:
+
+This method is defined as an =:after= method.
+It adds new instances to the master list.
+
+** Method on eieio-instance-tracker: =delete-instance= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-instance-tracker-delete-instance
+:END:
+
+Remove /obj/ from the master list of instances of this class.
+This may let the garbage collector nab this instance.
+
+** eieio-instance-tracker-find: =key= /slot/ /list-symbol/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-eieio-instance-tracker-find-key
+:END:
+
+This convenience function lets you find instances.  /key/ is the
+value to search for.  /slot/ is the slot to compare /KEY/
+against.  The function =equal= is used for comparison.
+The parameter /list-symbol/ is the variable symbol which contains the
+list of objects to be searched.
+
+* =eieio-singleton=
+:PROPERTIES:
+:CUSTOM_ID: eieio-singleton
+:END:
+
+In Info: [[info:eieio#eieio-singleton][eieio-singleton]].
+
+This class is defined in the package =eieio-base=.
+
+** Class: =eieio-singleton= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-singleton
+:END:
+
+Inheriting from the singleton class will guarantee that there will
+only ever be one instance of this class.  Multiple calls to
+=make-instance= will always return the same object.
+
+* =eieio-persistent=
+:PROPERTIES:
+:CUSTOM_ID: eieio-persistent
+:END:
+
+In Info: [[info:eieio#eieio-persistent][eieio-persistent]].
+
+This class is defined in the package =eieio-base=.
+
+If you want an object, or set of objects to be persistent, meaning the
+slot values are important to keep saved between sessions, then you will
+want your top level object to inherit from =eieio-persistent=.
+
+To make sure your persistent object can be moved, make sure all file
+names stored to disk are made relative with
+=eieio-persistent-path-relative=.
+
+** Class: =eieio-persistent= file file-header-line :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-persistent
+:END:
+
+Enables persistence for instances of this class.
+Slot /file/ with initarg =:file= is the file name in which this
+object will be saved.
+Class allocated slot /file-header-line/ is used with method
+=object-write= as a header comment.
+
+All objects can write themselves to a file, but persistent objects have
+several additional methods that aid in maintaining them.
+
+** Method on eieio-persistent: =eieio-persistent-save= /obj/ &optional /file/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-persistent-eieio-persistent-save
+:END:
+
+Write the object /obj/ to its file.
+If optional argument /file/ is specified, use that file name
+instead.
+
+** Method on eieio-persistent: =eieio-persistent-path-relative= /obj/ /file/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-persistent-eieio-persistent-path-relative
+:END:
+
+Return a file name derived from /file/ which is relative to the
+stored location of /OBJ/.  This method should be used to convert
+file names so that they are relative to the save file, making any system
+of files movable from one location to another.
+
+** Method on eieio-persistent: =object-write= /obj/ &optional /comment/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-persistent-object-write
+:END:
+
+Like =object-write= for =standard-object=, but will derive
+a header line comment from the class allocated slot if one is not
+provided.
+
+** Function: =eieio-persistent-read= /filename/ &optional /class/ /allow-subclass/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-persistent-read
+:END:
+
+Read a persistent object from /filename/, and return it.
+Signal an error if the object in /FILENAME/ is not a constructor
+for /CLASS/.  Optional /allow-subclass/ says that it is ok for
+=eieio-persistent-read= to load in subclasses of class instead of
+being pedantic.
+
+* =eieio-named=
+:PROPERTIES:
+:CUSTOM_ID: eieio-named
+:END:
+
+In Info: [[info:eieio#eieio-named][eieio-named]].
+
+This class is defined in the package =eieio-base=.
+
+** Class: =eieio-named= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-named
+:END:
+
+Object with a name.
+Name storage already occurs in an object.  This object provides get/set
+access to it.
+
+* =eieio-speedbar=
+:PROPERTIES:
+:CUSTOM_ID: eieio-speedbar
+:END:
+
+In Info: [[info:eieio#eieio-speedbar][eieio-speedbar]].
+
+This class is in package =eieio-speedbar=.
+
+If a series of class instances map to a tree structure, it is possible
+to cause your classes to be displayable in Speedbar.  See [[info:speedbar#Top][Top]].
+Inheriting from these classes will enable a speedbar major display mode
+with a minimum of effort.
+
+** Class: =eieio-speedbar= buttontype buttonface :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-speedbar
+:END:
+
+Enables base speedbar display for a class.
+The slot /buttontype/ is any of the symbols allowed by the
+function =speedbar-make-tag-line= for the /exp-button-type/
+argument See [[info:speedbar#Extending][Extending]].
+The slot /buttonface/ is the face to use for the text of the string
+displayed in speedbar.
+The slots /buttontype/ and /buttonface/ are class allocated
+slots, and do not take up space in your instances.
+
+** Class: =eieio-speedbar-directory-button= buttontype buttonface :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-speedbar-directory-button
+:END:
+
+This class inherits from =eieio-speedbar= and initializes
+/buttontype/ and /buttonface/ to appear as directory level lines.
+
+** Class: =eieio-speedbar-file-button= buttontype buttonface :def:
+:PROPERTIES:
+:CUSTOM_ID: def-class-eieio-speedbar-file-button
+:END:
+
+This class inherits from =eieio-speedbar= and initializes
+/buttontype/ and /buttonface/ to appear as file level lines.
+
+To use these classes, inherit from one of them in you class.  You can
+use multiple inheritance with them safely.  To customize your class for
+speedbar display, override the default values for /buttontype/ and
+/buttonface/ to get the desired effects.
+
+Useful methods to define for your new class include:
+
+** Method on eieio-speedbar: =eieio-speedbar-derive-line-path= /obj/ /depth/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-speedbar-eieio-speedbar-derive-line-path
+:END:
+
+Return a string representing a directory associated with an instance
+of /obj/.  /depth/ can be used to index how many levels of
+indentation have been opened by the user where /obj/ is shown.
+
+** Method on eieio-speedbar: =eieio-speedbar-description= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-speedbar-eieio-speedbar-description
+:END:
+
+Return a string description of /OBJ/.
+This is shown in the minibuffer or tooltip when the mouse hovers over
+this instance in speedbar.
+
+** Method on eieio-speedbar: =eieio-speedbar-child-description= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-speedbar-eieio-speedbar-child-description
+:END:
+
+Return a string representing a description of a child node of /obj/
+when that child is not an object.  It is often useful to just use
+item info helper functions such as =speedbar-item-info-file-helper=.
+
+** Method on eieio-speedbar: =eieio-speedbar-object-buttonname= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-speedbar-eieio-speedbar-object-buttonname
+:END:
+
+Return a string which is the text displayed in speedbar for /obj/.
+
+** Method on eieio-speedbar: =eieio-speedbar-object-children= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-speedbar-eieio-speedbar-object-children
+:END:
+
+Return a list of children of /obj/.
+
+** Method on eieio-speedbar: =eieio-speedbar-child-make-tag-lines= /obj/ /depth/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-method-on-eieio-speedbar-eieio-speedbar-child-make-tag-lines
+:END:
+
+This method inserts a list of speedbar tag lines for /obj/ to
+represent its children.  Implement this method for your class
+if your children are not objects themselves.  You still need to
+implement =eieio-speedbar-object-children=.
+
+In this method, use techniques specified in the Speedbar manual.
+See [[info:speedbar#Extending][Extending]].
+
+Some other functions you will need to learn to use are:
+
+** eieio-speedbar-create: =make-map= /key-map/ /menu/ /name/ /toplevelfn/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-eieio-speedbar-create-make-map
+:END:
+
+Register your object display mode with speedbar.
+/make-map/ is a function which initialized you keymap.
+/key-map/ is a symbol you keymap is installed into.
+/menu/ is an easy menu vector representing menu items specific to your
+object display.
+/name/ is a short string to use as a name identifying you mode.
+/toplevelfn/ is a function called which must return a list of
+objects representing those in the instance system you wish to browse in
+speedbar.
+
+Read the Extending chapter in the speedbar manual for more information
+on how speedbar modes work
+See [[info:speedbar#Extending][Extending]].

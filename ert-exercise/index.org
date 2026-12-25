@@ -1,0 +1,54 @@
+#+TITLE: ERT, Hands On
+#+STARTUP: showall
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* How this works
+
+A hands-on companion to /ERT/, the testing tool of Emacs Lisp.  Its
+manual comes with Emacs ([[info:ert#Top][open it in Info]]), and this project has it
+as an Org book: [[file:../ert-book/index.org][ert-book]].  Each chapter here is an Org file that
+explains one topic briefly, in its own words, and links to the
+manual's sections for the full story.
+
+In every chapter:
+- *Example blocks* are there to run.  =C-c C-c= in a block runs it and
+  shows its value under it.  Blocks named =error-...= show an error on
+  purpose, and blocks named =manual-...= open something to try by hand.
+- *Exercises* are at the end.  Write your code in the block named
+  =ex-N.M=, run it, then run the check block under it.  The check says
+  =PASS=, or what is still wrong.
+- *Answers* are at the very end of each file, under a heading you can
+  leave folded.
+
+Mostly you write /tests/, and the checks test your tests: each runs
+your test against a correct function and against broken ones.
+[[file:03-tests-that-catch-bugs.org][Chapter 3]] explains this.
+
+The checks are ERT tests themselves: see =checks/NN.el= in this folder.
+Org asks "Evaluate this code block?" each time you run a block.  To
+stop it asking in one buffer:
+
+: M-: (setq-local org-confirm-babel-evaluate nil) RET
+
+The files change as you work (results appear under blocks, your code
+fills the exercises); =git checkout ert-exercise= puts them back.
+
+* Chapters
+1. [[file:01-first-tests.org][First Tests]]: =ert-deftest=, =should=, running a test
+2. [[file:02-should-forms.org][The should Forms]]: =should-not=, =should-error=, what a failure records
+3. [[file:03-tests-that-catch-bugs.org][Tests That Catch Bugs]]: edge cases, mutants, one behaviour per test
+4. [[file:04-selectors-and-tags.org][Selectors and Tags]]: choosing which tests run
+5. [[file:05-expected-failures-and-skipping.org][Expected Failures and Skipping]]: =:expected-result=, =skip-unless=
+6. [[file:06-test-environment.org][The Test's Environment]]: temp buffers and files, stubs, fixtures
+7. [[file:07-explanations-and-debugging.org][Explanations and Debugging]]: explainers, =ert-info=, the results buffer
+8. [[file:08-batch-and-test-files.org][Batch Runs and Test Files]]: test files, exit status, erts files
+
+* Progress
+Run this block to see which exercises you have passed.  Passing checks
+are remembered in =.progress.eld= in this folder (git ignores it).
+
+#+begin_src emacs-lisp
+(course-progress "ert")
+#+end_src
+
+=M-x course-forget-progress= starts again.

@@ -1,0 +1,422 @@
+#+TITLE: Appendix D: Obsolete Features
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Obsolete Features][Obsolete Features]].
+
+This section describes some features of the package that are obsolete
+and should not be used in new code.  They are either only provided by
+the old =cl.el= entry point, not by the newer =cl-lib.el=;
+or where versions with a =cl-= prefix do exist they do not behave
+in exactly the same way.
+
+* Obsolete Lexical Binding
+:PROPERTIES:
+:CUSTOM_ID: obsolete-lexical-binding
+:END:
+
+In Info: [[info:cl#Obsolete Lexical Binding][Obsolete Lexical Binding]].
+
+The following macros are extensions to Common Lisp, where all bindings
+are lexical unless declared otherwise.  These features are likewise
+obsolete since the introduction of true lexical binding in Emacs 24.1.
+
+** Macro: =lexical-let= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-lexical-let
+:END:
+
+This form is exactly like =let= except that the bindings it
+establishes are purely lexical.
+
+Lexical bindings are similar to local variables in a language like C:
+Only the code physically within the body of the =lexical-let=
+(after macro expansion) may refer to the bound variables.
+
+#+begin_example
+(setq a 5)
+(defun foo (b) (+ a b))
+(let ((a 2)) (foo a))
+     ⇒ 4
+(lexical-let ((a 2)) (foo a))
+     ⇒ 7
+#+end_example
+
+In this example, a regular =let= binding of =a= actually
+makes a temporary change to the global variable =a=, so =foo=
+is able to see the binding of =a= to 2.  But =lexical-let=
+actually creates a distinct local variable =a= for use within its
+body, without any effect on the global variable of the same name.
+
+The most important use of lexical bindings is to create /closures/.
+A closure is a function object that refers to an outside lexical
+variable (see [[info:elisp#Closures][Closures]]).
+For example:
+
+#+begin_example
+(defun make-adder (n)
+  (lexical-let ((n n))
+    (lambda (m) (+ n m))))
+(setq add17 (make-adder 17))
+(funcall add17 4)
+     ⇒ 21
+#+end_example
+
+The call =(make-adder 17)= returns a function object which adds
+17 to its argument.  If =let= had been used instead of
+=lexical-let=, the function object would have referred to the
+global =n=, which would have been bound to 17 only during the
+call to =make-adder= itself.
+
+#+begin_example
+(defun make-counter ()
+  (lexical-let ((n 0))
+    (cl-function (lambda (&optional (m 1)) (cl-incf n m)))))
+(setq count-1 (make-counter))
+(funcall count-1 3)
+     ⇒ 3
+(funcall count-1 14)
+     ⇒ 17
+(setq count-2 (make-counter))
+(funcall count-2 5)
+     ⇒ 5
+(funcall count-1 2)
+     ⇒ 19
+(funcall count-2)
+     ⇒ 6
+#+end_example
+
+Here we see that each call to =make-counter= creates a distinct
+local variable =n=, which serves as a private counter for the
+function object that is returned.
+
+Closed-over lexical variables persist until the last reference to
+them goes away, just like all other Lisp objects.  For example,
+=count-2= refers to a function object which refers to an
+instance of the variable =n=; this is the only reference
+to that variable, so after =(setq count-2 nil)= the garbage
+collector would be able to delete this instance of =n=.
+Of course, if a =lexical-let= does not actually create any
+closures, then the lexical variables are free as soon as the
+=lexical-let= returns.
+
+Many closures are used only during the extent of the bindings they
+refer to; these are known as “downward funargs” in Lisp parlance.
+When a closure is used in this way, regular Emacs Lisp dynamic
+bindings suffice and will be more efficient than =lexical-let=
+closures:
+
+#+begin_example
+(defun add-to-list (x list)
+  (mapcar (lambda (y) (+ x y))) list)
+(add-to-list 7 '(1 2 5))
+     ⇒ (8 9 12)
+#+end_example
+
+Since this lambda is only used while =x= is still bound,
+it is not necessary to make a true closure out of it.
+
+You can use =defun= or =flet= inside a =lexical-let=
+to create a named closure.  If several closures are created in the
+body of a single =lexical-let=, they all close over the same
+instance of the lexical variable.
+
+** Macro: =lexical-let*= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-lexical-let_2a
+:END:
+
+This form is just like =lexical-let=, except that the bindings
+are made sequentially in the manner of =let*=.
+
+* Obsolete Macros
+:PROPERTIES:
+:CUSTOM_ID: obsolete-macros
+:END:
+
+In Info: [[info:cl#Obsolete Macros][Obsolete Macros]].
+
+The following macros are obsolete, and are replaced by versions with
+a =cl-= prefix that do not behave in exactly the same way.
+Consequently, the =cl.el= versions are not simply aliases to the
+=cl-lib.el= versions.
+
+** Macro: =flet= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-flet
+:END:
+
+This macro is replaced by =cl-flet= (see [[file:05-control-structure.org::#function-bindings][Function Bindings]]),
+which behaves the same way as Common Lisp's =flet=.
+This =flet= takes the same arguments as =cl-flet=, but does
+not behave in precisely the same way.
+
+While =flet= in Common Lisp establishes a lexical function
+binding, this =flet= makes a dynamic binding (it dates from a
+time before Emacs had lexical binding).  The result is
+that =flet= affects indirect calls to a function as well as calls
+directly inside the =flet= form itself.
+
+This will even work on Emacs primitives, although note that some calls
+to primitive functions internal to Emacs are made without going
+through the symbol's function cell, and so will not be affected by
+=flet=.  For example,
+
+#+begin_src emacs-lisp
+(flet ((message (&rest args) (push args saved-msgs)))
+  (do-something))
+#+end_src
+
+This code attempts to replace the built-in function =message=
+with a function that simply saves the messages in a list rather
+than displaying them.  The original definition of =message=
+will be restored after =do-something= exits.  This code will
+work fine on messages generated by other Lisp code, but messages
+generated directly inside Emacs will not be caught since they make
+direct C-language calls to the message routines rather than going
+through the Lisp =message= function.
+
+For those cases where the dynamic scoping of =flet= is desired,
+=cl-flet= is clearly not a substitute.  The most direct replacement would
+be instead to use =cl-letf= to temporarily rebind =(symbol-function
+'FUN)=.  But in most cases, a better substitute is to use advice, such
+as:
+
+#+begin_example
+(defvar my-fun-advice-enable nil)
+(add-advice 'FUN :around
+            (lambda (orig &rest args)
+              (if my-fun-advice-enable (do-something)
+                (apply orig args))))
+#+end_example
+
+so that you can then replace the =flet= with a simple dynamically scoped
+binding of =my-fun-advice-enable=.
+
+Note that many primitives (e.g., =+=) have special byte-compile handling.
+Attempts to redefine such functions using =flet=, =cl-letf=, or
+advice will fail when byte-compiled.
+
+** Macro: =labels= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-labels
+:END:
+
+This macro is replaced by =cl-labels= (see [[file:05-control-structure.org::#function-bindings][Function Bindings]]),
+which behaves the same way as Common Lisp's =labels=.
+This =labels= takes the same arguments as =cl-labels=, but
+does not behave in precisely the same way.
+
+This version of =labels= uses the obsolete =lexical-let=
+form (see [[#obsolete-lexical-binding][Obsolete Lexical Binding]]), rather than the true
+lexical binding that =cl-labels= uses.
+
+* Obsolete Ways to Customize Setf
+:PROPERTIES:
+:CUSTOM_ID: obsolete-setf-customization
+:END:
+
+In Info: [[info:cl#Obsolete Setf Customization][Obsolete Setf Customization]].
+
+Common Lisp defines three macros, =define-modify-macro=,
+=defsetf=, and =define-setf-method=, that allow the
+user to extend generalized variables in various ways.
+In Emacs, these are obsolete, replaced by various features of
+=gv.el= in Emacs 24.3.
+See [[info:elisp#Adding Generalized Variables][Adding Generalized Variables]].
+
+** Macro: =define-modify-macro= /name/ /arglist/ /function/ [doc-string] :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-define-modify-macro
+:END:
+
+This macro defines a “read-modify-write” macro similar to
+=cl-incf= and =cl-decf=.  You can replace this macro
+with =gv-letplace=.
+
+The macro /name/ is defined to take a /place/ argument
+followed by additional arguments described by /arglist/.  The call
+
+#+begin_example
+(NAME PLACE ARGS…)
+#+end_example
+
+will be expanded to
+
+#+begin_example
+(cl-callf FUNC PLACE ARGS…)
+#+end_example
+
+which in turn is roughly equivalent to
+
+#+begin_example
+(setf PLACE (FUNC PLACE ARGS…))
+#+end_example
+
+For example:
+
+#+begin_src emacs-lisp
+(define-modify-macro incf (&optional (n 1)) +)
+(define-modify-macro concatf (&rest args) concat)
+#+end_src
+
+Note that =&key= is not allowed in /arglist/, but
+=&rest= is sufficient to pass keywords on to the function.
+
+Most of the modify macros defined by Common Lisp do not exactly
+follow the pattern of =define-modify-macro=.  For example,
+=push= takes its arguments in the wrong order, and =pop=
+is completely irregular.
+
+The above =incf= example could be written using
+=gv-letplace= as:
+#+begin_src emacs-lisp
+(defmacro incf (place &optional n)
+  (gv-letplace (getter setter) place
+    (cl-once-only ((v (or n 1)))
+      (funcall setter `(+ ,v ,getter)))))
+#+end_src
+
+** Macro: =defsetf= /access-fn/ /update-fn/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-defsetf
+:END:
+
+This is the simpler of two =defsetf= forms, and is
+replaced by =gv-define-simple-setter=.
+
+With /access-fn/ the name of a function that accesses a place,
+this declares /update-fn/ to be the corresponding store function.
+From now on,
+
+#+begin_example
+(setf (ACCESS-FN ARG1 ARG2 ARG3) VALUE)
+#+end_example
+
+will be expanded to
+
+#+begin_example
+(UPDATE-FN ARG1 ARG2 ARG3 VALUE)
+#+end_example
+
+The /update-fn/ is required to be either a true function, or
+a macro that evaluates its arguments in a function-like way.  Also,
+the /update-fn/ is expected to return /value/ as its result.
+Otherwise, the above expansion would not obey the rules for the way
+=setf= is supposed to behave.
+
+As a special (non-Common-Lisp) extension, a third argument of =t=
+to =defsetf= says that the return value of =update-fn= is
+not suitable, so that the above =setf= should be expanded to
+something more like
+
+#+begin_example
+(let ((temp VALUE))
+  (UPDATE-FN ARG1 ARG2 ARG3 temp)
+  temp)
+#+end_example
+
+Some examples are:
+
+#+begin_src emacs-lisp
+(defsetf car setcar)
+(defsetf buffer-name rename-buffer t)
+#+end_src
+
+These translate directly to =gv-define-simple-setter=:
+
+#+begin_src emacs-lisp
+(gv-define-simple-setter car setcar)
+(gv-define-simple-setter buffer-name rename-buffer t)
+#+end_src
+
+** Macro: =defsetf= /access-fn/ /arglist/ (/store-var/) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-defsetf-2
+:END:
+
+This is the second, more complex, form of =defsetf=.
+It can be replaced by =gv-define-setter=.
+
+This form of =defsetf= is rather like =defmacro= except for
+the additional /store-var/ argument.  The /forms/ should
+return a Lisp form that stores the value of /store-var/ into the
+generalized variable formed by a call to /access-fn/ with
+arguments described by /arglist/.  The /forms/ may begin with
+a string which documents the =setf= method (analogous to the doc
+string that appears at the front of a function).
+
+For example, the simple form of =defsetf= is shorthand for
+
+#+begin_example
+(defsetf ACCESS-FN (&rest args) (store)
+  (append '(UPDATE-FN) args (list store)))
+#+end_example
+
+The Lisp form that is returned can access the arguments from
+/arglist/ and /store-var/ in an unrestricted fashion;
+macros like =cl-incf= that invoke this
+setf-method will insert temporary variables as needed to make
+sure the apparent order of evaluation is preserved.
+
+Another standard example:
+
+#+begin_src emacs-lisp
+(defsetf nth (n x) (store)
+  `(setcar (nthcdr ,n ,x) ,store))
+#+end_src
+
+You could write this using =gv-define-setter= as:
+
+#+begin_src emacs-lisp
+(gv-define-setter nth (store n x)
+  `(setcar (nthcdr ,n ,x) ,store))
+#+end_src
+
+** Macro: =define-setf-method= /access-fn/ /arglist/ forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-define-setf-method
+:END:
+
+This is the most general way to create new place forms.  You can
+replace this by =gv-define-setter= or =gv-define-expander=.
+
+When a =setf= to /access-fn/ with arguments described by
+/arglist/ is expanded, the /forms/ are evaluated and must
+return a list of five items:
+
+1. A list of /temporary variables/.
+
+2. A list of /value forms/ corresponding to the temporary variables
+   above.  The temporary variables will be bound to these value forms
+   as the first step of any operation on the generalized variable.
+
+3. A list of exactly one /store variable/ (generally obtained
+   from a call to =gensym=).
+
+4. A Lisp form that stores the contents of the store variable into
+   the generalized variable, assuming the temporaries have been
+   bound as described above.
+
+5. A Lisp form that accesses the contents of the generalized variable,
+   assuming the temporaries have been bound.
+
+This is exactly like the Common Lisp macro of the same name,
+except that the method returns a list of five values rather
+than the five values themselves, since Emacs Lisp does not
+support Common Lisp's notion of multiple return values.
+(Note that the =setf= implementation provided by =gv.el=
+does not use this five item format.  Its use here is only for
+backwards compatibility.)
+
+Once again, the /forms/ may begin with a documentation string.
+
+A setf-method should be maximally conservative with regard to
+temporary variables.  In the setf-methods generated by
+=defsetf=, the second return value is simply the list of
+arguments in the place form, and the first return value is a
+list of a corresponding number of temporary variables generated
+by =cl-gensym=.  Macros like =cl-incf= that
+use this setf-method will optimize away most temporaries that
+turn out to be unnecessary, so there is little reason for the
+setf-method itself to optimize.

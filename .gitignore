@@ -6,6 +6,10 @@ magit-sandbox/
 # be in a private repo, or local only
 /emacs-lisp-linux-system-scripting-and-administration-tutorial/
 
+# Potentially exploitable data here
+/config-tutorials/
+org-cheatsheet.org
+
 # A clone of the worg repo (its own git repo), kept here for reference
 /worg/
 

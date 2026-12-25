@@ -22,7 +22,7 @@ DROP = {'iftex', 'ifhtml', 'ifnotinfo', 'tex', 'html', 'ignore', 'titlepage', 'd
 DROP_LINE = {'setfilename', 'settitle', 'syncodeindex', 'finalout', 'smallbook',
              'afourpaper', 'dircategory', 'documentencoding', 'headings',
              'evenheading', 'oddheading', 'global', 'shortcontents', 'contents',
-             'printindex', 'insertcopying', 'bye', 'need', 'noindent', 'sp',
+             'printindex', 'insertcopying', 'bye', 'need', 'noindent', 'indent', 'sp',
              'page', 'cindex', 'findex', 'vindex', 'kindex', 'group',
              'fonttextsize', 'hyphenation', 'flushright', 'vskip',
              'synindex', 'pindex', 'tindex', 'summarycontents',
@@ -51,8 +51,9 @@ WS = ' \t\n\r\f\v'
 # category is the first argument.
 DEFS = {'defun': 'Function', 'defmac': 'Macro', 'defspec': 'Special Form',
         'defvar': 'Variable', 'defopt': 'User Option', 'deftypefun': 'Function',
-        'deffn': None, 'defvr': None, 'deftp': None, 'deftypefn': None}
-LISP_ARGS = {'defun', 'defmac', 'defspec', 'deffn'}
+        'deffn': None, 'defvr': None, 'deftp': None, 'deftypefn': None,
+        'defmethod': 'Method'}
+LISP_ARGS = {'defun', 'defmac', 'defspec', 'deffn', 'defmethod'}
 BLOCKS = {'smallexample', 'example', 'lisp', 'smalllisp', 'display', 'verbatim', 'flushleft'}
 LISTS = {'itemize', 'enumerate', 'table', 'vtable', 'ftable'}
 
@@ -79,9 +80,22 @@ def read_lines(name):
 
 
 def preprocess(name, flags, out, copying, state):
-    """Append the lines Info would see to OUT (or to COPYING)."""
+    """Append the lines Info would see to OUT (or to COPYING).
+
+    A @macro without parameters, on one line, is expanded where it is
+    used; any other @macro stops the build."""
     for line in read_lines(name):
         s = line.strip(WS)
+        if state.get('macro') is not None:
+            if s == '@end macro':
+                mname, body = state['macro']
+                if len(body) != 1:
+                    die('@macro %s is not one line' % mname)
+                state.setdefault('macros', {})[mname] = body[0]
+                state['macro'] = None
+            else:
+                state['macro'][1].append(line)
+            continue
         m = re.match(r'@([a-zA-Z]+)', s)
         cmd = m.group(1) if m else None
         stack = state['stack']
@@ -119,8 +133,16 @@ def preprocess(name, flags, out, copying, state):
         if cmd == 'copying':
             state['copying'] = True
             continue
+        if cmd == 'macro':
+            m = re.match(r'@macro\s+([a-zA-Z][a-zA-Z0-9-]*)\s*\{\s*\}$', s)
+            if not m:
+                die('unsupported @macro: %s' % s)
+            state['macro'] = [m.group(1), []]
+            continue
         if cmd in DROP_LINE or s == '@end group' or s == '@end flushright':
             continue
+        for mname, body in state.get('macros', {}).items():
+            line = line.replace('@' + mname + '{}', body)
         (copying if state['copying'] else out).append(line)
 
 
@@ -483,6 +505,8 @@ def def_signature(ctx, cmd, rest):
     typ = None
     if cat is None:
         cat, toks = toks[0], toks[1:]
+    if base == 'defmethod':
+        cat, toks = 'Method on ' + toks[0], toks[1:]
     if base in ('deftypefn', 'deftypefun'):
         typ, toks = toks[0], toks[1:]
     if not toks:

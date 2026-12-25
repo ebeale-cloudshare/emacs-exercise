@@ -1,0 +1,1713 @@
+#+TITLE: 5. Control Structure
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Control Structure][Control Structure]].
+
+The features described in the following sections implement
+various advanced control structures, including extensions to the
+standard =setf= facility, and a number of looping and conditional
+constructs.
+
+* Assignment
+:PROPERTIES:
+:CUSTOM_ID: assignment
+:END:
+
+In Info: [[info:cl#Assignment][Assignment]].
+
+The =cl-psetq= form is just like =setq=, except that multiple
+assignments are done in parallel rather than sequentially.
+
+** Macro: =cl-psetq= [symbol form]… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-psetq
+:END:
+
+This special form (actually a macro) is used to assign to several
+variables simultaneously.  Given only one /symbol/ and /form/,
+it has the same effect as =setq=.  Given several /symbol/
+and /form/ pairs, it evaluates all the forms in advance
+and then stores the corresponding variables afterwards.
+
+#+begin_example
+(setq x 2 y 3)
+(setq x (+ x y)  y (* x y))
+x
+     ⇒ 5
+y                     ; y was computed after x was set.
+     ⇒ 15
+(setq x 2 y 3)
+(cl-psetq x (+ x y)  y (* x y))
+x
+     ⇒ 5
+y                     ; y was computed before x was set.
+     ⇒ 6
+#+end_example
+
+The simplest use of =cl-psetq= is =(cl-psetq x y y x)=, which
+exchanges the values of two variables.  (The =cl-rotatef= form
+provides an even more convenient way to swap two variables;
+see [[#modify-macros][Modify Macros]].)
+
+=cl-psetq= always returns =nil=.
+
+* Generalized Variables
+:PROPERTIES:
+:CUSTOM_ID: generalized-variables
+:END:
+
+In Info: [[info:cl#Generalized Variables][Generalized Variables]].
+
+A /generalized variable/ or /place form/ is one of the many
+places in Lisp memory where values can be stored.  The simplest place
+form is a regular Lisp variable.  But the CARs and CDRs of lists,
+elements of arrays, properties of symbols, and many other locations
+are also places where Lisp values are stored.  For basic information,
+see [[info:elisp#Generalized Variables][Generalized Variables]].
+This package provides several additional features related to
+generalized variables.
+
+** Setf Extensions
+:PROPERTIES:
+:CUSTOM_ID: setf-extensions
+:END:
+
+In Info: [[info:cl#Setf Extensions][Setf Extensions]].
+
+Several standard (e.g., =car=) and Emacs-specific
+(e.g., =window-point=) Lisp functions are =setf=-able by default.
+This package defines =setf= handlers for several additional functions:
+
+- Functions from this package:
+  #+begin_example
+  cl-rest        cl-subseq      cl-get         cl-getf
+  cl-caaar…cl-cddddr          cl-first…cl-tenth
+  #+end_example
+
+  Note that for =cl-getf= (as for =nthcdr=), the list argument
+  of the function must itself be a valid /place/ form.
+
+- A macro call, in which case the macro is expanded and =setf=
+  is applied to the resulting form.
+
+The =setf= macro takes care to evaluate all subforms in
+the proper left-to-right order; for example,
+
+#+begin_src emacs-lisp
+(setf (aref vec (cl-incf i)) i)
+#+end_src
+
+looks like it will evaluate =(cl-incf i)= exactly once, before the
+following access to =i=; the =setf= expander will insert
+temporary variables as necessary to ensure that it does in fact work
+this way no matter what setf-method is defined for =aref=.
+(In this case, =aset= would be used and no such steps would
+be necessary since =aset= takes its arguments in a convenient
+order.)
+
+However, if the /place/ form is a macro which explicitly
+evaluates its arguments in an unusual order, this unusual order
+will be preserved.  Adapting an example from Steele, given
+
+#+begin_src emacs-lisp
+(defmacro wrong-order (x y) (list 'aref y x))
+#+end_src
+
+the form =(setf (wrong-order A B) 17)= will
+evaluate /b/ first, then /a/, just as in an actual call
+to =wrong-order=.
+
+** Modify Macros
+:PROPERTIES:
+:CUSTOM_ID: modify-macros
+:END:
+
+In Info: [[info:cl#Modify Macros][Modify Macros]].
+
+This package defines a number of macros that operate on generalized
+variables.  Many are interesting and useful even when the /place/
+is just a variable name.
+
+*** Macro: =cl-psetf= [place form]… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-psetf
+:END:
+
+This macro is to =setf= what =cl-psetq= is to =setq=:
+When several places and forms are involved, the
+assignments take place in parallel rather than sequentially.
+Specifically, all subforms are evaluated from left to right, then
+all the assignments are done (in an undefined order).
+
+*** Macro: =cl-incf= /place/ &optional /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-incf
+:END:
+
+This macro increments the number stored in /place/ by one, or
+by /x/ if specified.  The incremented value is returned.  For
+example, =(cl-incf i)= is equivalent to =(setq i (1+ i))=, and
+=(cl-incf (car x) 2)= is equivalent to =(setcar x (+ (car x) 2))=.
+
+As with =setf=, care is taken to preserve the “apparent” order
+of evaluation.  For example,
+
+#+begin_src emacs-lisp
+(cl-incf (aref vec (cl-incf i)))
+#+end_src
+
+appears to increment =i= once, then increment the element of
+=vec= addressed by =i=; this is indeed exactly what it
+does, which means the above form is /not/ equivalent to the
+“obvious” expansion,
+
+#+begin_src emacs-lisp
+(setf (aref vec (cl-incf i))
+      (1+ (aref vec (cl-incf i))))   ; wrong!
+#+end_src
+
+but rather to something more like
+
+#+begin_src emacs-lisp
+(let ((temp (cl-incf i)))
+  (setf (aref vec temp) (1+ (aref vec temp))))
+#+end_src
+
+Again, all of this is taken care of automatically by =cl-incf= and
+the other generalized-variable macros.
+
+As a more Emacs-specific example of =cl-incf=, the expression
+=(cl-incf (point) N)= is essentially equivalent to
+=(forward-char N)=.
+
+*** Macro: =cl-decf= /place/ &optional /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-decf
+:END:
+
+This macro decrements the number stored in /place/ by one, or
+by /x/ if specified.
+
+*** Macro: =cl-pushnew= /x/ /place/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-pushnew
+:END:
+
+This macro inserts /x/ at the front of the list stored in
+/place/, but only if /x/ isn't present in the list already.
+The optional keyword arguments are interpreted in the same way as for
+=cl-adjoin=.  See [[file:11-lists.org::#lists-as-sets][Lists as Sets]].
+
+*** Macro: =cl-shiftf= place… /newvalue/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-shiftf
+:END:
+
+This macro shifts the places left by one, shifting in the
+value of /newvalue/ (which may be any Lisp expression, not just
+a generalized variable), and returning the value shifted out of
+the first /place/.  Thus, =(cl-shiftf A B C
+D)= is equivalent to
+
+#+begin_src emacs-lisp
+(prog1
+    A
+  (cl-psetf A B
+            B C
+            C D))
+#+end_src
+
+except that the subforms of /a/, /b/, and /c/ are actually
+evaluated only once each and in the apparent order.
+
+*** Macro: =cl-rotatef= place… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-rotatef
+:END:
+
+This macro rotates the places left by one in circular fashion.
+Thus, =(cl-rotatef A B C D)= is equivalent to
+
+#+begin_src emacs-lisp
+(cl-psetf A B
+          B C
+          C D
+          D A)
+#+end_src
+
+except for the evaluation of subforms.  =cl-rotatef= always
+returns =nil=.  Note that =(cl-rotatef A B)=
+conveniently exchanges /a/ and /b/.
+
+The following macros were invented for this package; they have no
+analogues in Common Lisp.
+
+*** Macro: =cl-letf= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-letf
+:END:
+
+This macro is analogous to =let=, but for generalized variables
+rather than just symbols.  Each /binding/ should be of the form
+=(PLACE VALUE)=; the original contents of the
+places are saved, the values are stored in them, and
+then the body forms are executed.  Afterwards, the /places/
+are set back to their original saved contents.  This cleanup happens
+even if the forms exit irregularly due to a =throw= or an
+error.
+
+For example,
+
+#+begin_example
+(cl-letf (((point) (point-min))
+          (a 17))
+     …)
+#+end_example
+
+moves point in the current buffer to the beginning of the buffer,
+and also binds =a= to 17 (as if by a normal =let=, since
+=a= is just a regular variable).  After the body exits, =a=
+is set back to its original value and point is moved back to its
+original position.
+
+Note that =cl-letf= on =(point)= is not quite like a
+=save-excursion=, as the latter effectively saves a marker
+which tracks insertions and deletions in the buffer.  Actually,
+a =cl-letf= of =(point-marker)= is much closer to this
+behavior.  (=point= and =point-marker= are equivalent
+as =setf= places; each will accept either an integer or a
+marker as the stored value.)
+
+Like in the case of =let=, the /value/ forms are evaluated in
+the order they appear, but the order of bindings is unspecified.
+Therefore, avoid binding the same /place/ more than once in a
+single =cl-letf= form.
+
+Since generalized variables look like lists, =let='s shorthand
+of using =foo= for =(foo nil)= as a /binding/ would
+be ambiguous in =cl-letf= and is not allowed.
+
+However, a /binding/ specifier may be a one-element list
+=(PLACE)=, which is similar to =(PLACE
+PLACE)=.  In other words, the /place/ is not disturbed
+on entry to the body, and the only effect of the =cl-letf= is
+to restore the original value of /place/ afterwards.
+
+Note that in this case, and in fact almost every case, /place/
+must have a well-defined value outside the =cl-letf= body.
+There is essentially only one exception to this, which is /place/
+a plain variable with a specified /value/ (such as =(a 17)=
+in the above example).
+
+*** Macro: =cl-letf*= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-letf_2a
+:END:
+
+This macro is to =cl-letf= what =let*= is to =let=:
+It does the bindings in sequential rather than parallel order.
+
+*** Macro: =cl-callf= /function/ /place/ args… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-callf
+:END:
+
+This is the “generic” modify macro.  It calls /function/,
+which should be an unquoted function name, macro name, or lambda.
+It passes /place/ and /args/ as arguments, and assigns the
+result back to /place/.  For example, =(cl-incf PLACE
+N)= is the same as =(cl-callf + PLACE N)=.
+Some more examples:
+
+#+begin_src emacs-lisp
+(cl-callf abs my-number)
+(cl-callf concat (buffer-name) "<" (number-to-string n) ">")
+(cl-callf cl-union happy-people (list joe bob) :test 'same-person)
+#+end_src
+
+Note again that =cl-callf= is an extension to standard Common Lisp.
+
+*** Macro: =cl-callf2= /function/ /arg1/ /place/ args… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-callf2
+:END:
+
+This macro is like =cl-callf=, except that /place/ is
+the /second/ argument of /function/ rather than the
+first.  For example, =(push X PLACE)= is
+equivalent to =(cl-callf2 cons X PLACE)=.
+
+The =cl-callf= and =cl-callf2= macros serve as building
+blocks for other macros like =cl-incf=, and =cl-pushnew=.
+The =cl-letf= and =cl-letf*= macros are used in the processing
+of symbol macros; see [[#macro-bindings][Macro Bindings]].
+
+*** Macro: =with-memoization= /place/ code… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-with-memoization
+:END:
+
+This macro provides a simple way to do memoization.  /code/ is
+evaluated and then stashed in /place/.  If /place/'s value is
+non-=nil=, return that value instead of evaluating /code/.
+
+* Variable Bindings
+:PROPERTIES:
+:CUSTOM_ID: variable-bindings
+:END:
+
+In Info: [[info:cl#Variable Bindings][Variable Bindings]].
+
+These Lisp forms make bindings to variables and function names,
+analogous to Lisp's built-in =let= form.
+
+See [[#modify-macros][Modify Macros]], for the =cl-letf= and =cl-letf*= forms which
+are also related to variable bindings.
+
+** Dynamic Bindings
+:PROPERTIES:
+:CUSTOM_ID: dynamic-bindings
+:END:
+
+In Info: [[info:cl#Dynamic Bindings][Dynamic Bindings]].
+
+The standard =let= form binds variables whose names are known
+at compile-time.  The =cl-progv= form provides an easy way to
+bind variables whose names are computed at run-time.
+
+*** Macro: =cl-progv= /symbols/ /values/ forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-progv
+:END:
+
+This form establishes =let=-style variable bindings on a
+set of variables computed at run-time.  The expressions
+/symbols/ and /values/ are evaluated, and must return lists
+of symbols and values, respectively.  The symbols are bound to the
+corresponding values for the duration of the body forms.
+If /values/ is shorter than /symbols/, the last few symbols
+are bound to =nil=.
+If /symbols/ is shorter than /values/, the excess values
+are ignored.
+
+** Function Bindings
+:PROPERTIES:
+:CUSTOM_ID: function-bindings
+:END:
+
+In Info: [[info:cl#Function Bindings][Function Bindings]].
+
+These forms make =let=-like bindings to functions instead
+of variables.
+
+*** Macro: =cl-flet= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-flet
+:END:
+
+This form establishes =let=-style bindings for functions rather
+than values.  Each /binding/ must be a list of one of two forms:
+either =(NAME EXPR)= or =(NAME
+ARGLIST BODY…)=.  The /name/ is the name of the
+function, /expr/ is an expression which returns the function value
+to which the corresponding /name/ should be bound, and
+/arglist/ and /body/ are the argument list and the body of the
+function to bind to /name/.  Within /forms/, any reference to
+the function /name/ uses the local definition provided by
+/bindings/ instead of the global one.
+
+A “reference” to a function name is either a call to that function,
+or a use of its name quoted by =function= to be passed on to,
+say, =mapcar=.
+
+The bindings are lexical in scope.  This means that all references to
+the named functions must appear physically within /forms/.
+
+Functions defined by =cl-flet= may use the full Common Lisp
+argument notation supported by =cl-defun=; also, the function
+body is enclosed in an implicit block as if by =cl-defun=.
+See [[file:03-program-structure.org][Program Structure]].
+
+Note that the =cl.el= version of this macro behaves slightly
+differently.  In particular, its binding is dynamic rather than
+lexical.  See [[file:d-obsolete-features.org::#obsolete-macros][Obsolete Macros]].
+
+*** Macro: =cl-labels= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-labels
+:END:
+
+The =cl-labels= form is like =cl-flet=, except that
+the function bindings can be recursive.  The scoping is lexical,
+but you can only capture functions in closures if
+=lexical-binding= is =t=.
+See [[info:elisp#Closures][Closures]], and
+[[info:elisp#Selecting Lisp Dialect][Selecting Lisp Dialect]].
+
+Lexical scoping means that all references to the named
+functions must appear physically within the body of the
+=cl-labels= form.  References may appear both in the body
+/forms/ of =cl-labels= itself, and in the bodies of
+the functions themselves.  Thus, =cl-labels= can define
+local recursive functions, or mutually-recursive sets of functions.
+
+Note that the =cl.el= version of this macro behaves slightly
+differently.  See [[file:d-obsolete-features.org::#obsolete-macros][Obsolete Macros]].
+
+** Macro Bindings
+:PROPERTIES:
+:CUSTOM_ID: macro-bindings
+:END:
+
+In Info: [[info:cl#Macro Bindings][Macro Bindings]].
+
+These forms create local macros and “symbol macros”.
+
+*** Macro: =cl-macrolet= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-macrolet
+:END:
+
+This form is analogous to =cl-flet=, but for macros instead of
+functions.  Each /binding/ is a list of the same form as the
+arguments to =cl-defmacro= (i.e., a macro name, argument list,
+and macro-expander forms).  The macro is defined accordingly for
+use within the body of the =cl-macrolet=.
+
+Because of the nature of macros, =cl-macrolet= is always lexically
+scoped.  The =cl-macrolet= binding will
+affect only calls that appear physically within the body
+/forms/, possibly after expansion of other macros in the
+body.  Calls of =cl-macrolet= bound macros are expanded in the
+global environment.
+
+*** Macro: =cl-symbol-macrolet= (bindings…) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-symbol-macrolet
+:END:
+
+This form creates /symbol macros/, which are macros that look
+like variable references rather than function calls.  Each
+/binding/ is a list =(VAR EXPANSION)=;
+any reference to /var/ within the body /forms/ is
+replaced by /expansion/.
+
+#+begin_example
+(setq bar '(5 . 9))
+(cl-symbol-macrolet ((foo (car bar)))
+  (cl-incf foo))
+bar
+     ⇒ (6 . 9)
+#+end_example
+
+A =setq= of a symbol macro is treated the same as a =setf=.
+I.e., =(setq foo 4)= in the above would be equivalent to
+=(setf foo 4)=, which in turn expands to =(setf (car bar)
+4)=.  A =let= (or =let*=, =lambda=, ...) binding of
+the same symbol will locally shadow the symbol macro as is the case in
+Common Lisp.
+
+There is no analogue of =defmacro= for symbol macros; all symbol
+macros are local.  A typical use of =cl-symbol-macrolet= is in the
+expansion of another macro:
+
+#+begin_example
+(cl-defmacro my-dolist ((x list) &rest body)
+  (let ((var (cl-gensym)))
+    (list 'cl-loop 'for var 'on list 'do
+          (cl-list* 'cl-symbol-macrolet
+                    (list (list x (list 'car var)))
+                    body))))
+
+(setq mylist '(1 2 3 4))
+(my-dolist (x mylist) (cl-incf x))
+mylist
+     ⇒ (2 3 4 5)
+#+end_example
+
+In this example, the =my-dolist= macro is similar to =dolist=
+(see [[#iteration][Iteration]]) except that the variable =x= becomes a true
+reference onto the elements of the list.  The =my-dolist= call
+shown here expands to
+
+#+begin_src emacs-lisp
+(cl-loop for G1234 on mylist do
+      (cl-symbol-macrolet ((x (car G1234)))
+        (cl-incf x)))
+#+end_src
+
+which in turn expands to
+
+#+begin_src emacs-lisp
+(cl-loop for G1234 on mylist do (cl-incf (car G1234)))
+#+end_src
+
+See [[#loop-facility][Loop Facility]], for a description of the =cl-loop= macro.
+This package defines a nonstandard =in-ref= loop clause that
+works much like =my-dolist=.
+
+* Conditionals
+:PROPERTIES:
+:CUSTOM_ID: conditionals
+:END:
+
+In Info: [[info:cl#Conditionals][Conditionals]].
+
+These conditional forms augment Emacs Lisp's simple =if=,
+=and=, =or=, and =cond= forms.
+
+** Macro: =cl-case= /keyform/ clause… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-case
+:END:
+
+This macro evaluates /keyform/, then compares it with the key
+values listed in the various clauses.  Whichever clause matches
+the key is executed; comparison is done by =eql=.  If no clause
+matches, the =cl-case= form returns =nil=.  The clauses are
+of the form
+
+#+begin_example
+(KEYLIST BODY-FORMS…)
+#+end_example
+
+where /keylist/ is a list of key values.  If there is exactly
+one value, and it is not a cons cell or the symbol =nil= or
+=t=, then it can be used by itself as a /keylist/ without
+being enclosed in a list.  All key values in the =cl-case= form
+must be distinct.  The final clauses may use =t= in place of
+a /keylist/ to indicate a default clause that should be taken
+if none of the other clauses match.  (The symbol =otherwise=
+is also recognized in place of =t=.  To make a clause that
+matches the actual symbol =t=, =nil=, or =otherwise=,
+enclose the symbol in a list.)
+
+For example, this expression reads a keystroke, then does one of
+four things depending on whether it is an =a=, a =b=,
+a =RET= or =C-j=, or anything else.
+
+#+begin_src emacs-lisp
+(cl-case (read-char)
+  (?a (do-a-thing))
+  (?b (do-b-thing))
+  ((?\r ?\n) (do-ret-thing))
+  (t (do-other-thing)))
+#+end_src
+
+** Macro: =cl-ecase= /keyform/ clause… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-ecase
+:END:
+
+This macro is just like =cl-case=, except that if the key does
+not match any of the clauses, an error is signaled rather than
+simply returning =nil=.
+
+** Macro: =cl-typecase= /keyform/ clause… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-typecase
+:END:
+
+This macro is a version of =cl-case= that checks for types
+rather than values.  Each /clause/ is of the form
+=(TYPE BODY…)=.  See [[file:04-predicates.org::#type-predicates][Type Predicates]],
+for a description of type specifiers.  For example,
+
+#+begin_src emacs-lisp
+(cl-typecase x
+  (integer (munch-integer x))
+  (float (munch-float x))
+  (string (munch-integer (string-to-number x)))
+  (t (munch-anything x)))
+#+end_src
+
+The type specifier =t= matches any type of object; the word
+=otherwise= is also allowed.  To make one clause match any of
+several types, use an =(or …)= type specifier.
+
+** Macro: =cl-etypecase= /keyform/ clause… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-etypecase
+:END:
+
+This macro is just like =cl-typecase=, except that if the key does
+not match any of the clauses, an error is signaled rather than
+simply returning =nil=.
+
+* Blocks and Exits
+:PROPERTIES:
+:CUSTOM_ID: blocks-and-exits
+:END:
+
+In Info: [[info:cl#Blocks and Exits][Blocks and Exits]].
+
+Common Lisp /blocks/ provide a non-local exit mechanism very
+similar to =catch= and =throw=, with lexical scoping.
+This package actually implements =cl-block=
+in terms of =catch=; however, the lexical scoping allows the
+byte-compiler to omit the costly =catch= step if the
+body of the block does not actually =cl-return-from= the block.
+
+** Macro: =cl-block= /name/ forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-block
+:END:
+
+The /forms/ are evaluated as if by a =progn=.  However,
+if any of the /forms/ execute =(cl-return-from NAME)=,
+they will jump out and return directly from the =cl-block= form.
+The =cl-block= returns the result of the last /form/ unless
+a =cl-return-from= occurs.
+
+The ‘cl-block’/‘cl-return-from’ mechanism is quite similar to
+the ‘catch’/‘throw’ mechanism.  The main differences are
+that block names are unevaluated symbols, rather than forms
+(such as quoted symbols) that evaluate to a tag at run-time; and
+also that blocks are always lexically scoped.
+In a dynamically scoped =catch=, functions called from the
+=catch= body can also =throw= to the =catch=.  This
+is not an option for =cl-block=, where
+the =cl-return-from= referring to a block name must appear
+physically within the /forms/ that make up the body of the block.
+They may not appear within other called functions, although they may
+appear within macro expansions or ‘lambda’s in the body.  Block
+names and =catch= names form independent name-spaces.
+
+In true Common Lisp, =defun= and =defmacro= surround
+the function or expander bodies with implicit blocks with the
+same name as the function or macro.  This does not occur in Emacs
+Lisp, but this package provides =cl-defun= and =cl-defmacro=
+forms, which do create the implicit block.
+
+The Common Lisp looping constructs defined by this package,
+such as =cl-loop= and =cl-dolist=, also create implicit blocks
+just as in Common Lisp.
+
+Because they are implemented in terms of Emacs Lisp's =catch=
+and =throw=, blocks have the same overhead as actual
+=catch= constructs (roughly two function calls).  However,
+the byte compiler will optimize away the =catch=
+if the block does
+not in fact contain any =cl-return= or =cl-return-from= calls
+that jump to it.  This means that =cl-do= loops and =cl-defun=
+functions that don't use =cl-return= don't pay the overhead to
+support it.
+
+** Macro: =cl-return-from= /name/ [result] :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-return-from
+:END:
+
+This macro returns from the block named /name/, which must be
+an (unevaluated) symbol.  If a /result/ form is specified, it
+is evaluated to produce the result returned from the =block=.
+Otherwise, =nil= is returned.
+
+** Macro: =cl-return= [result] :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-return
+:END:
+
+This macro is exactly like =(cl-return-from nil RESULT)=.
+Common Lisp loops like =cl-do= and =cl-dolist= implicitly enclose
+themselves in =nil= blocks.
+
+** Macro: =cl-tagbody= &rest /labels-or-statements/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-tagbody
+:END:
+
+This macro executes statements while allowing for control transfer to
+user-defined labels.  Each element of /labels-or-statements/ can
+be either a label (an integer or a symbol), or a cons-cell
+(a statement).  This distinction is made before macroexpansion.
+Statements are executed in sequence, discarding any return value.
+Any statement can transfer control at any time to the statements that follow
+one of the labels with the special form =(go LABEL)=.
+Labels have lexical scope and dynamic extent.
+
+* Iteration
+:PROPERTIES:
+:CUSTOM_ID: iteration
+:END:
+
+In Info: [[info:cl#Iteration][Iteration]].
+
+The macros described here provide more sophisticated, high-level
+looping constructs to complement Emacs Lisp's basic loop forms
+(see [[info:elisp#Iteration][Iteration]]).
+
+** Macro: =cl-loop= forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-loop
+:END:
+
+This package supports both the simple, old-style meaning of
+=loop= and the extremely powerful and flexible feature known as
+the /Loop Facility/ or /Loop Macro/.  This more advanced
+facility is discussed in the following section; see [[#loop-facility][Loop Facility]].
+The simple form of =loop= is described here.
+
+If =cl-loop= is followed by zero or more Lisp expressions,
+then =(cl-loop EXPRS…)= simply creates an infinite
+loop executing the expressions over and over.  The loop is
+enclosed in an implicit =nil= block.  Thus,
+
+#+begin_src emacs-lisp
+(cl-loop (foo)  (if (no-more) (return 72))  (bar))
+#+end_src
+
+is exactly equivalent to
+
+#+begin_src emacs-lisp
+(cl-block nil (while t (foo)  (if (no-more) (return 72))  (bar)))
+#+end_src
+
+If any of the expressions are plain symbols, the loop is instead
+interpreted as a Loop Macro specification as described later.
+(This is not a restriction in practice, since a plain symbol
+in the above notation would simply access and throw away the
+value of a variable.)
+
+** Macro: =cl-do= (spec…) (/end-test/ [result…]) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-do
+:END:
+
+This macro creates a general iterative loop.  Each /spec/ is
+of the form
+
+#+begin_example
+(VAR [INIT [STEP]])
+#+end_example
+
+The loop works as follows:  First, each /var/ is bound to the
+associated /init/ value as if by a =let= form.  Then, in
+each iteration of the loop, the /end-test/ is evaluated; if
+true, the loop is finished.  Otherwise, the body /forms/ are
+evaluated, then each /var/ is set to the associated /step/
+expression (as if by a =cl-psetq= form) and the next iteration
+begins.  Once the /end-test/ becomes true, the /result/
+forms are evaluated (with the vars still bound to their
+values) to produce the result returned by =cl-do=.
+
+The entire =cl-do= loop is enclosed in an implicit =nil=
+block, so that you can use =(cl-return)= to break out of the
+loop at any time.
+
+If there are no /result/ forms, the loop returns =nil=.
+If a given /var/ has no /step/ form, it is bound to its
+/init/ value but not otherwise modified during the =cl-do=
+loop (unless the code explicitly modifies it); this case is just
+a shorthand for putting a =(let ((VAR INIT)) …)=
+around the loop.  If /init/ is also omitted it defaults to
+=nil=, and in this case a plain =VAR= can be used
+in place of =(VAR)=, again following the analogy with
+=let=.
+
+This example (from Steele) illustrates a loop that applies the
+function =f= to successive pairs of values from the lists
+=foo= and =bar=; it is equivalent to the call
+=(cl-mapcar 'f foo bar)=.  Note that this loop has no body
+/forms/ at all, performing all its work as side effects of
+the rest of the loop.
+
+#+begin_src emacs-lisp
+(cl-do ((x foo (cdr x))
+        (y bar (cdr y))
+        (z nil (cons (f (car x) (car y)) z)))
+     ((or (null x) (null y))
+      (nreverse z)))
+#+end_src
+
+** Macro: =cl-do*= (spec…) (/end-test/ [result…]) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-do_2a
+:END:
+
+This is to =cl-do= what =let*= is to =let=.  In
+particular, the initial values are bound as if by =let*=
+rather than =let=, and the steps are assigned as if by
+=setq= rather than =cl-psetq=.
+
+Here is another way to write the above loop:
+
+#+begin_src emacs-lisp
+(cl-do* ((xp foo (cdr xp))
+         (yp bar (cdr yp))
+         (x (car xp) (car xp))
+         (y (car yp) (car yp))
+         z)
+  ((or (null xp) (null yp))
+   (nreverse z))
+  (push (f x y) z))
+#+end_src
+
+** Macro: =cl-dolist= (/var/ /list/ [result]) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-dolist
+:END:
+
+This is exactly like the standard Emacs Lisp macro =dolist=,
+but surrounds the loop with an implicit =nil= block.
+
+** Macro: =cl-dotimes= (/var/ /count/ [result]) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-dotimes
+:END:
+
+This is exactly like the standard Emacs Lisp macro =dotimes=,
+but surrounds the loop with an implicit =nil= block.
+The body is executed with /var/ bound to the integers
+from zero (inclusive) to /count/ (exclusive), in turn.  Then
+the /result/ form is evaluated with /var/ bound to the total
+number of iterations that were done (i.e., =(max 0 COUNT)=)
+to get the return value for the loop form.  Use of /result/ is deprecated.
+
+** Macro: =cl-do-symbols= (/var/ [obarray [result]]) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-do-symbols
+:END:
+
+This loop iterates over all interned symbols.  If /obarray/
+is specified and is not =nil=, it loops over all symbols in
+that obarray.  For each symbol, the body /forms/ are evaluated
+with /var/ bound to that symbol.  The symbols are visited in
+an unspecified order.  Afterward the /result/ form, if any,
+is evaluated (with /var/ bound to =nil=) to get the return
+value.  The loop is surrounded by an implicit =nil= block.
+
+** Macro: =cl-do-all-symbols= (/var/ [result]) forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-do-all-symbols
+:END:
+
+This is identical to =cl-do-symbols= except that the /obarray/
+argument is omitted; it always iterates over the default obarray.
+
+See [[file:10-sequences.org::#mapping-over-sequences][Mapping over Sequences]], for some more functions for
+iterating over vectors or lists.
+
+* Loop Facility
+:PROPERTIES:
+:CUSTOM_ID: loop-facility
+:END:
+
+In Info: [[info:cl#Loop Facility][Loop Facility]].
+
+A common complaint with Lisp's traditional looping constructs was
+that they were either too simple and limited, such as =dotimes=
+or =while=, or too unreadable and obscure, like Common Lisp's
+=do= loop.
+
+To remedy this, Common Lisp added a construct called the “Loop
+Facility” or “‘loop’ macro”, with an easy-to-use but very
+powerful and expressive syntax.
+
+** Loop Basics
+:PROPERTIES:
+:CUSTOM_ID: loop-basics
+:END:
+
+In Info: [[info:cl#Loop Basics][Loop Basics]].
+
+The =cl-loop= macro essentially creates a mini-language within
+Lisp that is specially tailored for describing loops.  While this
+language is a little strange-looking by the standards of regular Lisp,
+it turns out to be very easy to learn and well-suited to its purpose.
+
+Since =cl-loop= is a macro, all parsing of the loop language
+takes place at byte-compile time; compiled ‘cl-loop’s are just
+as efficient as the equivalent =while= loops written longhand.
+
+*** Macro: =cl-loop= clauses… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-loop-2
+:END:
+
+A loop construct consists of a series of clauses, each
+introduced by a symbol like =for= or =do=.  Clauses
+are simply strung together in the argument list of =cl-loop=,
+with minimal extra parentheses.  The various types of clauses
+specify initializations, such as the binding of temporary
+variables, actions to be taken in the loop, stepping actions,
+and final cleanup.
+
+Common Lisp specifies a certain general order of clauses in a
+loop:
+
+#+begin_example
+(loop NAME-CLAUSE
+      VAR-CLAUSES…
+      ACTION-CLAUSES…)
+#+end_example
+
+The /name-clause/ optionally gives a name to the implicit
+block that surrounds the loop.  By default, the implicit block
+is named =nil=.  The /var-clauses/ specify what
+variables should be bound during the loop, and how they should
+be modified or iterated throughout the course of the loop.  The
+/action-clauses/ are things to be done during the loop, such
+as computing, collecting, and returning values.
+
+The Emacs version of the =cl-loop= macro is less restrictive about
+the order of clauses, but things will behave most predictably if
+you put the variable-binding clauses =with=, =for=, and
+=repeat= before the action clauses.  As in Common Lisp,
+=initially= and =finally= clauses can go anywhere.
+
+Loops generally return =nil= by default, but you can cause
+them to return a value by using an accumulation clause like
+=collect=, an end-test clause like =always=, or an
+explicit =return= clause to jump out of the implicit block.
+(Because the loop body is enclosed in an implicit block, you can
+also use regular Lisp =cl-return= or =cl-return-from= to
+break out of the loop.)
+
+The following sections give some examples of the loop macro in
+action, and describe the particular loop clauses in great detail.
+Consult the second edition of Steele for additional discussion
+and examples.
+
+** Loop Examples
+:PROPERTIES:
+:CUSTOM_ID: loop-examples
+:END:
+
+In Info: [[info:cl#Loop Examples][Loop Examples]].
+
+Before listing the full set of clauses that are allowed, let's
+look at a few example loops just to get a feel for the =cl-loop=
+language.
+
+#+begin_src emacs-lisp
+(cl-loop for buf in (buffer-list)
+         collect (buffer-file-name buf))
+#+end_src
+
+This loop iterates over all Emacs buffers, using the list
+returned by =buffer-list=.  For each buffer /buf/,
+it calls =buffer-file-name= and collects the results into
+a list, which is then returned from the =cl-loop= construct.
+The result is a list of the file names of all the buffers in
+Emacs's memory.  The words =for=, =in=, and =collect=
+are reserved words in the =cl-loop= language.
+
+#+begin_src emacs-lisp
+(cl-loop repeat 20 do (insert "Yowsa\n"))
+#+end_src
+
+This loop inserts the phrase “Yowsa” twenty times in the
+current buffer.
+
+#+begin_src emacs-lisp
+(cl-loop until (eobp) do (munch-line) (forward-line 1))
+#+end_src
+
+This loop calls =munch-line= on every line until the end
+of the buffer.  If point is already at the end of the buffer,
+the loop exits immediately.
+
+#+begin_src emacs-lisp
+(cl-loop do (munch-line) until (eobp) do (forward-line 1))
+#+end_src
+
+This loop is similar to the above one, except that =munch-line=
+is always called at least once.
+
+#+begin_src emacs-lisp
+(cl-loop for x from 1 to 100
+         for y = (* x x)
+         until (>= y 729)
+         finally return (list x (= y 729)))
+#+end_src
+
+This more complicated loop searches for a number =x= whose
+square is 729.  For safety's sake it only examines =x=
+values up to 100; dropping the phrase =to 100= would
+cause the loop to count upwards with no limit.  The second
+=for= clause defines =y= to be the square of =x=
+within the loop; the expression after the ~=~ sign is
+reevaluated each time through the loop.  The =until=
+clause gives a condition for terminating the loop, and the
+=finally= clause says what to do when the loop finishes.
+(This particular example was written less concisely than it
+could have been, just for the sake of illustration.)
+
+Note that even though this loop contains three clauses (two
+‘for’s and an =until=) that would have been enough to
+define loops all by themselves, it still creates a single loop
+rather than some sort of triple-nested loop.  You must explicitly
+nest your =cl-loop= constructs if you want nested loops.
+
+** For Clauses
+:PROPERTIES:
+:CUSTOM_ID: for-clauses
+:END:
+
+In Info: [[info:cl#For Clauses][For Clauses]].
+
+Most loops are governed by one or more =for= clauses.
+A =for= clause simultaneously describes variables to be
+bound, how those variables are to be stepped during the loop,
+and usually an end condition based on those variables.
+
+The word =as= is a synonym for the word =for=.  This
+word is followed by a variable name, then a word like =from=
+or =across= that describes the kind of iteration desired.
+In Common Lisp, the phrase =being the= sometimes precedes
+the type of iteration; in this package both =being= and
+=the= are optional.  The word =each= is a synonym
+for =the=, and the word that follows it may be singular
+or plural:  =for x being the elements of y= or
+=for x being each element of y=.  Which form you use
+is purely a matter of style.
+
+The variable is bound around the loop as if by =let=:
+
+#+begin_example
+(setq i 'happy)
+(cl-loop for i from 1 to 10 do (do-something-with i))
+i
+     ⇒ happy
+#+end_example
+
+- =for VAR from EXPR1 to EXPR2 by EXPR3= :: This type of =for= clause creates a counting loop.  Each of
+  the three sub-terms is optional, though there must be at least one
+  term so that the clause is marked as a counting clause.
+
+  The three expressions are the starting value, the ending value, and
+  the step value, respectively, of the variable.  The loop counts
+  upwards by default (/expr3/ must be positive), from /expr1/
+  to /expr2/ inclusively.  If you omit the =from= term, the
+  loop counts from zero; if you omit the =to= term, the loop
+  counts forever without stopping (unless stopped by some other
+  loop clause, of course); if you omit the =by= term, the loop
+  counts in steps of one.
+
+  You can replace the word =from= with =upfrom= or
+  =downfrom= to indicate the direction of the loop.  Likewise,
+  you can replace =to= with =upto= or =downto=.
+  For example, =for x from 5 downto 1= executes five times
+  with =x= taking on the integers from 5 down to 1 in turn.
+  Also, you can replace =to= with =below= or =above=,
+  which are like =upto= and =downto= respectively except
+  that they are exclusive rather than inclusive limits:
+
+  #+begin_example
+  (cl-loop for x to 10 collect x)
+          ⇒ (0 1 2 3 4 5 6 7 8 9 10)
+  (cl-loop for x below 10 collect x)
+          ⇒ (0 1 2 3 4 5 6 7 8 9)
+  #+end_example
+
+  The =by= value is always positive, even for downward-counting
+  loops.  Some sort of =from= value is required for downward
+  loops; =for x downto 5= is not a valid loop clause all by
+  itself.
+
+- =for VAR in LIST by FUNCTION= :: This clause iterates /var/ over all the elements of /list/,
+  in turn.  If you specify the =by= term, then /function/
+  is used to traverse the list instead of =cdr=; it must be a
+  function taking one argument.  For example:
+
+  #+begin_example
+  (cl-loop for x in '(1 2 3 4 5 6) collect (* x x))
+          ⇒ (1 4 9 16 25 36)
+  (cl-loop for x in '(1 2 3 4 5 6) by 'cddr collect (* x x))
+          ⇒ (1 9 25)
+  #+end_example
+
+- =for VAR on LIST by FUNCTION= :: This clause iterates /var/ over all the cons cells of /list/.
+
+  #+begin_example
+  (cl-loop for x on '(1 2 3 4) collect x)
+          ⇒ ((1 2 3 4) (2 3 4) (3 4) (4))
+  #+end_example
+
+- =for VAR in-ref LIST by FUNCTION= :: This is like a regular =in= clause, but /var/ becomes
+  a =setf=-able “reference” onto the elements of the list
+  rather than just a temporary variable.  For example,
+
+  #+begin_src emacs-lisp
+  (cl-loop for x in-ref my-list do (cl-incf x))
+  #+end_src
+
+  increments every element of =my-list= in place.  This clause
+  is an extension to standard Common Lisp.
+
+- =for VAR across ARRAY= :: This clause iterates /var/ over all the elements of /array/,
+  which may be a vector or a string.
+
+  #+begin_src emacs-lisp
+  (cl-loop for x across "aeiou"
+           do (use-vowel (char-to-string x)))
+  #+end_src
+
+- =for VAR across-ref ARRAY= :: This clause iterates over an array, with /var/ a =setf=-able
+  reference onto the elements; see =in-ref= above.
+
+- =for VAR being the elements of SEQUENCE= :: This clause iterates over the elements of /sequence/, which may
+  be a list, vector, or string.  Since the type must be determined
+  at run-time, this is somewhat less efficient than =in= or
+  =across=.  The clause may be followed by the additional term
+  =using (index VAR2)= to cause /var2/ to be bound to
+  the successive indices (starting at 0) of the elements.
+
+  This clause type is taken from older versions of the =loop= macro,
+  and is not present in modern Common Lisp.  The =using (sequence …)=
+  term of the older macros is not supported.
+
+- =for VAR being the elements of-ref SEQUENCE= :: This clause iterates over a sequence, with /var/ a =setf=-able
+  reference onto the elements; see =in-ref= above.
+
+- =for VAR being the symbols [of OBARRAY]= :: This clause iterates over symbols, either over all interned symbols
+  or over all symbols in /obarray/.  The loop is executed with
+  /var/ bound to each symbol in turn.  The symbols are visited in
+  an unspecified order.
+
+  As an example,
+
+  #+begin_src emacs-lisp
+  (cl-loop for sym being the symbols
+           when (fboundp sym)
+           when (string-match "^map" (symbol-name sym))
+           collect sym)
+  #+end_src
+
+  returns a list of all the functions whose names begin with =map=.
+
+  The Common Lisp words =external-symbols= and =present-symbols=
+  are also recognized but are equivalent to =symbols= in Emacs Lisp.
+
+  Due to a minor implementation restriction, it will not work to have
+  more than one =for= clause iterating over symbols, hash tables,
+  keymaps, overlays, or intervals in a given =cl-loop=.  Fortunately,
+  it would rarely if ever be useful to do so.  It /is/ valid to mix
+  one of these types of clauses with other clauses like =for … to=
+  or =while=.
+
+- =for VAR being the hash-keys of HASH-TABLE=, =for VAR being the hash-values of HASH-TABLE= :: This clause iterates over the entries in /hash-table/ with
+  /var/ bound to each key, or value.  A =using= clause can bind
+  a second variable to the opposite part.
+
+  #+begin_src emacs-lisp
+  (cl-loop for k being the hash-keys of h
+                 using (hash-values v)
+           do
+           (message "key %S -> value %S" k v))
+  #+end_src
+
+- =for VAR being the key-codes of KEYMAP=, =for VAR being the key-bindings of KEYMAP= :: This clause iterates over the entries in /keymap/.
+  The iteration does not enter nested keymaps but does enter inherited
+  (parent) keymaps.
+  A =using= clause can access both the codes and the bindings
+  together.
+
+  #+begin_src emacs-lisp
+  (cl-loop for c being the key-codes of (current-local-map)
+                 using (key-bindings b)
+           do
+           (message "key %S -> binding %S" c b))
+  #+end_src
+
+- =for VAR being the key-seqs of KEYMAP= :: This clause iterates over all key sequences defined by /keymap/
+  and its nested keymaps, where /var/ takes on values which are
+  vectors.  The strings or vectors
+  are reused for each iteration, so you must copy them if you wish to keep
+  them permanently.  You can add a =using (key-bindings …)=
+  clause to get the command bindings as well.
+
+- =for VAR being the overlays [of BUFFER] …= :: This clause iterates over the “overlays” of a buffer
+  (the clause =extents= is synonymous
+  with =overlays=).  If the =of= term is omitted, the current
+  buffer is used.
+  This clause also accepts optional =from POS= and
+  =to POS= terms, limiting the clause to overlays which
+  overlap the specified region.
+
+- =for VAR being the intervals [of OBJECT] …= :: This clause iterates over all intervals of a buffer or string with
+  constant text properties.  The variable /var/ will be bound to
+  conses of start and end positions, where one start position is always
+  equal to the previous end position.  The clause allows =of=,
+  =from=, =to=, and =property= terms, where the latter
+  term restricts the search to just the specified property.  The
+  =of= term may specify either a buffer or a string.  See [[info:elisp#Text Properties][Text Properties]].
+
+- =for VAR being the frames= :: This clause iterates over all Emacs frames.  The clause =screens= is
+  a synonym for =frames=.  The frames are visited in
+  =next-frame= order starting from =selected-frame=.
+
+- =for VAR being the windows [of FRAME]= :: This clause iterates over the windows (in the Emacs sense) of
+  the current frame, or of the specified /frame/.  It visits windows
+  in =next-window= order starting from =selected-window=
+  (or =frame-selected-window= if you specify /frame/).
+  This clause treats the minibuffer window in the same way as
+  =next-window= does.  For greater flexibility, consider using
+  =walk-windows= instead.
+
+- =for VAR being the buffers= :: This clause iterates over all buffers in Emacs.  It is equivalent
+  to =for VAR in (buffer-list)=.
+
+- ~for VAR = EXPR1 then EXPR2~ :: This clause does a general iteration.  The first time through
+  the loop, /var/ will be bound to /expr1/.  On the second
+  and successive iterations it will be set by evaluating /expr2/
+  (which may refer to the old value of /var/).  For example,
+  these two loops are effectively the same:
+
+  #+begin_example
+  (cl-loop for x on my-list by 'cddr do …)
+  (cl-loop for x = my-list then (cddr x) while x do …)
+  #+end_example
+
+  Note that this type of =for= clause does not imply any sort
+  of terminating condition; the above example combines it with a
+  =while= clause to tell when to end the loop.
+
+  If you omit the =then= term, /expr1/ is used both for
+  the initial setting and for successive settings:
+
+  #+begin_src emacs-lisp
+  (cl-loop for x = (random) when (> x 0) return x)
+  #+end_src
+
+  This loop keeps taking random numbers from the =(random)=
+  function until it gets a positive one, which it then returns.
+
+If you include several =for= clauses in a row, they are
+treated sequentially (as if by =let*= and =setq=).
+You can instead use the word =and= to link the clauses,
+in which case they are processed in parallel (as if by =let=
+and =cl-psetq=).
+
+#+begin_example
+(cl-loop for x below 5 for y = nil then x collect (list x y))
+        ⇒ ((0 nil) (1 1) (2 2) (3 3) (4 4))
+(cl-loop for x below 5 and y = nil then x collect (list x y))
+        ⇒ ((0 nil) (1 0) (2 1) (3 2) (4 3))
+#+end_example
+
+In the first loop, =y= is set based on the value of =x=
+that was just set by the previous clause; in the second loop,
+=x= and =y= are set simultaneously so =y= is set
+based on the value of =x= left over from the previous time
+through the loop.
+
+Another feature of the =cl-loop= macro is /destructuring/,
+similar in concept to the destructuring provided by =defmacro=
+(see [[file:03-program-structure.org::#argument-lists][Argument Lists]]).
+The /var/ part of any =for= clause can be given as a list
+of variables instead of a single variable.  The values produced
+during loop execution must be lists; the values in the lists are
+stored in the corresponding variables.
+
+#+begin_example
+(cl-loop for (x y) in '((2 3) (4 5) (6 7)) collect (+ x y))
+        ⇒ (5 9 13)
+#+end_example
+
+In loop destructuring, if there are more values than variables
+the trailing values are ignored, and if there are more variables
+than values the trailing variables get the value =nil=.
+If =nil= is used as a variable name, the corresponding
+values are ignored.  Destructuring may be nested, and dotted
+lists of variables like =(x . y)= are allowed, so for example
+to process an alist
+
+#+begin_example
+(cl-loop for (key . value) in '((a . 1) (b . 2))
+         collect value)
+        ⇒ (1 2)
+#+end_example
+
+** Iteration Clauses
+:PROPERTIES:
+:CUSTOM_ID: iteration-clauses
+:END:
+
+In Info: [[info:cl#Iteration Clauses][Iteration Clauses]].
+
+Aside from =for= clauses, there are several other loop clauses
+that control the way the loop operates.  They might be used by
+themselves, or in conjunction with one or more =for= clauses.
+
+- =repeat INTEGER= :: This clause simply counts up to the specified number using an
+  internal temporary variable.  The loops
+
+  #+begin_example
+  (cl-loop repeat (1+ n) do …)
+  (cl-loop for temp to n do …)
+  #+end_example
+
+  are identical except that the second one forces you to choose
+  a name for a variable you aren't actually going to use.
+
+- =while CONDITION= :: This clause stops the loop when the specified condition (any Lisp
+  expression) becomes =nil=.  For example, the following two
+  loops are equivalent, except for the implicit =nil= block
+  that surrounds the second one:
+
+  #+begin_example
+  (while COND FORMS…)
+  (cl-loop while COND do FORMS…)
+  #+end_example
+
+- =until CONDITION= :: This clause stops the loop when the specified condition is true,
+  i.e., non-=nil=.
+
+- =always CONDITION= :: This clause stops the loop when the specified condition is =nil=.
+  Unlike =while=, it stops the loop using =return nil= so that
+  the =finally= clauses are not executed.  If all the conditions
+  were non-=nil=, the loop returns =t=:
+
+  #+begin_src emacs-lisp
+  (if (cl-loop for size in size-list always (> size 10))
+      (only-big-sizes)
+    (some-small-sizes))
+  #+end_src
+
+- =never CONDITION= :: This clause is like =always=, except that the loop returns
+  =t= if all conditions were false, or =nil= otherwise.
+
+- =thereis CONDITION= :: This clause stops the loop when the specified form is non-=nil=;
+  in this case, it returns that non-=nil= value.  If all the
+  values were =nil=, the loop returns =nil=.
+
+- =iter-by ITERATOR= :: This clause iterates over the values from the specified form, an
+  iterator object.  See (see [[info:elisp#Generators][Generators]]).
+
+** Accumulation Clauses
+:PROPERTIES:
+:CUSTOM_ID: accumulation-clauses
+:END:
+
+In Info: [[info:cl#Accumulation Clauses][Accumulation Clauses]].
+
+These clauses cause the loop to accumulate information about the
+specified Lisp /form/.  The accumulated result is returned
+from the loop unless overridden, say, by a =return= clause.
+
+- =collect FORM= :: This clause collects the values of /form/ into a list.  Several
+  examples of =collect= appear elsewhere in this manual.
+
+  The word =collecting= is a synonym for =collect=, and
+  likewise for the other accumulation clauses.
+
+- =append FORM= :: This clause collects lists of values into a result list using
+  =append=.
+
+- =nconc FORM= :: This clause collects lists of values into a result list by
+  destructively modifying the lists rather than copying them.
+
+- =concat FORM= :: This clause concatenates the values of the specified /form/
+  into a string.  (It and the following clause are extensions to
+  standard Common Lisp.)
+
+- =vconcat FORM= :: This clause concatenates the values of the specified /form/
+  into a vector.
+
+- =count FORM= :: This clause counts the number of times the specified /form/
+  evaluates to a non-=nil= value.
+
+- =sum FORM= :: This clause accumulates the sum of the values of the specified
+  /form/, which must evaluate to a number.
+
+- =maximize FORM= :: This clause accumulates the maximum value of the specified /form/,
+  which must evaluate to a number.  The return value is undefined if
+  =maximize= is executed zero times.
+
+- =minimize FORM= :: This clause accumulates the minimum value of the specified /form/.
+
+Accumulation clauses can be followed by =into VAR= to
+cause the data to be collected into variable /var/ (which is
+automatically =let=-bound during the loop) rather than an
+unnamed temporary variable.  Also, =into= accumulations do
+not automatically imply a return value.  The loop must use some
+explicit mechanism, such as =finally return=, to return
+the accumulated result.
+
+It is valid for several accumulation clauses of the same type to
+accumulate into the same place.  From Steele:
+
+#+begin_example
+(cl-loop for name in '(fred sue alice joe june)
+         for kids in '((bob ken) () () (kris sunshine) ())
+         collect name
+         append kids)
+        ⇒ (fred bob ken sue alice joe kris sunshine june)
+#+end_example
+
+** Other Clauses
+:PROPERTIES:
+:CUSTOM_ID: other-clauses
+:END:
+
+In Info: [[info:cl#Other Clauses][Other Clauses]].
+
+This section describes the remaining loop clauses.
+
+- ~with VAR = VALUE~ :: This clause binds a variable to a value around the loop, but
+  otherwise leaves the variable alone during the loop.  The following
+  loops are basically equivalent:
+
+  #+begin_example
+  (cl-loop with x = 17 do …)
+  (let ((x 17)) (cl-loop do …))
+  (cl-loop for x = 17 then x do …)
+  #+end_example
+
+  Naturally, the variable /var/ might be used for some purpose
+  in the rest of the loop.  For example:
+
+  #+begin_src emacs-lisp
+  (cl-loop for x in my-list  with res = nil  do (push x res)
+           finally return res)
+  #+end_src
+
+  This loop inserts the elements of =my-list= at the front of
+  a new list being accumulated in =res=, then returns the
+  list =res= at the end of the loop.  The effect is similar
+  to that of a =collect= clause, but the list gets reversed
+  by virtue of the fact that elements are being pushed onto the
+  front of =res= rather than the end.
+
+  If you omit the ~=~ term, the variable is initialized to
+  =nil=.  (Thus the ~= nil~ in the above example is
+  unnecessary.)
+
+  Bindings made by =with= are sequential by default, as if
+  by =let*=.  Just like =for= clauses, =with= clauses
+  can be linked with =and= to cause the bindings to be made by
+  =let= instead.
+
+- =if CONDITION CLAUSE= :: This clause executes the following loop clause only if the specified
+  condition is true.  The following /clause/ should be an accumulation,
+  =do=, =return=, =if=, or =unless= clause.
+  Several clauses may be linked by separating them with =and=.
+  These clauses may be followed by =else= and a clause or clauses
+  to execute if the condition was false.  The whole construct may
+  optionally be followed by the word =end= (which may be used to
+  disambiguate an =else= or =and= in a nested =if=).
+
+  The actual non-=nil= value of the condition form is available
+  by the name =it= in the “then” part.  For example:
+
+  #+begin_example
+  (setq funny-numbers '(6 13 -1))
+       ⇒ (6 13 -1)
+  (cl-loop for x below 10
+           if (cl-oddp x)
+             collect x into odds
+             and if (memq x funny-numbers) return (cdr it) end
+           else
+             collect x into evens
+           finally return (vector odds evens))
+          ⇒ [(1 3 5 7 9) (0 2 4 6 8)]
+  (setq funny-numbers '(6 7 13 -1))
+       ⇒ (6 7 13 -1)
+  (cl-loop <same thing again>)
+          ⇒ (13 -1)
+  #+end_example
+
+  Note the use of =and= to put two clauses into the “then”
+  part, one of which is itself an =if= clause.  Note also that
+  =end=, while normally optional, was necessary here to make
+  it clear that the =else= refers to the outermost =if=
+  clause.  In the first case, the loop returns a vector of lists
+  of the odd and even values of /x/.  In the second case, the
+  odd number 7 is one of the =funny-numbers= so the loop
+  returns early; the actual returned value is based on the result
+  of the =memq= call.
+
+- =when CONDITION CLAUSE= :: This clause is just a synonym for =if=.
+
+- =unless CONDITION CLAUSE= :: The =unless= clause is just like =if= except that the
+  sense of the condition is reversed.
+
+- =named NAME= :: This clause gives a name other than =nil= to the implicit
+  block surrounding the loop.  The /name/ is the symbol to be
+  used as the block name.
+
+- =initially [do] FORMS…= :: This keyword introduces one or more Lisp forms which will be
+  executed before the loop itself begins (but after any variables
+  requested by =for= or =with= have been bound to their
+  initial values).  =initially= clauses can appear anywhere;
+  if there are several, they are executed in the order they appear
+  in the loop.  The keyword =do= is optional.
+
+- =finally [do] FORMS…= :: This introduces Lisp forms which will be executed after the loop
+  finishes (say, on request of a =for= or =while=).
+  =initially= and =finally= clauses may appear anywhere
+  in the loop construct, but they are executed (in the specified
+  order) at the beginning or end, respectively, of the loop.
+
+- =finally return FORM= :: This says that /form/ should be executed after the loop
+  is done to obtain a return value.  (Without this, or some other
+  clause like =collect= or =return=, the loop will simply
+  return =nil=.)  Variables bound by =for=, =with=,
+  or =into= will still contain their final values when /form/
+  is executed.
+
+- =do FORMS…= :: The word =do= may be followed by any number of Lisp expressions
+  which are executed as an implicit =progn= in the body of the
+  loop.  Many of the examples in this section illustrate the use of
+  =do=.
+
+- =return FORM= :: This clause causes the loop to return immediately.  The following
+  Lisp form is evaluated to give the return value of the loop
+  form.  The =finally= clauses, if any, are not executed.
+  Of course, =return= is generally used inside an =if= or
+  =unless=, as its use in a top-level loop clause would mean
+  the loop would never get to “loop” more than once.
+
+  The clause =return FORM= is equivalent to
+  =do (cl-return FORM)= (or =cl-return-from= if the loop
+  was named).  The =return= clause is implemented a bit more
+  efficiently, though.
+
+While there is no high-level way to add user extensions to =cl-loop=,
+this package does offer two properties called =cl-loop-handler=
+and =cl-loop-for-handler= which are functions to be called when a
+given symbol is encountered as a top-level loop clause or =for=
+clause, respectively.  Consult the source code in file
+=cl-macs.el= for details.
+
+This package's =cl-loop= macro is compatible with that of Common
+Lisp, except that a few features are not implemented:  =loop-finish=
+and data-type specifiers.  Naturally, the =for= clauses that
+iterate over keymaps, overlays, intervals, frames, windows, and
+buffers are Emacs-specific extensions.
+
+* Multiple Values
+:PROPERTIES:
+:CUSTOM_ID: multiple-values
+:END:
+
+In Info: [[info:cl#Multiple Values][Multiple Values]].
+
+Common Lisp functions can return zero or more results.  Emacs Lisp
+functions, by contrast, always return exactly one result.  This
+package makes no attempt to emulate Common Lisp multiple return
+values; Emacs versions of Common Lisp functions that return more
+than one value either return just the first value (as in
+=cl-compiler-macroexpand=) or return a list of values.
+This package /does/ define placeholders
+for the Common Lisp functions that work with multiple values, but
+in Emacs Lisp these functions simply operate on lists instead.
+The =cl-values= form, for example, is a synonym for =list=
+in Emacs.
+
+** Macro: =cl-multiple-value-bind= (var…) /values-form/ forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-multiple-value-bind
+:END:
+
+This form evaluates /values-form/, which must return a list of
+values.  It then binds the vars to these respective values,
+as if by =let=, and then executes the body /forms/.
+If there are more vars than values, the extra vars
+are bound to =nil=.  If there are fewer vars than
+values, the excess values are ignored.
+
+** Macro: =cl-multiple-value-setq= (var…) /form/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-multiple-value-setq
+:END:
+
+This form evaluates /form/, which must return a list of values.
+It then sets the vars to these respective values, as if by
+=setq=.  Extra vars or values are treated the same as
+in =cl-multiple-value-bind=.
+
+Since a perfect emulation is not feasible in Emacs Lisp, this
+package opts to keep it as simple and predictable as possible.
+
+* Macro-Writing Macros
+:PROPERTIES:
+:CUSTOM_ID: macro-writing-macros
+:END:
+
+In Info: [[info:cl#Macro-Writing Macros][Macro-Writing Macros]].
+
+This package includes two classic Common Lisp macro-writing macros to
+help render complex macrology easier to read.
+
+** Macro: =cl-with-gensyms= names… /body/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-with-gensyms
+:END:
+
+This macro expands to code that executes /body/ with each of the
+variables in /names/ bound to a fresh uninterned symbol, or
+/gensym/, in Common Lisp parlance.  For macros requiring more than
+one gensym, use of =cl-with-gensyms= shortens the code and
+renders one's intentions clearer.  Compare:
+
+#+begin_example
+(defmacro my-macro (foo)
+  (let ((bar (gensym "bar"))
+        (baz (gensym "baz"))
+        (quux (gensym "quux")))
+    `(let ((,bar (+ …)))
+       …)))
+
+(defmacro my-macro (foo)
+  (cl-with-gensyms (bar baz quux)
+    `(let ((,bar (+ …)))
+       …)))
+#+end_example
+
+** Macro: =cl-once-only= ((/variable/ form)…) /body/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-once-only
+:END:
+
+This macro is primarily to help the macro programmer ensure that forms
+supplied by the user of the macro are evaluated just once by its
+expansion even though the result of evaluating the form is to occur
+more than once.  Less often, this macro is used to ensure that forms
+supplied by the macro programmer are evaluated just once.
+
+Each /variable/ may be used to refer to the result of evaluating
+/form/ in /body/.  =cl-once-only= binds each
+/variable/ to a fresh uninterned symbol during the evaluation of
+/body/.  Then, =cl-once-only= wraps the final expansion in
+code to evaluate each /form/ and bind the result to the
+corresponding uninterned symbol.  Thus, when the macro writer
+substitutes the value for /variable/ into the expansion they are
+effectively referring to the result of evaluating /form/, rather
+than /form/ itself.  Another way to put this is that each
+/variable/ is bound to an expression for the (singular) result of
+evaluating /form/.
+
+The most common case is where /variable/ is one of the arguments
+to the macro being written, so =(variable variable)= may be
+abbreviated to just =variable=.
+
+For example, consider this macro:
+
+#+begin_example
+(defmacro my-list (x y &rest forms)
+  (let ((x-result (gensym))
+        (y-result (gensym)))
+    `(let ((,x-result ,x)
+           (,y-result ,y))
+       (list ,x-result ,y-result ,x-result ,y-result
+             (progn ,@forms))))
+#+end_example
+
+In a call like =(my-list (pop foo) …)= the intermediate
+binding to =x-result= ensures that the =pop= is not done
+twice.  But as a result the code is rather complex: the reader must
+keep track of how =x-result= really just means the first
+parameter of the call to the macro, and the required use of multiple
+gensyms to avoid variable capture by =(progn ,@forms)= obscures
+things further.  =cl-once-only= takes care of these details:
+
+#+begin_src emacs-lisp
+(defmacro my-list (x y &rest forms)
+  (cl-once-only (x y)
+    `(list ,x ,y ,x ,y
+           (progn ,@forms))))
+#+end_src

@@ -1,0 +1,186 @@
+#+TITLE: 4. Generic Functions
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/06-writing-methods.org][Writing Methods]].
+In Info: [[info:eieio#Writing Methods][Writing Methods]], [[info:elisp#Generic Functions][Generic Functions]].
+
+A /generic function/ has one name and several /methods/.  Which method
+runs depends on the arguments: their classes, types or values.  This
+is =cl-generic=, part of Emacs Lisp, and it works with EIEIO classes.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 4.1 =cl-defgeneric= and =cl-defmethod=
+Book: [[file:../eieio-book/06-writing-methods.org][Writing Methods]]
+
+=cl-defgeneric= declares the name, the arguments and the
+documentation.  Each =cl-defmethod= adds one method.  In the argument
+list, =(NAME CLASS)= /specializes/ that argument.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+(require 'cl-lib)
+
+(defclass ex4-dog () ((name :initarg :name)))
+(defclass ex4-puppy (ex4-dog) ())
+(defclass ex4-cat () ((name :initarg :name)))
+
+(cl-defgeneric ex4-greet (animal)
+  "Return the greeting of ANIMAL.")
+
+(cl-defmethod ex4-greet ((animal ex4-dog))
+  (format "%s: woof" (oref animal name)))
+
+(cl-defmethod ex4-greet ((animal ex4-cat))
+  (format "%s: meow" (oref animal name)))
+
+(list (ex4-greet (ex4-puppy :name "Bo"))
+      (ex4-greet (ex4-cat :name "Tom")))
+#+end_src
+
+The puppy has no method of its own, so it gets its parent's.  When
+several methods fit, the most specific one wins.  Calling a generic
+with something no method accepts is an error:
+
+#+NAME: error-no-method
+#+begin_src emacs-lisp
+(ex4-greet "a stranger")
+#+end_src
+
+* 4.2 Built-in types
+Book: [[info:elisp#Generic Functions][Generic Functions]]
+
+Methods are not limited to classes.  =integer=, =string=, =symbol=,
+=list=, =null= (that is, =nil=) and other built-in types work too.
+
+#+begin_src emacs-lisp
+(cl-defgeneric ex4-kind (x))
+(cl-defmethod ex4-kind ((_x integer)) "an integer")
+(cl-defmethod ex4-kind ((_x string)) "a string")
+(cl-defmethod ex4-kind ((_x list)) "a list")
+(cl-defmethod ex4-kind ((_x null)) "nothing")
+
+(mapcar #'ex4-kind (list 3 "three" '(3) nil))
+#+end_src
+
+=nil= is also a list, but =null= is more specific.
+
+* 4.3 =(eql VALUE)= and =(head SYMBOL)=
+Book: [[info:elisp#Generic Functions][Generic Functions]]
+
+=(eql VALUE)= matches one particular value; the value is evaluated, so
+quote a symbol.  =(head SYMBOL)= matches a list whose first element is
+that symbol.
+
+#+begin_src emacs-lisp
+(cl-defgeneric ex4-area-of (shape))
+(cl-defmethod ex4-area-of ((_shape (eql 'unit))) 1)
+(cl-defmethod ex4-area-of ((shape (head rectangle)))
+  (* (nth 1 shape) (nth 2 shape)))
+
+(list (ex4-area-of 'unit) (ex4-area-of '(rectangle 2 3)))
+#+end_src
+
+* 4.4 A default method
+Book: [[info:elisp#Generic Functions][Generic Functions]]
+
+A method with no specializer accepts anything.  It is the least
+specific, so it runs only when nothing else fits.
+
+#+begin_src emacs-lisp
+(cl-defmethod ex4-kind (x)
+  (format "something else: %S" x))
+
+(mapcar #'ex4-kind (list 3 2.5 [1]))
+#+end_src
+
+* Summary
+- =cl-defgeneric= declares; =cl-defmethod= adds a method.
+- =(ARG TYPE)= specializes on a class or a built-in type.
+- =(eql VALUE)= and =(head SYMBOL)= specialize on the value itself.
+- A method with no specializer is the default.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 4.1: Describe by type
+Define a generic function =(ex4-describe X)=: for an integer it
+returns ="number N"=, for a string ="string S"= (=N= and =S= being the
+value), for =nil= ="nothing"=, and for anything else ="something"=.
+
+#+NAME: ex-4.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "4.1")
+#+end_src
+
+** Exercise 4.2: Areas
+Define classes =ex4-square= (slot =side=, =:side=) and =ex4-circle=
+(slot =radius=, =:radius=), and a generic =(ex4-area SHAPE)= with a
+method for each.  Use =float-pi= for the circle.
+
+#+NAME: ex-4.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "4.2")
+#+end_src
+
+** Exercise 4.3: A tiny command runner
+Define a generic =(ex4-run COMMAND)=: the symbol =quit= gives ="bye"=;
+a list =(echo TEXT)= gives =TEXT=; anything else gives ="unknown"=.
+
+#+NAME: ex-4.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "4.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-4.1
+#+begin_src emacs-lisp
+(cl-defgeneric ex4-describe (x))
+(cl-defmethod ex4-describe ((x integer)) (format "number %d" x))
+(cl-defmethod ex4-describe ((x string)) (format "string %s" x))
+(cl-defmethod ex4-describe ((_x null)) "nothing")
+(cl-defmethod ex4-describe (_x) "something")
+#+end_src
+
+#+NAME: answer-4.2
+#+begin_src emacs-lisp
+(defclass ex4-square () ((side :initarg :side)))
+(defclass ex4-circle () ((radius :initarg :radius)))
+
+(cl-defgeneric ex4-area (shape))
+(cl-defmethod ex4-area ((shape ex4-square))
+  (expt (oref shape side) 2))
+(cl-defmethod ex4-area ((shape ex4-circle))
+  (* float-pi (expt (oref shape radius) 2)))
+#+end_src
+
+#+NAME: answer-4.3
+#+begin_src emacs-lisp
+(cl-defgeneric ex4-run (command))
+(cl-defmethod ex4-run ((_command (eql 'quit))) "bye")
+(cl-defmethod ex4-run ((command (head echo))) (nth 1 command))
+(cl-defmethod ex4-run (_command) "unknown")
+#+end_src

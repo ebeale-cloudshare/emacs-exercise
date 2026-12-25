@@ -1,0 +1,149 @@
+#+TITLE: 8. Symbols
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Symbols][Symbols]].
+
+This package defines several symbol-related features that were
+missing from Emacs Lisp.
+
+* Property Lists
+:PROPERTIES:
+:CUSTOM_ID: property-lists
+:END:
+
+In Info: [[info:cl#Property Lists][Property Lists]].
+
+These functions augment the standard Emacs Lisp functions =get=
+and =put= for operating on properties attached to symbols.
+There are also functions for working with property lists as
+first-class data structures not attached to particular symbols.
+
+** Function: =cl-get= /symbol/ /property/ &optional /default/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-get
+:END:
+
+This function is like =get=, except that if the property is
+not found, the /default/ argument provides the return value.
+(The Emacs Lisp =get= function always uses =nil= as
+the default; this package's =cl-get= is equivalent to Common
+Lisp's =get=.)
+
+The =cl-get= function is =setf=-able; when used in this
+fashion, the /default/ argument is allowed but ignored.
+
+** Function: =cl-remprop= /symbol/ /property/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-remprop
+:END:
+
+This function removes the entry for /property/ from the property
+list of /symbol/.  It returns a true value if the property was
+indeed found and removed, or =nil= if there was no such property.
+(This function was probably omitted from Emacs originally because,
+since =get= did not allow a /default/, it was very difficult
+to distinguish between a missing property and a property whose value
+was =nil=; thus, setting a property to =nil= was close
+enough to =cl-remprop= for most purposes.)
+
+** Function: =cl-getf= /place/ /property/ &optional /default/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-getf
+:END:
+
+This function scans the list /place/ as if it were a property
+list, i.e., a list of alternating property names and values.  If
+an even-numbered element of /place/ is found which is =eq=
+to /property/, the following odd-numbered element is returned.
+Otherwise, /default/ is returned (or =nil= if no default
+is given).
+
+In particular,
+
+#+begin_example
+(get sym prop)  ≡  (cl-getf (symbol-plist sym) prop)
+#+end_example
+
+It is valid to use =cl-getf= as a =setf= place, in which case
+its /place/ argument must itself be a valid =setf= place.
+The /default/ argument, if any, is ignored in this context.
+The effect is to change (via =setcar=) the value cell in the
+list that corresponds to /property/, or to cons a new property-value
+pair onto the list if the property is not yet present.
+
+#+begin_example
+(put sym prop val) ≡ (setf (cl-getf (symbol-plist sym) prop) val)
+#+end_example
+
+The =get= and =cl-get= functions are also =setf=-able.
+The fact that =default= is ignored can sometimes be useful:
+
+#+begin_src emacs-lisp
+(cl-incf (cl-get 'foo 'usage-count 0))
+#+end_src
+
+Here, symbol =foo='s =usage-count= property is incremented
+if it exists, or set to 1 (an incremented 0) otherwise.
+
+When not used as a =setf= form, =cl-getf= is just a regular
+function and its /place/ argument can actually be any Lisp
+expression.
+
+** Macro: =cl-remf= /place/ /property/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-remf
+:END:
+
+This macro removes the property-value pair for /property/ from
+the property list stored at /place/, which is any =setf=-able
+place expression.  It returns true if the property was found.  Note
+that if /property/ happens to be first on the list, this will
+effectively do a =(setf PLACE (cddr PLACE))=,
+whereas if it occurs later, this simply uses =setcdr= to splice
+out the property and value cells.
+
+* Creating Symbols
+:PROPERTIES:
+:CUSTOM_ID: creating-symbols
+:END:
+
+In Info: [[info:cl#Creating Symbols][Creating Symbols]].
+
+These functions create unique symbols, typically for use as
+temporary variables.
+
+** Function: =cl-gensym= &optional /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-gensym
+:END:
+
+This function creates a new, uninterned symbol (using =make-symbol=)
+with a unique name.  (The name of an uninterned symbol is relevant
+only if the symbol is printed.)  By default, the name is generated
+from an increasing sequence of numbers, =G1000=, =G1001=,
+=G1002=, etc.  If the optional argument /x/ is a string, that
+string is used as a prefix instead of =G=.  Uninterned symbols
+are used in macro expansions for temporary variables, to ensure that
+their names will not conflict with “real” variables in the user's
+code.
+
+(Internally, the variable =cl--gensym-counter= holds the counter
+used to generate names.  It is initialized with zero and incremented
+after each use.)
+
+** Function: =cl-gentemp= &optional /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-gentemp
+:END:
+
+This function is like =cl-gensym=, except that it produces a new
+/interned/ symbol.  If the symbol that is generated already
+exists, the function keeps incrementing the counter and trying
+again until a new symbol is generated.
+
+This package automatically creates all keywords that are called for by
+=&key= argument specifiers, and discourages the use of keywords
+as data unrelated to keyword arguments, so the related function
+=defkeyword= (to create self-quoting keyword symbols) is not
+provided.

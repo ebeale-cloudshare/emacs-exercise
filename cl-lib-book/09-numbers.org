@@ -1,0 +1,356 @@
+#+TITLE: 9. Numbers
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Numbers][Numbers]].
+
+This section defines a few simple Common Lisp operations on numbers
+that were left out of Emacs Lisp.
+
+* Predicates on Numbers
+:PROPERTIES:
+:CUSTOM_ID: predicates-on-numbers
+:END:
+
+In Info: [[info:cl#Predicates on Numbers][Predicates on Numbers]].
+
+These functions return =t= if the specified condition is
+true of the numerical argument, or =nil= otherwise.
+
+** Function: =cl-plusp= /number/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-plusp
+:END:
+
+This predicate tests whether /number/ is positive.  It is an
+error if the argument is not a number.
+
+** Function: =cl-minusp= /number/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-minusp
+:END:
+
+This predicate tests whether /number/ is negative.  It is an
+error if the argument is not a number.
+
+** Function: =cl-oddp= /integer/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-oddp
+:END:
+
+This predicate tests whether /integer/ is odd.  It is an
+error if the argument is not an integer.
+
+** Function: =cl-evenp= /integer/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-evenp
+:END:
+
+This predicate tests whether /integer/ is even.  It is an
+error if the argument is not an integer.
+
+** Function: =cl-digit-char-p= /char/ /radix/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-digit-char-p
+:END:
+
+Test if /char/ is a digit in the specified /radix/ (default is
+10).  If it is, return the numerical value of digit /char/ in
+/radix/.
+
+* Numerical Functions
+:PROPERTIES:
+:CUSTOM_ID: numerical-functions
+:END:
+
+In Info: [[info:cl#Numerical Functions][Numerical Functions]].
+
+These functions perform various arithmetic operations on numbers.
+
+** Function: =cl-gcd= &rest /integers/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-gcd
+:END:
+
+This function returns the Greatest Common Divisor of the arguments.
+For one argument, it returns the absolute value of that argument.
+For zero arguments, it returns zero.
+
+** Function: =cl-lcm= &rest /integers/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-lcm
+:END:
+
+This function returns the Least Common Multiple of the arguments.
+For one argument, it returns the absolute value of that argument.
+For zero arguments, it returns one.
+
+** Function: =cl-isqrt= /integer/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-isqrt
+:END:
+
+This function computes the “integer square root” of its integer
+argument, i.e., the greatest integer less than or equal to the true
+square root of the argument.
+
+** Function: =cl-floor= /number/ &optional /divisor/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-floor
+:END:
+
+With one argument, =cl-floor= returns a list of two numbers:
+The argument rounded down (toward minus infinity) to an integer,
+and the “remainder” which would have to be added back to the
+first return value to yield the argument again.  If the argument
+is an integer /x/, the result is always the list =(X 0)=.
+If the argument is a floating-point number, the first
+result is a Lisp integer and the second is a Lisp float between
+0 (inclusive) and 1 (exclusive).
+
+With two arguments, =cl-floor= divides /number/ by
+/divisor/, and returns the floor of the quotient and the
+corresponding remainder as a list of two numbers.  If
+=(cl-floor X Y)= returns =(Q R)=,
+then ~Q*Y + R = X~, with /r/
+between 0 (inclusive) and /r/ (exclusive).  Also, note
+that =(cl-floor X)= is exactly equivalent to
+=(cl-floor X 1)=.
+
+This function is entirely compatible with Common Lisp's =floor=
+function, except that it returns the two results in a list since
+Emacs Lisp does not support multiple-valued functions.
+
+** Function: =cl-ceiling= /number/ &optional /divisor/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-ceiling
+:END:
+
+This function implements the Common Lisp =ceiling= function,
+which is analogous to =floor= except that it rounds the
+argument or quotient of the arguments up toward plus infinity.
+The remainder will be between 0 and minus /r/.
+
+** Function: =cl-truncate= /number/ &optional /divisor/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-truncate
+:END:
+
+This function implements the Common Lisp =truncate= function,
+which is analogous to =floor= except that it rounds the
+argument or quotient of the arguments toward zero.  Thus it is
+equivalent to =cl-floor= if the argument or quotient is
+positive, or to =cl-ceiling= otherwise.  The remainder has
+the same sign as /number/.
+
+** Function: =cl-round= /number/ &optional /divisor/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-round
+:END:
+
+This function implements the Common Lisp =round= function,
+which is analogous to =floor= except that it rounds the
+argument or quotient of the arguments to the nearest integer.
+In the case of a tie (the argument or quotient is exactly
+halfway between two integers), it rounds to the even integer.
+
+** Function: =cl-mod= /number/ /divisor/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-mod
+:END:
+
+This function returns the same value as the second return value
+of =cl-floor=.
+
+** Function: =cl-rem= /number/ /divisor/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-rem
+:END:
+
+This function returns the same value as the second return value
+of =cl-truncate=.
+
+** Function: =cl-parse-integer= /string/ &key /start/ /end/ /radix/ /junk-allowed/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-parse-integer
+:END:
+
+This function implements the Common Lisp =parse-integer=
+function.  It parses an integer in the specified /radix/ from the
+substring of /string/ between /start/ and /end/.  Any
+leading and trailing whitespace chars are ignored.  The function
+signals an error if the substring between /start/ and /end/
+cannot be parsed as an integer, unless /junk-allowed/ is
+non-=nil=.
+
+* Random Numbers
+:PROPERTIES:
+:CUSTOM_ID: random-numbers
+:END:
+
+In Info: [[info:cl#Random Numbers][Random Numbers]].
+
+This package also provides an implementation of the Common Lisp
+random number generator.  It uses its own additive-congruential
+algorithm, which is much more likely to give statistically clean
+random numbers than the simple generators supplied by many
+operating systems.
+
+** Function: =cl-random= /number/ &optional /state/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-random
+:END:
+
+This function returns a random nonnegative number less than
+/number/, and of the same type (either integer or floating-point).
+The /state/ argument should be a =random-state= object
+that holds the state of the random number generator.  The
+function modifies this state object as a side effect.  If
+/state/ is omitted, it defaults to the internal variable
+=cl--random-state=, which contains a pre-initialized
+default =random-state= object.  (Since any number of programs in
+the Emacs process may be accessing =cl--random-state= in
+interleaved fashion, the sequence generated from this will be
+irreproducible for all intents and purposes.)
+
+** Function: =cl-make-random-state= &optional /state/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-make-random-state
+:END:
+
+This function creates or copies a =random-state= object.
+If /state/ is omitted or =nil=, it returns a new copy of
+=cl--random-state=.  This is a copy in the sense that future
+sequences of calls to =(cl-random N)= and
+=(cl-random N S)= (where /s/ is the new
+random-state object) will return identical sequences of random
+numbers.
+
+If /state/ is a =random-state= object, this function
+returns a copy of that object.  If /state/ is =t=, this
+function returns a new =random-state= object seeded from the
+date and time.  As an extension to Common Lisp, /state/ may also
+be an integer in which case the new object is seeded from that
+integer; each different integer seed will result in a completely
+different sequence of random numbers.
+
+It is valid to print a =random-state= object to a buffer or
+file and later read it back with =read=.  If a program wishes
+to use a sequence of pseudo-random numbers which can be reproduced
+later for debugging, it can call =(cl-make-random-state t)= to
+get a new sequence, then print this sequence to a file.  When the
+program is later rerun, it can read the original run's random-state
+from the file.
+
+** Function: =cl-random-state-p= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-random-state-p
+:END:
+
+This predicate returns =t= if /object/ is a
+=random-state= object, or =nil= otherwise.
+
+* Implementation Parameters
+:PROPERTIES:
+:CUSTOM_ID: implementation-parameters
+:END:
+
+In Info: [[info:cl#Implementation Parameters][Implementation Parameters]].
+
+This package defines several useful constants having to do with
+floating-point numbers.
+
+It determines their values by exercising the computer's
+floating-point arithmetic in various ways.  Because this operation
+might be slow, the code for initializing them is kept in a separate
+function that must be called before the parameters can be used.
+
+** Function: =cl-float-limits= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-float-limits
+:END:
+
+This function makes sure that the Common Lisp floating-point parameters
+like =cl-most-positive-float= have been initialized.  Until it is
+called, these parameters have unspecified values.
+If the parameters have already been initialized, the function returns
+immediately.
+
+Since true Common Lisp supports up to four different kinds of floating-point
+numbers, it has families of constants like
+=most-positive-single-float=, =most-positive-double-float=,
+=most-positive-long-float=, and so on.  This package uses just
+one set of constants because Emacs has only one kind of
+floating-point number, namely the IEEE binary64 floating-point format.
+See [[info:elisp#Float Basics][Float Basics]].
+
+** Variable: =cl-most-positive-float= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-most-positive-float
+:END:
+
+This constant equals the largest finite value a Lisp float can hold.
+For IEEE binary64 format, this equals =(- (expt 2 1024) (expt 2
+971))=, which equals =1.7976931348623157e+308=.
+
+** Variable: =cl-most-negative-float= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-most-negative-float
+:END:
+
+This constant equals the most negative finite value a Lisp float can hold.
+For IEEE binary64 format, this equals =(- cl-most-positive-float)=.
+
+** Variable: =cl-least-positive-normalized-float= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-least-positive-normalized-float
+:END:
+
+This constant equals the smallest positive Lisp float that is
+/normalized/, i.e., that has full precision.
+For IEEE binary64 format, this equals =(expt 2 -1022)=,
+which equals =2.2250738585072014e-308=.
+
+** Variable: =cl-least-positive-float= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-least-positive-float
+:END:
+
+This constant equals the smallest Lisp float value greater than zero.
+For IEEE binary64 format, this equals =5e-324= (which equals
+=(expt 2 -1074)=) if subnormal numbers are supported, and
+=cl-least-positive-normalized-float= otherwise.
+
+** Variable: =cl-least-negative-float= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-least-negative-float
+:END:
+
+This constant is the negative counterpart of =cl-least-positive-float=.
+
+** Variable: =cl-least-negative-normalized-float= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-least-negative-normalized-float
+:END:
+
+This constant is the negative counterpart of
+=cl-least-positive-normalized-float=.
+
+** Variable: =cl-float-epsilon= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-float-epsilon
+:END:
+
+This constant is the smallest positive Lisp float that can be added
+to 1.0 to produce a distinct value.  Adding a smaller number to 1.0
+will yield 1.0 again due to roundoff.  For IEEE binary64 format, this
+equals =(expt 2 -52)=, which equals =2.220446049250313e-16=.
+
+** Variable: =cl-float-negative-epsilon= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-cl-float-negative-epsilon
+:END:
+
+This is the smallest positive value that can be subtracted from
+1.0 to produce a distinct value.  For IEEE binary64 format, this
+equals =(expt 2 -53)=, which equals =1.1102230246251565e-16=.

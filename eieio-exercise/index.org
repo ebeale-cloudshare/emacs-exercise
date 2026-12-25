@@ -1,0 +1,50 @@
+#+TITLE: EIEIO, Hands On
+#+STARTUP: showall
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* How this works
+
+A hands-on companion to /EIEIO/, the object system of Emacs Lisp.  Its
+manual comes with Emacs ([[info:eieio#Top][open it in Info]]), and this project has it
+as an Org book: [[file:../eieio-book/index.org][eieio-book]].  Each chapter here is an Org file that
+explains one topic briefly, in its own words, and links to the
+manual's sections for the full story.
+
+In every chapter:
+- *Example blocks* are there to run.  =C-c C-c= in a block runs it and
+  shows its value under it.  Blocks named =error-...= show an error on
+  purpose.
+- *Exercises* are at the end.  Write your code in the block named
+  =ex-N.M=, run it, then run the check block under it.  The check says
+  =PASS=, or what is still wrong.
+- *Answers* are at the very end of each file, under a heading you can
+  leave folded.
+
+The checks are ERT tests: see =checks/NN.el= in this folder, and the
+[[file:../ert-exercise/index.org][ERT course]] for how they work.  Org asks "Evaluate this code block?"
+each time you run a block.  To stop it asking in one buffer:
+
+: M-: (setq-local org-confirm-babel-evaluate nil) RET
+
+The files change as you work (results appear under blocks, your code
+fills the exercises); =git checkout eieio-exercise= puts them back.
+
+* Chapters
+1. [[file:01-classes-and-objects.org][Classes and Objects]]: =defclass=, =make-instance=, slots
+2. [[file:02-slot-options.org][Slot Options]]: =:type=, accessors, shared slots
+3. [[file:03-inheritance.org][Inheritance]]: parents, overriding, abstract classes
+4. [[file:04-generic-functions.org][Generic Functions]]: =cl-defmethod= and what it dispatches on
+5. [[file:05-method-combination.org][Method Combination]]: next method, =:before=, =:after=, =:around=
+6. [[file:06-object-lifecycle.org][The Life of an Object]]: =initialize-instance=, =clone=, printing
+7. [[file:07-introspection.org][Introspection]]: asking objects and classes about themselves
+8. [[file:08-base-classes.org][Base Classes]]: tracker, singleton, persistent, inheritor
+
+* Progress
+Run this block to see which exercises you have passed.  Passing checks
+are remembered in =.progress.eld= in this folder (git ignores it).
+
+#+begin_src emacs-lisp
+(course-progress "eieio")
+#+end_src
+
+=M-x course-forget-progress= starts again.

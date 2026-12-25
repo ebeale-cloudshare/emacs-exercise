@@ -1,0 +1,201 @@
+#+TITLE: 3. Tests That Catch Bugs
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/03-how-to-write-tests.org][How to Write Tests]].
+In Info: [[info:ert#How to Write Tests][How to Write Tests]].
+
+A test that passes proves little: =(should t)= passes too.  A test is
+worth something when it /fails/ on wrong code.  This chapter is about
+writing such tests, and about how to tell whether yours is one.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 3.1 Edge cases
+Book: [[file:../ert-book/03-how-to-write-tests.org::#useful-techniques][Useful Techniques]]
+
+Bugs like the edges: the empty list, the empty string, zero, a negative
+number, the first and last element, a value exactly on a limit.  Test
+a typical input, then each edge that could behave differently.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(defun ex3-last (list)
+  "Return the last element of LIST, or nil if LIST is empty."
+  (car (last list)))
+
+(ert-deftest ex3-last-test ()
+  (should (equal (ex3-last '(a b c)) 'c))
+  (should (equal (ex3-last '(a)) 'a))
+  (should-not (ex3-last '())))
+
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex3-last-test)))
+#+end_src
+
+* 3.2 Testing the tester: mutants
+Book: [[file:../ert-book/06-other-testing-concepts.org::#mocks-and-stubs][Mocks and Stubs]] (the tool used below, =cl-letf=, returns in chapter 6)
+
+/Mutation testing/ turns the question around.  Make copies of the
+function with a small bug planted in each (the /mutants/), and run the
+test against every copy.  A test that fails has /caught/ (or /killed/)
+the mutant.  A mutant that survives shows a hole in the test.
+
+This test looks reasonable:
+
+#+begin_src emacs-lisp
+(defun ex3-sign (n)
+  (cond ((> n 0) 1) ((< n 0) -1) (t 0)))
+
+(ert-deftest ex3-sign-test ()
+  (should (= (ex3-sign 8) 1))
+  (should (= (ex3-sign -8) -1)))
+#+end_src
+
+Now plant a mutant that forgets zero.  =cl-letf= on =symbol-function=
+replaces the function while the body runs, then puts it back.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(cl-letf (((symbol-function 'ex3-sign)
+           (lambda (n) (if (< n 0) -1 1))))
+  (ert-test-passed-p (ert-run-test (ert-get-test 'ex3-sign-test))))
+#+end_src
+
+=t=: the mutant survived, because the test never asks about 0.
+
+*This is how the checks of this course work.*  Each one runs your test
+against a correct function, where it must pass, and against mutants,
+where it must fail.  Failing the correct function is wrong too, so
+=(should nil)= gets you nowhere.
+
+* 3.3 One behaviour per test
+Book: [[file:../ert-book/03-how-to-write-tests.org::#useful-techniques][Useful Techniques]]
+
+A test stops at its first failed =should=.  If one test checks five
+behaviours, a failure hides the state of the other four.  Give each
+behaviour its own test, and name the test after it: the list of failed
+names then says what is broken.
+
+#+begin_src emacs-lisp
+(ert-deftest ex3-sign-positive-test ()
+  (should (= (ex3-sign 8) 1)))
+
+(ert-deftest ex3-sign-zero-test ()
+  (should (= (ex3-sign 0) 0)))
+
+(cl-letf (((symbol-function 'ex3-sign)
+           (lambda (n) (if (< n 0) -1 1))))
+  (mapcar (lambda (name)
+            (list name (ert-test-passed-p (ert-run-test (ert-get-test name)))))
+          '(ex3-sign-positive-test ex3-sign-zero-test)))
+#+end_src
+
+* Summary
+- Test typical inputs and the edges.
+- A good test fails on wrong code.  Check that by planting bugs.
+- One behaviour per test, named after the behaviour.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 3.1: Every branch of clamp
+=(ex3-clamp N LO HI)= returns =N= moved into the range =LO= to =HI=.
+Write =ex3-clamp-test= so that no mutant survives.
+
+#+begin_src emacs-lisp
+(defun ex3-clamp (n lo hi)
+  (max lo (min hi n)))
+#+end_src
+
+#+NAME: ex-3.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "3.1")
+#+end_src
+
+** Exercise 3.2: Leap years
+A year is a leap year when it divides by 4, except centuries, which
+must divide by 400.  Write =ex3-leap-test= for =ex3-leap-p=.
+
+#+begin_src emacs-lisp
+(defun ex3-leap-p (year)
+  (and (= 0 (% year 4))
+       (or (/= 0 (% year 100))
+           (= 0 (% year 400)))))
+#+end_src
+
+#+NAME: ex-3.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "3.2")
+#+end_src
+
+** Exercise 3.3: One behaviour per test
+=ex3-initials= returns the capital initials of a name: ="ada lovelace"=
+gives ="AL"=, and the empty string gives the empty string.  Write /two/ tests:
+=ex3-initials-words-test= for names with words, and
+=ex3-initials-empty-test= for the empty string.
+
+#+begin_src emacs-lisp
+(defun ex3-initials (name)
+  (mapconcat (lambda (word) (upcase (substring word 0 1)))
+             (split-string name " " t)
+             ""))
+#+end_src
+
+The check also makes sure each test sticks to its own subject: a bug in
+one behaviour must not fail the other test.
+
+#+NAME: ex-3.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "3.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-3.1
+#+begin_src emacs-lisp
+(ert-deftest ex3-clamp-test ()
+  (should (= (ex3-clamp 5 1 10) 5))
+  (should (= (ex3-clamp -5 1 10) 1))
+  (should (= (ex3-clamp 50 1 10) 10)))
+#+end_src
+
+#+NAME: answer-3.2
+#+begin_src emacs-lisp
+(ert-deftest ex3-leap-test ()
+  (should (ex3-leap-p 2024))
+  (should (ex3-leap-p 2000))
+  (should-not (ex3-leap-p 1900))
+  (should-not (ex3-leap-p 2023)))
+#+end_src
+
+#+NAME: answer-3.3
+#+begin_src emacs-lisp
+(ert-deftest ex3-initials-words-test ()
+  (should (equal (ex3-initials "ada lovelace") "AL")))
+
+(ert-deftest ex3-initials-empty-test ()
+  (should (equal (ex3-initials "") "")))
+#+end_src

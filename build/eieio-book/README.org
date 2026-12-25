@@ -1,0 +1,16 @@
+#+TITLE: Source of the EIEIO manual edition
+
+These files are the Texinfo source of the /EIEIO (Enhanced Implementation of Emacs Interpreted Objects)/
+manual, copied unchanged from the GNU Emacs source tree
+(=doc/misc/eieio.texi=, with =doc/emacs/docstyle.texi= and
+=doc/emacs/doclicense.texi=) at commit 489c49e190d (Emacs 31.0.50
+development tree).
+
+They are distributed under the GNU Free Documentation License, version
+1.3 or later, with no Invariant Sections; see =doclicense.texi=.
+
+=../build-eieio-book.el= and =../build-eieio-book.py= (thin wrappers around
+=../misc-manual-book.el= and =../misc_manual_book.py=) turn them into
+the Org edition in =../../eieio-book/=.  The two must produce byte-identical
+output.  Never edit the generated Org files: change the converter (both
+ports) and rebuild.

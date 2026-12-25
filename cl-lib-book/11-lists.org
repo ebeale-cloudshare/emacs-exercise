@@ -1,0 +1,351 @@
+#+TITLE: 11. Lists
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Lists][Lists]].
+
+The functions described here operate on lists.
+
+* List Functions
+:PROPERTIES:
+:CUSTOM_ID: list-functions
+:END:
+
+In Info: [[info:cl#List Functions][List Functions]].
+
+This section describes a number of simple operations on lists,
+i.e., chains of cons cells.
+
+** Function: =cl-first= /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-first
+:END:
+
+This function is a synonym for =(car X)=.  Likewise,
+the functions =cl-second=, =cl-third=, …, through
+=cl-tenth= return the given element of the list /x/.
+
+** Function: =cl-rest= /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-rest
+:END:
+
+This function is a synonym for =(cdr X)=.
+
+** Function: =cl-endp= /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-endp
+:END:
+
+This function acts like =null=, but signals an error if =x=
+is neither a =nil= nor a cons cell.
+
+** Function: =cl-list-length= /x/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-list-length
+:END:
+
+This function returns the length of list /x/, exactly like
+=(length X)=, except that if /x/ is a circular
+list (where the CDR-chain forms a loop rather than terminating
+with =nil=), this function returns =nil=.  (The regular
+=length= function would get stuck if given a circular list.
+See also the =safe-length= function.)
+
+** Function: =cl-list*= /arg/ &rest /others/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-list_2a
+:END:
+
+This function constructs a list of its arguments.  The final
+argument becomes the CDR of the last cell constructed.
+Thus, =(cl-list* A B C)= is equivalent to
+=(cons A (cons B C))=, and
+=(cl-list* A B nil)= is equivalent to
+=(list A B)=.
+
+** Function: =cl-ldiff= /list/ /sublist/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-ldiff
+:END:
+
+If /sublist/ is a sublist of /list/, i.e., is =eq= to
+one of the cons cells of /list/, then this function returns
+a copy of the part of /list/ up to but not including
+/sublist/.  For example, =(cl-ldiff x (cddr x))= returns
+the first two elements of the list =x=.  The result is a
+copy; the original /list/ is not modified.  If /sublist/
+is not a sublist of /list/, a copy of the entire /list/
+is returned.
+
+** Function: =cl-copy-list= /list/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-copy-list
+:END:
+
+This function returns a copy of the list /list/.  It copies
+dotted lists like =(1 2 . 3)= correctly.
+
+** Function: =cl-tree-equal= /x/ /y/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-tree-equal
+:END:
+
+This function compares two trees of cons cells.  If /x/ and
+/y/ are both cons cells, their CARs and CDRs are
+compared recursively.  If neither /x/ nor /y/ is a cons
+cell, they are compared by =eql=, or according to the
+specified test.  The =:key= function, if specified, is
+applied to the elements of both trees.  See [[file:10-sequences.org][Sequences]].
+
+* Substitution of Expressions
+:PROPERTIES:
+:CUSTOM_ID: substitution-of-expressions
+:END:
+
+In Info: [[info:cl#Substitution of Expressions][Substitution of Expressions]].
+
+These functions substitute elements throughout a tree of cons
+cells.  (See [[file:10-sequences.org::#sequence-functions][Sequence Functions]], for the =cl-substitute=
+function, which works on just the top-level elements of a list.)
+
+** Function: =cl-subst= /new/ /old/ /tree/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-subst
+:END:
+
+This function substitutes occurrences of /old/ with /new/
+in /tree/, a tree of cons cells.  It returns a substituted
+tree, which will be a copy except that it may share storage with
+the argument /tree/ in parts where no substitutions occurred.
+The original /tree/ is not modified.  This function recurses
+on, and compares against /old/, both CARs and CDRs
+of the component cons cells.  If /old/ is itself a cons cell,
+then matching cells in the tree are substituted as usual without
+recursively substituting in that cell.  Comparisons with /old/
+are done according to the specified test (=eql= by default).
+The =:key= function is applied to the elements of the tree
+but not to /old/.
+
+** Function: =cl-nsubst= /new/ /old/ /tree/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-nsubst
+:END:
+
+This function is like =cl-subst=, except that it works by
+destructive modification (by =setcar= or =setcdr=)
+rather than copying.
+
+The =cl-subst-if=, =cl-subst-if-not=, =cl-nsubst-if=, and
+=cl-nsubst-if-not= functions are defined similarly.
+
+** Function: =cl-sublis= /alist/ /tree/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-sublis
+:END:
+
+This function is like =cl-subst=, except that it takes an
+association list /alist/ of /old/-/new/ pairs.
+Each element of the tree (after applying the =:key=
+function, if any), is compared with the CARs of
+/alist/; if it matches, it is replaced by the corresponding
+CDR.
+
+** Function: =cl-nsublis= /alist/ /tree/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-nsublis
+:END:
+
+This is a destructive version of =cl-sublis=.
+
+* Lists as Sets
+:PROPERTIES:
+:CUSTOM_ID: lists-as-sets
+:END:
+
+In Info: [[info:cl#Lists as Sets][Lists as Sets]].
+
+These functions perform operations on lists that represent sets of
+elements.  All these functions (unless otherwise specified) default to
+using =eql= as the test function, but that can be modified by the
+=:test= parameter.
+
+** Function: =cl-member= /item/ /list/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-member
+:END:
+
+This function searches /list/ for an element matching /item/.
+If a match is found, it returns the cons cell whose CAR was
+the matching element.  Otherwise, it returns =nil=.  Elements
+are compared by =eql= by default; you can use the =:test=,
+=:test-not=, and =:key= arguments to modify this behavior.
+See [[file:10-sequences.org][Sequences]].
+
+The standard Emacs lisp function =member= uses =equal= for
+comparisons; it is equivalent to =(cl-member ITEM LIST
+:test 'equal)=.
+
+The =cl-member-if= and =cl-member-if-not= functions
+analogously search for elements that satisfy a given predicate.
+
+** Function: =cl-tailp= /sublist/ /list/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-tailp
+:END:
+
+This function returns =t= if /sublist/ is a sublist of
+/list/, i.e., if /sublist/ is =eql= to /list/ or to
+any of its CDRs.
+
+** Function: =cl-adjoin= /item/ /list/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-adjoin
+:END:
+
+This function conses /item/ onto the front of /list/,
+like =(cons ITEM LIST)=, but only if /item/
+is not already present on the list (as determined by =cl-member=).
+If a =:key= argument is specified, it is applied to
+/item/ as well as to the elements of /list/ during
+the search, on the reasoning that /item/ is “about” to
+become part of the list.
+
+** Function: =cl-union= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-union
+:END:
+
+This function combines two lists that represent sets of items,
+returning a list that represents the union of those two sets.
+The resulting list contains all items that appear in /list1/
+or /list2/, and no others.  If an item appears in both
+/list1/ and /list2/ it is copied only once.  If
+an item is duplicated in /list1/ or /list2/, it is
+undefined whether or not that duplication will survive in the
+result list.  The order of elements in the result list is also
+undefined.
+
+** Function: =cl-nunion= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-nunion
+:END:
+
+This is a destructive version of =cl-union=; rather than copying,
+it tries to reuse the storage of the argument lists if possible.
+
+** Function: =cl-intersection= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-intersection
+:END:
+
+This function computes the intersection of the sets represented
+by /list1/ and /list2/.  It returns the list of items
+that appear in both /list1/ and /list2/.
+
+** Function: =cl-nintersection= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-nintersection
+:END:
+
+This is a destructive version of =cl-intersection=.  It
+tries to reuse storage of /list1/ rather than copying.
+It does /not/ reuse the storage of /list2/.
+
+** Function: =cl-set-difference= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-set-difference
+:END:
+
+This function computes the “set difference” of /list1/
+and /list2/, i.e., the set of elements that appear in
+/list1/ but /not/ in /list2/.
+
+** Function: =cl-nset-difference= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-nset-difference
+:END:
+
+This is a destructive =cl-set-difference=, which will try
+to reuse /list1/ if possible.
+
+** Function: =cl-set-exclusive-or= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-set-exclusive-or
+:END:
+
+This function computes the “set exclusive or” of /list1/
+and /list2/, i.e., the set of elements that appear in
+exactly one of /list1/ and /list2/.
+
+** Function: =cl-nset-exclusive-or= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-nset-exclusive-or
+:END:
+
+This is a destructive =cl-set-exclusive-or=, which will try
+to reuse /list1/ and /list2/ if possible.
+
+** Function: =cl-subsetp= /list1/ /list2/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-subsetp
+:END:
+
+This function checks whether /list1/ represents a subset
+of /list2/, i.e., whether every element of /list1/
+also appears in /list2/.
+
+* Association Lists
+:PROPERTIES:
+:CUSTOM_ID: association-lists
+:END:
+
+In Info: [[info:cl#Association Lists][Association Lists]].
+
+An /association list/ is a list representing a mapping from
+one set of values to another; any list whose elements are cons
+cells is an association list.
+
+** Function: =cl-assoc= /item/ /a-list/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-assoc
+:END:
+
+This function searches the association list /a-list/ for an
+element whose CAR matches (in the sense of =:test=,
+=:test-not=, and =:key=, or by comparison with =eql=)
+a given /item/.  It returns the matching element, if any,
+otherwise =nil=.  It ignores elements of /a-list/ that
+are not cons cells.  (This corresponds to the behavior of
+=assq= and =assoc= in Emacs Lisp; Common Lisp's
+=assoc= ignores ‘nil’s but considers any other non-cons
+elements of /a-list/ to be an error.)
+
+** Function: =cl-rassoc= /item/ /a-list/ =&key :test :test-not :key= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-rassoc
+:END:
+
+This function searches for an element whose CDR matches
+/item/.  If /a-list/ represents a mapping, this applies
+the inverse of the mapping to /item/.
+
+The =cl-assoc-if=, =cl-assoc-if-not=, =cl-rassoc-if=,
+and =cl-rassoc-if-not= functions are defined similarly.
+
+Two simple functions for constructing association lists are:
+
+** Function: =cl-acons= /key/ /value/ /alist/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-acons
+:END:
+
+This is equivalent to =(cons (cons KEY VALUE) ALIST)=.
+
+** Function: =cl-pairlis= /keys/ /values/ &optional /alist/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-pairlis
+:END:
+
+This is equivalent to =(nconc (cl-mapcar 'cons KEYS VALUES)
+ALIST)=.

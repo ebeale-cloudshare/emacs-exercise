@@ -1,0 +1,205 @@
+#+TITLE: 7. Structures
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/12-structures.org][Structures]], [[file:../cl-lib-book/12-structures.org::#def-macro-cl-defstruct][cl-defstruct]].
+In Info: [[info:cl#Structures][Structures]].
+
+=cl-defstruct= defines a new kind of record with named fields, and
+writes the functions to make, test, read and copy it.
+
+* 7.1 A first structure
+Book: [[file:../cl-lib-book/12-structures.org::#def-macro-cl-defstruct][cl-defstruct]]
+
+Each slot is a name, or =(NAME DEFAULT)=.  For a structure =NAME= you
+get =make-NAME= (keyword arguments), =NAME-p=, =copy-NAME= and one
+accessor =NAME-SLOT= per slot.  Accessors work with =setf=.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(cl-defstruct ex7-person
+  name
+  (age 0))
+
+(let* ((p (make-ex7-person :name "Ada"))
+       (q (copy-ex7-person p)))
+  (setf (ex7-person-age q) 36)
+  (list p q (ex7-person-p p) (ex7-person-name q)))
+#+end_src
+
+=copy-NAME= is shallow: lists inside the slots are shared.
+
+* 7.2 Your own constructor
+Book: [[file:../cl-lib-book/12-structures.org::#def-macro-cl-defstruct][cl-defstruct]]
+
+Options go in a list with the name.  =(:constructor NAME ARGS)= makes
+a constructor that takes its arguments as the list =ARGS= says, by
+position if you like (a "BOA" constructor, /by order of arguments/).
+=&optional= and =&key= work there, with defaults.
+
+#+begin_src emacs-lisp
+(cl-defstruct (ex7-range
+               (:constructor ex7-range (low &optional (high low))))
+  low high)
+
+(list (ex7-range 1 5) (ex7-range 3))
+#+end_src
+
+=make-ex7-range= still exists.  =(:constructor nil)= suppresses it.
+
+* 7.3 Inheriting with =:include=
+Book: [[file:../cl-lib-book/12-structures.org::#def-macro-cl-defstruct][cl-defstruct]]
+
+=(:include PARENT)= starts with the parent's slots.  The parent's
+accessors and predicate accept the child too.
+
+#+begin_src emacs-lisp
+(cl-defstruct (ex7-employee (:include ex7-person))
+  company)
+
+(let ((e (make-ex7-employee :name "Alan" :company "NPL")))
+  (list (ex7-person-name e) (ex7-person-p e) (ex7-employee-company e)))
+#+end_src
+
+* 7.4 Plain lists and vectors
+Book: [[file:../cl-lib-book/12-structures.org::#def-macro-cl-defstruct][cl-defstruct]], [[file:../cl-lib-book/12-structures.org::#def-function-cl-struct-slot-value][cl-struct-slot-value]]
+
+Normally a structure is a record.  =(:type list)= or =(:type vector)=
+stores it as that instead, with no tag and so no predicate.  Adding
+=:named= keeps the tag (and the predicate) in the first element.
+
+#+begin_src emacs-lisp
+(cl-defstruct (ex7-pair (:type list)) left right)
+(cl-defstruct (ex7-tagged (:type vector) :named) value)
+
+(list (make-ex7-pair :left 1 :right 2)
+      (make-ex7-tagged :value 3))
+#+end_src
+
+* 7.5 Methods that dispatch on structures
+Book: [[file:../cl-lib-book/12-structures.org][Structures]]
+
+A structure name is a type, so =cl-defmethod= can give one function a
+different body for each.  A child's method may run its parent's with
+=cl-call-next-method=.
+
+#+begin_src emacs-lisp
+(cl-defgeneric ex7-describe (thing)
+  "Describe THING in a sentence.")
+
+(cl-defmethod ex7-describe ((p ex7-person))
+  (format "%s is a person" (ex7-person-name p)))
+
+(cl-defmethod ex7-describe ((e ex7-employee))
+  (format "%s at %s" (cl-call-next-method) (ex7-employee-company e)))
+
+(list (ex7-describe (make-ex7-person :name "Ada"))
+      (ex7-describe (make-ex7-employee :name "Alan" :company "NPL")))
+#+end_src
+
+* Summary
+- =cl-defstruct= writes =make-=, =-p=, =copy-= and accessors.
+- =:constructor= controls how objects are made; =:include= inherits.
+- =:type= stores a structure as a list or vector; =:named= tags it.
+- =cl-defmethod= dispatches on structure types.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 7.1: An item
+Define a structure =ex7-item= with slots =name=, =price= (default 0)
+and =qty= (default 1).
+#+NAME: ex-7.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "7.1")
+#+end_src
+
+** Exercise 7.2: A vector by position
+Define a structure =ex7-vec= with slots =x= and =y=, and a constructor
+also named =ex7-vec= that takes them by position: =(ex7-vec 2 5)=.
+When =y= is left out, it equals =x=.
+#+NAME: ex-7.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "7.2")
+#+end_src
+
+** Exercise 7.3: A perishable item
+Define =ex7-perishable=, a structure that includes =ex7-item= and adds
+a slot =days= with default 7.  (Exercise 7.1 must pass first.)
+#+NAME: ex-7.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "7.3")
+#+end_src
+
+** Exercise 7.4: What is it worth?
+Write methods for a generic function =(ex7-worth THING)=.  An
+=ex7-item= is worth its price times its quantity.  An =ex7-perishable=
+with 0 days left is worth 0, and otherwise the same as any item.
+(Exercises 7.1 and 7.3 must pass first.)
+#+NAME: ex-7.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "7.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-7.1
+#+begin_src emacs-lisp
+(cl-defstruct ex7-item
+  name
+  (price 0)
+  (qty 1))
+#+end_src
+
+#+NAME: answer-7.2
+#+begin_src emacs-lisp
+(cl-defstruct (ex7-vec
+               (:constructor ex7-vec (x &optional (y x))))
+  x y)
+#+end_src
+
+#+NAME: answer-7.3
+#+begin_src emacs-lisp
+(cl-defstruct (ex7-perishable (:include ex7-item))
+  (days 7))
+#+end_src
+
+#+NAME: answer-7.4
+#+begin_src emacs-lisp
+(cl-defmethod ex7-worth ((item ex7-item))
+  (* (ex7-item-price item) (ex7-item-qty item)))
+
+(cl-defmethod ex7-worth ((item ex7-perishable))
+  (if (= (ex7-perishable-days item) 0)
+      0
+    (cl-call-next-method)))
+#+end_src

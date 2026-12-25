@@ -1,0 +1,166 @@
+#+TITLE: 4. Predicates
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Predicates][Predicates]].
+
+This section describes functions for testing whether various
+facts are true or false.
+
+* Type Predicates
+:PROPERTIES:
+:CUSTOM_ID: type-predicates
+:END:
+
+In Info: [[info:cl#Type Predicates][Type Predicates]].
+
+** Function: =cl-typep= /object/ /type/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-typep
+:END:
+
+Check if /object/ is of type /type/, where /type/ is a
+(quoted) type name of the sort used by Common Lisp.  For example,
+=(cl-typep foo 'integer)= is equivalent to =(integerp foo)=.
+
+The /type/ argument to the above function is either a symbol
+or a list beginning with a symbol.
+
+- If the type name is a symbol, Emacs appends =-p= to the
+  symbol name to form the name of a predicate function for testing
+  the type.  (Built-in predicates whose names end in =p= rather
+  than =-p= are used when appropriate.)
+
+- The type symbol =t= stands for the union of all types.
+  =(cl-typep OBJECT t)= is always true.  Likewise, the
+  type symbol =nil= stands for nothing at all, and
+  =(cl-typep OBJECT nil)= is always false.
+
+- The type symbol =null= represents the symbol =nil=.
+  Thus =(cl-typep OBJECT 'null)= is equivalent to
+  =(null OBJECT)=.
+
+- The type symbol =atom= represents all objects that are not cons
+  cells.  Thus =(cl-typep OBJECT 'atom)= is equivalent to
+  =(atom OBJECT)=.
+
+- The type symbol =real= is a synonym for =number=, and
+  =fixnum= is a synonym for =integer=.
+
+- The type symbols =character= and =string-char= match
+  integers in the range from 0 to 255.
+
+- The type list =(integer LOW HIGH)= represents all
+  integers between /low/ and /high/, inclusive.  Either bound
+  may be a list of a single integer to specify an exclusive limit,
+  or a =*= to specify no limit.  The type =(integer * *)=
+  is thus equivalent to =integer=.
+
+- Likewise, lists beginning with =float=, =real=, or
+  =number= represent numbers of that type falling in a particular
+  range.
+
+- Lists beginning with =and=, =or=, and =not= form
+  combinations of types.  For example, =(or integer (float 0 *))=
+  represents all objects that are integers or non-negative floats.
+
+- Lists beginning with =member= or =cl-member= represent
+  objects =eql= to any of the following values.  For example,
+  =(member 1 2 3 4)= is equivalent to =(integer 1 4)=,
+  and =(member nil)= is equivalent to =null=.
+
+- Lists of the form =(satisfies PREDICATE)= represent
+  all objects for which /predicate/ returns true when called
+  with that object as an argument.
+
+The following function and macro (not technically predicates) are
+related to =cl-typep=.
+
+** Function: =cl-coerce= /object/ /type/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-coerce
+:END:
+
+This function attempts to convert /object/ to the specified
+/type/.  If /object/ is already of that type as determined by
+=cl-typep=, it is simply returned.  Otherwise, certain types of
+conversions will be made:  If /type/ is any sequence type
+(=string=, =list=, etc.) then /object/ will be
+converted to that type if possible.  If /type/ is
+=character=, then strings of length one and symbols with
+one-character names can be coerced.  If /type/ is =float=,
+then integers can be coerced in versions of Emacs that support
+floats.  In all other circumstances, =cl-coerce= signals an
+error.
+
+** Macro: =cl-deftype= /name/ /arglist/ forms… :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-cl-deftype
+:END:
+
+This macro defines a new type called /name/.  It is similar
+to =defmacro= in many ways; when /name/ is encountered
+as a type name, the body /forms/ are evaluated and should
+return a type specifier that is equivalent to the type.  The
+/arglist/ is a Common Lisp argument list of the sort accepted
+by =cl-defmacro=.  The type specifier =(NAME ARGS…)=
+is expanded by calling the expander with those arguments; the type
+symbol =NAME= is expanded by calling the expander with
+no arguments.  The /arglist/ is processed the same as for
+=cl-defmacro= except that optional arguments without explicit
+defaults use =*= instead of =nil= as the “default”
+default.  Some examples:
+
+#+begin_example
+(cl-deftype null () '(satisfies null))    ; predefined
+(cl-deftype list () '(or null cons))      ; predefined
+(cl-deftype unsigned-byte (&optional bits)
+  (list 'integer 0 (if (eq bits '*) bits (1- (ash 1 bits)))))
+(unsigned-byte 8)  ≡  (integer 0 255)
+(unsigned-byte)  ≡  (integer 0 *)
+unsigned-byte  ≡  (integer 0 *)
+#+end_example
+
+The last example shows how the Common Lisp =unsigned-byte=
+type specifier could be implemented if desired; this package does
+not implement =unsigned-byte= by default.
+
+The =cl-typecase= (see [[file:05-control-structure.org::#conditionals][Conditionals]]) and =cl-check-type=
+(see [[file:13-assertions.org][Assertions]]) macros also use type names.  The =cl-map=,
+=cl-concatenate=, and =cl-merge= functions take type-name
+arguments to specify the type of sequence to return.  See [[file:10-sequences.org][Sequences]].
+
+* Equality Predicates
+:PROPERTIES:
+:CUSTOM_ID: equality-predicates
+:END:
+
+In Info: [[info:cl#Equality Predicates][Equality Predicates]].
+
+This package defines the Common Lisp predicate =cl-equalp=.
+
+** Function: =cl-equalp= /a/ /b/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-equalp
+:END:
+
+This function is a more flexible version of =equal=.  In
+particular, it compares strings case-insensitively, and it compares
+numbers without regard to type (so that =(cl-equalp 3 3.0)= is
+true).  Vectors and conses are compared recursively.  All other
+objects are compared as if by =equal=.
+
+This function differs from Common Lisp =equalp= in several
+respects.  First, Common Lisp's =equalp= also compares
+/characters/ case-insensitively, which would be impractical
+in this package since Emacs does not distinguish between integers
+and characters.  In keeping with the idea that strings are less
+vector-like in Emacs Lisp, this package's =cl-equalp= also will
+not compare strings against vectors of integers.
+
+Also note that the Common Lisp functions =member= and =assoc=
+use =eql= to compare elements, whereas Emacs Lisp follows the
+MacLisp tradition and uses =equal= for these two functions.
+The functions =cl-member= and =cl-assoc= use =eql=,
+as in Common Lisp.  The standard Emacs Lisp functions =memq= and
+=assq= use =eq=, and the standard =memql= uses =eql=.

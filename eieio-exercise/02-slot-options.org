@@ -1,0 +1,202 @@
+#+TITLE: 2. Slot Options
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/03-building-classes.org::#slot-options][Slot Options]], [[file:../eieio-book/05-accessing-slots.org][Accessing Slots]].
+In Info: [[info:eieio#Slot Options][Slot Options]].
+
+Chapter 1 gave slots two options, =:initarg= and =:initform=.  A slot
+can also check the type of its value, document itself, bring its own
+functions for reading and writing, and be shared by every object of
+the class.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 2.1 =:initarg= and =:initform= again
+Book: [[file:../eieio-book/03-building-classes.org::#slot-options][Slot Options]]
+
+=:initform= is a form, evaluated anew for each object that needs it,
+so two objects don't share the list it makes.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+
+(defclass ex2-basket ()
+  ((owner :initarg :owner :initform "nobody")
+   (items :initarg :items :initform (list))))
+
+(let ((a (ex2-basket))
+      (b (ex2-basket :owner "Ada")))
+  (push 'apple (oref a items))
+  (list (oref a items) (oref b items) (oref b owner)))
+#+end_src
+
+* 2.2 =:type= and =:documentation=
+Book: [[file:../eieio-book/03-building-classes.org::#slot-options][Slot Options]], [[file:../eieio-book/16-signals.org::#def-signal-invalid-slot-type][invalid-slot-type]]
+
+=:type= is a type as =cl-typep= understands it: =integer=, =string=,
+=(or null string)=, a class name, and so on.  =:documentation= is the
+slot's doc string.
+
+#+begin_src emacs-lisp
+(defclass ex2-item ()
+  ((name :initarg :name :type string
+         :documentation "What the item is called.")
+   (price :initarg :price :type (integer 0 *) :initform 0
+          :documentation "Price in cents.")))
+
+(oref (ex2-item :name "tea" :price 250) price)
+#+end_src
+
+A value of the wrong type signals =invalid-slot-type=, both when the
+object is made and when the slot is written later.
+
+#+NAME: error-type-at-creation
+#+begin_src emacs-lisp
+(ex2-item :name "tea" :price -1)
+#+end_src
+
+#+NAME: error-type-on-write
+#+begin_src emacs-lisp
+(oset (ex2-item :name "tea") name 42)
+#+end_src
+
+* 2.3 =:accessor=, =:reader= and =:writer=
+Book: [[file:../eieio-book/03-building-classes.org::#slot-options][Slot Options]]
+
+These options make generic functions, so users of the class need not
+know the slot's name.  =:reader= names a function that reads,
+=:writer= one that writes (called =(WRITER OBJECT VALUE)=), and
+=:accessor= one that reads and also works with =setf=.
+
+#+begin_src emacs-lisp
+(defclass ex2-counter ()
+  ((count :initform 0 :accessor ex2-count)
+   (label :initarg :label :initform ""
+          :reader ex2-label :writer ex2-relabel)))
+
+(let ((c (ex2-counter :label "visits")))
+  (setf (ex2-count c) 5)
+  (cl-incf (ex2-count c))
+  (ex2-relabel c "hits")
+  (list (ex2-label c) (ex2-count c)))
+#+end_src
+
+* 2.4 Shared slots
+Book: [[file:../eieio-book/03-building-classes.org::#slot-options][Slot Options]], [[file:../eieio-book/05-accessing-slots.org::#def-macro-oref-default][oref-default]], [[file:../eieio-book/05-accessing-slots.org::#def-macro-oset-default][oset-default]]
+
+=:allocation :class= keeps one value for the whole class.  Every
+object reads and writes the same one.  =oref-default= and
+=oset-default= reach it through the class, with no object needed.
+
+#+begin_src emacs-lisp
+(defclass ex2-robot ()
+  ((id :initarg :id)
+   (firmware :initform "1.0" :allocation :class)))
+
+(let ((a (ex2-robot :id 1))
+      (b (ex2-robot :id 2)))
+  (oset a firmware "1.1")
+  (list (oref b firmware) (oref-default 'ex2-robot firmware)))
+#+end_src
+
+#+begin_src emacs-lisp
+(oset-default 'ex2-robot firmware "2.0")
+(oref (ex2-robot :id 3) firmware)
+#+end_src
+
+For an ordinary (per-object) slot, =oset-default= changes the value
+that new objects start with.
+
+* Summary
+- =:type= guards a slot: a wrong value signals =invalid-slot-type=.
+- =:documentation= describes a slot.
+- =:reader=, =:writer= and =:accessor= make functions for a slot.
+- =:allocation :class= makes one value shared by all objects;
+  =oref-default= and =oset-default= work on the class itself.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 2.1: A checked account
+Define a class =ex2-account= with one slot, =balance=: set by
+=:balance=, 0 by default, accepting only integers, and with an
+accessor =ex2-balance= (so =setf= works on it).
+
+#+NAME: ex-2.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "2.1")
+#+end_src
+
+** Exercise 2.2: Numbered tickets
+Define a class =ex2-ticket= with two slots: =number=, set by
+=:number= and read by the function =ex2-ticket-number=; and =last=,
+shared by the class, starting at 0.  Then define =(ex2-new-ticket)=,
+which adds 1 to the shared =last= and returns a new ticket with that
+number.
+
+#+NAME: ex-2.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "2.2")
+#+end_src
+
+** Exercise 2.3: A documented lamp
+Define a class =ex2-lamp= with one slot, =on=: =nil= by default, of
+type =boolean=, with a documentation string, a reader =ex2-lamp-on-p=
+and a writer =ex2-set-lamp=.
+
+#+NAME: ex-2.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "2.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-2.1
+#+begin_src emacs-lisp
+(defclass ex2-account ()
+  ((balance :initarg :balance :initform 0 :type integer
+            :accessor ex2-balance)))
+#+end_src
+
+#+NAME: answer-2.2
+#+begin_src emacs-lisp
+(defclass ex2-ticket ()
+  ((number :initarg :number :reader ex2-ticket-number)
+   (last :allocation :class :initform 0)))
+
+(defun ex2-new-ticket ()
+  (let ((n (1+ (oref-default 'ex2-ticket last))))
+    (oset-default 'ex2-ticket last n)
+    (ex2-ticket :number n)))
+#+end_src
+
+#+NAME: answer-2.3
+#+begin_src emacs-lisp
+(defclass ex2-lamp ()
+  ((on :initform nil :type boolean
+       :documentation "Non-nil when the lamp is lit."
+       :reader ex2-lamp-on-p
+       :writer ex2-set-lamp)))
+#+end_src

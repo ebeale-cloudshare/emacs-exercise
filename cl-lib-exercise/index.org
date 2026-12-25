@@ -1,0 +1,52 @@
+#+TITLE: CL-Lib, Hands On
+#+STARTUP: showall
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* How this works
+
+A hands-on companion to /CL-Lib/, the library that brings much of
+Common Lisp to Emacs Lisp.  Its manual comes with Emacs
+([[info:cl#Top][open it in Info]]), and this project has it as an Org book:
+[[file:../cl-lib-book/index.org][cl-lib-book]].  Each chapter here is an Org file that explains one topic
+briefly, in its own words, and links to the manual's sections for the
+full story.
+
+In every chapter:
+- *Example blocks* are there to run.  =C-c C-c= in a block runs it and
+  shows its value under it.  Blocks named =error-...= show an error on
+  purpose.
+- *Exercises* are at the end.  Write your code in the block named
+  =ex-N.M=, run it, then run the check block under it.  The check says
+  =PASS=, or what is still wrong.
+- *Answers* are at the very end of each file, under a heading you can
+  leave folded.
+
+The checks are ERT tests: see =checks/NN.el= in this folder.  Org asks
+"Evaluate this code block?" each time you run a block.  To stop it
+asking in one buffer:
+
+: M-: (setq-local org-confirm-babel-evaluate nil) RET
+
+The files change as you work (results appear under blocks, your code
+fills the exercises); =git checkout cl-lib-exercise= puts them back.
+
+* Chapters
+1. [[file:01-argument-lists.org][Argument Lists]]: the =cl-= prefix, =cl-defun=, =&key=, =&aux=
+2. [[file:02-generalized-variables.org][Generalized Variables]]: =setf=, =cl-incf=, =cl-pushnew=, =cl-letf=
+3. [[file:03-control-structure.org][Control Structure]]: =cl-case=, early exit, local functions, destructuring
+4. [[file:04-loop.org][The Loop Macro]]: =cl-loop= clauses
+5. [[file:05-sequences.org][Sequences]]: =:test= and =:key=, finding, reducing, sorting
+6. [[file:06-lists.org][Lists]]: property lists, sets, association lists, mapping
+7. [[file:07-structures.org][Structures]]: =cl-defstruct= and methods on structures
+8. [[file:08-numbers-and-predicates.org][Numbers and Predicates]]: rounding, parsing, type checks
+9. [[file:09-macros-and-declarations.org][Macros and Declarations]]: =cl-defmacro=, local macros, =cl-the=
+
+* Progress
+Run this block to see which exercises you have passed.  Passing checks
+are remembered in =.progress.eld= in this folder (git ignores it).
+
+#+begin_src emacs-lisp
+(course-progress "cl-lib")
+#+end_src
+
+=M-x course-forget-progress= starts again.

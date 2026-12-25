@@ -1,0 +1,343 @@
+#+TITLE: 3. Building Classes
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Building Classes][Building Classes]].
+
+A /class/ is a definition for organizing data and methods
+together.  An /EIEIO/ class has structures similar to the classes
+found in other object-oriented (OO) languages.
+
+To create a new class, use the =defclass= macro:
+
+* Macro: =defclass= /class-name/ /superclass-list/ /slot-list/ &rest /options-and-doc/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-defclass
+:END:
+
+Create a new class named /class-name/.  The class is represented
+by a symbol with the name /class-name/.  /EIEIO/ stores the structure of
+the class as a symbol property of /class-name/ (see [[info:elisp#Symbol Components][Symbol Components]]).
+
+When defining a class, /EIEIO/ overwrites any preexisting variable or
+function bindings for the symbol /class-name/, which may lead to
+undesired consequences.  Before naming a new class, you should check
+for name conflicts.  To help avoid cross-package conflicts you should
+choose a name with the same prefix you chose for the rest of your
+package's functions and variables (see [[info:elisp#Coding Conventions][Coding Conventions]]).
+
+The /class-name/ symbol's variable documentation string is a
+modified version of the doc string found in /options-and-doc/.
+Each time a method is defined, the symbol's documentation string is
+updated to include the method's documentation as well.
+
+The parent classes for /class-name/ is /superclass-list/.
+Each element of /superclass-list/ must be a class.  These classes
+are the parents of the class being created.  Every slot that appears
+in each parent class is replicated in the new class.
+
+If two parents share the same slot name, the parent which appears in
+the /superclass-list/ first sets the tags for that slot.  If the
+new class has a slot with the same name as the parent, the new slot
+overrides the parent's slot.
+
+When overriding a slot, some slot attributes cannot be overridden
+because they break basic OO rules.  You cannot override =:type=
+or =:protection=.
+
+Whenever defclass is used to create a new class, a predicate is
+created for it, named =CLASS-NAME-p=:
+
+* Function: =CLASS-NAME-p= /object/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-CLASS-NAME-p
+:END:
+
+Return non-=nil= if and only if /OBJECT/ is of the class
+/CLASS-NAME/.
+
+* Variable: =eieio-error-unsupported-class-tags= :def:
+:PROPERTIES:
+:CUSTOM_ID: def-variable-eieio-error-unsupported-class-tags
+:END:
+
+If non-=nil=, =defclass= signals an error if a tag in a slot
+specifier is unsupported.
+
+This option is here to support programs written with older versions of
+/EIEIO/, which did not produce such errors.
+
+* Inheritance
+:PROPERTIES:
+:CUSTOM_ID: inheritance
+:END:
+
+In Info: [[info:eieio#Inheritance][Inheritance]].
+
+/Inheritance/ is a basic feature of an object-oriented language.
+In /EIEIO/, a defined class specifies the super classes from which it
+inherits by using the second argument to =defclass=.  Here is an
+example:
+
+#+begin_src emacs-lisp
+(defclass my-baseclass ()
+   ((slot-A :initarg :slot-A)
+    (slot-B :initarg :slot-B))
+  "My Baseclass.")
+#+end_src
+
+To subclass from =my-baseclass=, we specify it in the superclass
+list:
+
+#+begin_src emacs-lisp
+(defclass my-subclass (my-baseclass)
+   ((specific-slot-A :initarg specific-slot-A)
+    )
+   "My subclass of my-baseclass")
+#+end_src
+
+Instances of =my-subclass= will inherit =slot-A= and
+=slot-B=, in addition to having =specific-slot-A= from the
+declaration of =my-subclass=.
+
+/EIEIO/ also supports multiple inheritance.  Suppose we define a
+second baseclass, perhaps an “interface” class, like this:
+
+#+begin_src emacs-lisp
+(defclass my-interface ()
+   ((interface-slot :initarg :interface-slot))
+   "An interface to special behavior."
+   :abstract t)
+#+end_src
+
+The interface class defines a special =interface-slot=, and also
+specifies itself as abstract.  Abstract classes cannot be
+instantiated.  It is not required to make interfaces abstract, but it
+is a good programming practice.
+
+We can now modify our definition of =my-subclass= to use this
+interface class, together with our original base class:
+
+#+begin_src emacs-lisp
+(defclass my-subclass (my-baseclass my-interface)
+   ((specific-slot-A :initarg specific-slot-A)
+    )
+   "My subclass of my-baseclass")
+#+end_src
+
+With this, =my-subclass= also has =interface-slot=.
+
+If =my-baseclass= and =my-interface= had slots with the same
+name, then the superclass showing up in the list first defines the
+slot attributes.
+
+Inheritance in /EIEIO/ is more than just combining different slots.
+It is also important in method invocation.  [[file:06-writing-methods.org][Writing Methods]].
+
+If a method is called on an instance of =my-subclass=, and that
+method only has an implementation on =my-baseclass=, or perhaps
+=my-interface=, then the implementation for the baseclass is
+called.
+
+If there is a method implementation for =my-subclass=, and
+another in =my-baseclass=, the implementation for
+=my-subclass= can call up to the superclass as well.
+
+* Slot Options
+:PROPERTIES:
+:CUSTOM_ID: slot-options
+:END:
+
+In Info: [[info:eieio#Slot Options][Slot Options]].
+
+The /slot-list/ argument to =defclass= is a list of elements
+where each element defines one slot.  Each slot is a list of the form
+
+#+begin_example
+  (SLOT-NAME :TAG1 ATTRIB-VALUE1
+             :TAG2 ATTRIB-VALUE2
+             :TAGN ATTRIB-VALUEN)
+#+end_example
+
+where /SLOT-NAME/ is a symbol that will be used to refer to the
+slot.  /:TAG/ is a symbol that describes a feature to be set
+on the slot.  /ATTRIB-VALUE/ is a lisp expression that will be
+used for /:TAG/.
+
+Valid tags are:
+
+- =:initarg= :: A symbol that can be used in the argument list of the constructor to
+  specify a value for this slot of the new instance being created.
+
+  A good symbol to use for initarg is one that starts with a colon =:=.
+
+  The slot specified like this:
+  #+begin_src emacs-lisp
+    (myslot :initarg :myslot)
+  #+end_src
+  could then be initialized to the number 1 like this:
+  #+begin_src emacs-lisp
+    (myobject :myslot 1)
+  #+end_src
+
+  See [[file:04-making-new-objects.org][Making New Objects]].
+
+- =:initform= :: An expression used as the default value for this slot.
+
+  If =:initform= is left out, that slot defaults to being unbound.
+  It is an error to reference an unbound slot, so if you need
+  slots to always be in a bound state, you should always use an
+  =:initform= specifier.
+
+  Use =slot-boundp= to test if a slot is unbound
+  (see [[file:08-predicates.org][Predicates]]).  Use =slot-makeunbound= to set a slot to
+  being unbound after giving it a value (see [[file:05-accessing-slots.org][Accessing Slots]]).
+
+  The value passed to initform used to be automatically quoted.  Thus,
+  #+begin_example
+  :initform (1 2 3)
+  #+end_example
+  will use the list as a value.  This is incompatible with CLOS (which would
+  signal an error since 1 is not a valid function) and will likely change in the
+  future, so better quote your initforms if they're just values.
+
+- =:type= :: An unquoted type specifier used to validate data set into this slot.
+  See [[info:cl#Type Predicates][Type Predicates]].
+  Here are some examples:
+  - =symbol= :: A symbol.
+  - =number= :: A number type
+  - =my-class-name= :: An object of your class type.
+  - =(or null symbol)= :: A symbol, or =nil=.
+
+- =:allocation= :: Either :class or :instance (defaults to :instance) used to
+  specify how data is stored.  Slots stored per instance have unique
+  values for each object.  Slots stored per class have shared values for
+  each object.  If one object changes a :class allocated slot, then all
+  objects for that class gain the new value.
+
+- =:documentation= :: Documentation detailing the use of this slot.  This documentation is
+  exposed when the user describes a class, and during customization of an
+  object.
+
+- =:accessor= :: Name of a generic function which can be used to fetch the value of this slot.
+  You can call this function later on your object and retrieve the value
+  of the slot.
+
+  This option is in the CLOS spec, but is not fully compliant in /EIEIO/.
+
+- =:writer= :: Name of a generic function which will write this slot.
+
+  This option is in the CLOS spec, but is not fully compliant in /EIEIO/.
+
+- =:reader= :: Name of a generic function which will read this slot.
+
+  This option is in the CLOS spec, but is not fully compliant in /EIEIO/.
+
+- =:custom= :: A custom :type specifier used when editing an object of this type.
+  See documentation for =defcustom= for details.  This specifier is
+  equivalent to the :type spec of a =defcustom= call.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+- =:label= :: When customizing an object, the value of :label will be used instead
+  of the slot name.  This enables better descriptions of the data than
+  would usually be afforded.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+- =:group= :: Similar to =defcustom='s :group command, this organizes different
+  slots in an object into groups.  When customizing an object, only the
+  slots belonging to a specific group need be worked with, simplifying the
+  size of the display.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+- =:printer= :: This routine takes a symbol which is a function name.  The function
+  should accept one argument.  The argument is the value from the slot
+  to be printed.  The function in =object-write= will write the
+  slot value out to a printable form on =standard-output=.
+
+  The output format MUST be something that could in turn be interpreted
+  with =read= such that the object can be brought back in from the
+  output stream.  Thus, if you wanted to output a symbol, you would need
+  to quote the symbol.  If you wanted to run a function on load, you
+  can output the code to do the construction of the value.
+
+- =:protection= :: This is an old option that is not supported any more.
+
+  When using a slot referencing function such as =slot-value=, and
+  the value behind /slot/ is private or protected, then the current
+  scope of operation must be within a method of the calling object.
+
+  This protection is not enforced by the code any more, so it's only useful
+  as documentation.
+
+  Valid values are:
+
+  - =:public= :: Access this slot from any scope.
+  - =:protected= :: Access this slot only from methods of the same class or a child class.
+  - =:private= :: Access this slot only from methods of the same class.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+* Class Options
+:PROPERTIES:
+:CUSTOM_ID: class-options
+:END:
+
+In Info: [[info:eieio#Class Options][Class Options]].
+
+In the /options-and-doc/ arguments to =defclass=, the
+following class options may be specified:
+
+- =:documentation= :: A documentation string for this class.
+
+  If an Emacs-style documentation string is also provided, then this
+  option is ignored.  An Emacs-style documentation string is not
+  prefixed by the =:documentation= tag, and appears after the list
+  of slots, and before the options.
+
+- =:allow-nil-initform= :: If this option is non-=nil=, and the =:initform= is =nil=, but
+  the =:type= is specifies something such as =string= then allow
+  this to pass.  The default is to have this option be off.  This is
+  implemented as an alternative to unbound slots.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+- =:abstract= :: A class which is =:abstract= cannot be instantiated, and instead
+  is used to define an interface which subclasses should implement.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+- =:custom-groups= :: This is a list of groups that can be customized within this class.  This
+  slot is auto-generated when a class is created and need not be
+  specified.  It can be retrieved with the =class-option= command,
+  however, to see what groups are available.
+
+  This option is specific to Emacs, and is not in the CLOS spec.
+
+- =:method-invocation-order= :: This controls the order in which method resolution occurs for
+  methods in cases of multiple inheritance.  The order
+  affects which method is called first in a tree, and if
+  =cl-call-next-method= is used, it controls the order in which the
+  stack of methods are run.
+
+  Valid values are:
+
+  - =:breadth-first= :: Search for methods in the class hierarchy in breadth first order.
+    This is the default.
+  - =:depth-first= :: Search for methods in the class hierarchy in a depth first order.
+  - =:c3= :: Searches for methods in a linearized way that most closely matches
+    what CLOS does when a monotonic class structure is defined.
+
+  See [[file:07-method-invocation.org][Method Invocation]], for more on method invocation order.
+
+- =:metaclass= :: Unsupported CLOS option.  Enables the use of a different base class other
+  than =standard-class=.
+
+- =:default-initargs= :: Unsupported CLOS option.  Specifies a list of initargs to be used when
+  creating new objects.  As far as I can tell, this duplicates the
+  function of =:initform=.
+
+See [[file:18-clos-compatibility.org][CLOS compatibility]], for more details on CLOS tags versus
+/EIEIO/-specific tags.

@@ -1,0 +1,163 @@
+#+TITLE: 1. Overview
+#+STARTUP: content
+
+Part of /CL-Lib, Common Lisp Extensions: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:cl#Overview][Overview]].
+
+This document describes a set of Emacs Lisp facilities borrowed from
+Common Lisp.  All the facilities are described here in detail.  While
+this document does not assume any prior knowledge of Common Lisp, it
+does assume a basic familiarity with Emacs Lisp.
+
+Common Lisp is a huge language, and Common Lisp systems tend to be
+massive and extremely complex.  Emacs Lisp, by contrast, is rather
+minimalist in the choice of Lisp features it offers the programmer.
+As Emacs Lisp programmers have grown in number, and the applications
+they write have grown more ambitious, it has become clear that Emacs
+Lisp could benefit from many of the conveniences of Common Lisp.
+
+The /CL/ package adds a number of Common Lisp functions and
+control structures to Emacs Lisp.  While not a 100% complete
+implementation of Common Lisp, it adds enough functionality
+to make Emacs Lisp programming significantly more convenient.
+
+Some Common Lisp features have been omitted from this package
+for various reasons:
+
+- Some features are too complex or bulky relative to their benefit
+  to Emacs Lisp programmers.  CLOS and Common Lisp streams are fine
+  examples of this group.  (The separate package EIEIO implements
+  a subset of CLOS functionality.  See [[info:eieio#Top][Introduction]].)
+
+- Other features cannot be implemented without modification to the
+  Emacs Lisp interpreter itself, such as multiple return values,
+  case-insensitive symbols, and complex numbers.
+  This package generally makes no attempt to emulate these features.
+
+This package was originally written by Dave Gillespie,
+=daveg@synaptics.com=, as a total rewrite of an earlier 1986
+=cl.el= package by Cesar Quiroz.  Care has been taken to ensure
+that each function is defined efficiently, concisely, and with minimal
+impact on the rest of the Emacs environment.  Stefan Monnier added the
+file =cl-lib.el= and rationalized the namespace for Emacs 24.3.
+
+* Usage
+:PROPERTIES:
+:CUSTOM_ID: usage
+:END:
+
+In Info: [[info:cl#Usage][Usage]].
+
+This package is distributed with Emacs, so there is no need
+to install any additional files in order to start using it.  Lisp code
+that uses features from this package should simply include at
+the beginning:
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+#+end_src
+
+You may wish to add such a statement to your init file, if you
+make frequent use of features from this package.
+
+Code that only uses macros from this package can enclose the above in
+=eval-when-compile=.  Internally, this library is divided into
+several files, see [[#organization][Organization]].  Your code should only ever load
+the main =cl-lib= file, which will load the others as needed.
+
+* Organization
+:PROPERTIES:
+:CUSTOM_ID: organization
+:END:
+
+In Info: [[info:cl#Organization][Organization]].
+
+The Common Lisp package is organized into four main files:
+
+- =cl-lib.el= :: This is the main file, which contains basic functions
+  and information about the package.  This file is relatively compact.
+
+- =cl-extra.el= :: This file contains the larger, more complex or unusual functions.
+  It is kept separate so that packages which only want to use Common
+  Lisp fundamentals like the =cl-incf= function won't need to pay
+  the overhead of loading the more advanced functions.
+
+- =cl-seq.el= :: This file contains most of the advanced functions for operating
+  on sequences or lists, such as =cl-delete-if= and =cl-assoc=.
+
+- =cl-macs.el= :: This file contains the features that are macros instead of functions.
+  Macros expand when the caller is compiled, not when it is run, so the
+  macros generally only need to be present when the byte-compiler is
+  running (or when the macros are used in uncompiled code).  Most of the
+  macros of this package are isolated in =cl-macs.el= so that they
+  won't take up memory unless you are compiling.
+
+The file =cl-lib.el= includes all necessary =autoload=
+commands for the functions and macros in the other three files.
+All you have to do is =(require 'cl-lib)=, and =cl-lib.el=
+will take care of pulling in the other files when they are
+needed.
+
+There is another file, =cl.el=, which was the main entry point to
+this package prior to Emacs 24.3.  Nowadays, it is replaced by
+=cl-lib.el=.  The two provide the same features (in most cases),
+but use different function names (in fact, =cl.el= mainly just
+defines aliases to the =cl-lib.el= definitions).  Where
+=cl-lib.el= defines a function called, for example,
+=cl-incf=, =cl.el= uses the same name but without the
+=cl-= prefix, e.g., =incf= in this example.  There are a few
+exceptions to this.  First, functions such as =cl-defun= where
+the unprefixed version was already used for a standard Emacs Lisp
+function.  In such cases, the =cl.el= version adds a =*=
+suffix, e.g., =defun*=.  Second, there are some obsolete features
+that are only implemented in =cl.el=, not in =cl-lib.el=,
+because they are replaced by other standard Emacs Lisp features.
+Finally, in a very few cases the old =cl.el= versions do not
+behave in exactly the same way as the =cl-lib.el= versions.
+See [[file:d-obsolete-features.org][Obsolete Features]].
+
+The old file =cl.el=, as well as the even older
+=cl-compat.el=, are deprecated and will be removed in a future
+version of Emacs.  Any existing code that uses them should be updated
+to use =cl-lib.el= instead.
+
+* Naming Conventions
+:PROPERTIES:
+:CUSTOM_ID: naming-conventions
+:END:
+
+In Info: [[info:cl#Naming Conventions][Naming Conventions]].
+
+Except where noted, all functions defined by this package have the
+same calling conventions as their Common Lisp counterparts, and
+names that are those of Common Lisp plus a =cl-= prefix.
+
+Internal function and variable names in the package are prefixed
+by =cl--=.  Here is a complete list of functions prefixed by
+=cl-= that were /not/ taken from Common Lisp:
+
+#+begin_example
+cl-callf           cl-callf2          cl-defsubst
+cl-letf            cl-letf*
+#+end_example
+
+The following simple functions and macros are defined in =cl-lib.el=;
+they do not cause other components like =cl-extra= to be loaded.
+
+#+begin_example
+cl-evenp           cl-oddp            cl-minusp
+cl-plusp           cl-endp            cl-subst
+cl-copy-list       cl-list*           cl-ldiff
+cl-rest            cl-decf [1]        cl-incf [1]
+cl-acons           cl-adjoin [2]      cl-pairlis
+cl-pushnew [1,2]   cl-declaim         cl-proclaim
+cl-caaar…cl-cddddr                  cl-first…cl-tenth
+cl-mapcar [3]
+#+end_example
+
+[1] Only when /place/ is a plain variable name.
+
+[2] Only if =:test= is =eq=, =equal=, or unspecified,
+and =:key= is not used.
+
+[3] Only for one sequence argument or two list arguments.

@@ -1,0 +1,21 @@
+#+TITLE: 19. Wish List
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Wish List][Wish List]].
+
+/EIEIO/ is an incomplete implementation of CLOS.  Finding ways to
+improve the compatibility would help make CLOS style programs run
+better in Emacs.
+
+Some important compatibility features that would be good to add are:
+
+1. Support for metaclasses.
+2. Improve integration with the =cl= package.
+
+There are also improvements to be made to allow /EIEIO/ to operate
+better in the Emacs environment.
+
+1. Allow subclassing of Emacs built-in types, such as faces, markers, and
+   buffers.
+2. Allow method overloading of method-like functions in Emacs.

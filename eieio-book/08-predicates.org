@@ -1,0 +1,161 @@
+#+TITLE: 8. Predicates and Utilities
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Predicates][Predicates]].
+
+Now that we know how to create classes, access slots, and define
+methods, it might be useful to verify that everything is doing ok.  To
+help with this a plethora of predicates have been created.
+
+* Function: =find-class= /symbol/ &optional /errorp/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-find-class
+:END:
+
+<<find-class>>
+Return the class that /symbol/ represents.
+If there is no class, =nil= is returned if /errorp/ is =nil=.
+If /errorp/ is non-=nil=, =wrong-argument-type= is signaled.
+
+* Function: =class-p= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-class-p
+:END:
+
+<<class-p>>
+Return =t= if /class/ is a valid class object.
+/class/ is a symbol.
+
+* Function: =slot-exists-p= /object-or-class/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-slot-exists-p
+:END:
+
+<<slot-exists-p>>
+Non-=nil= if /object-or-class/ has /slot/.
+
+* Function: =slot-boundp= /object/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-slot-boundp
+:END:
+
+<<slot-boundp>>
+Non-=nil= if OBJECT's /slot/ is bound.
+Setting a slot's value makes it bound.  Calling /slot-makeunbound/ will
+make a slot unbound.
+/object/ can be an instance or a class.
+
+* Function: =eieio-class-name= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-name
+:END:
+
+Return the class name as a symbol.
+
+* Function: =class-option= /class/ /option/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-class-option
+:END:
+
+Return the value in /CLASS/ of a given /OPTION/.
+For example:
+
+#+begin_src emacs-lisp
+(class-option eieio-default-superclass :documentation)
+#+end_src
+
+Will fetch the documentation string for =eieio-default-superclass=.
+
+* Function: =eieio-object-name= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-object-name
+:END:
+
+Return a string of the form =#<object-class myobjname>= for /obj/.
+This should look like Lisp symbols from other parts of Emacs such as
+buffers and processes, and is shorter and cleaner than printing the
+object's record.  It is more useful to use =object-print= to get
+an object's print form, as this allows the object to add extra display
+information into the symbol.
+
+* Function: =eieio-object-class= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-object-class
+:END:
+
+Returns the class symbol from /obj/.
+
+* Function: =eieio-object-class-name= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-object-class-name
+:END:
+
+Returns the symbol of /obj/'s class.
+
+* Function: =eieio-class-parents= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-parents
+:END:
+
+Returns the direct parents class of /class/.  Returns =nil= if
+it is a superclass.
+
+* Function: =eieio-class-parents-fast= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-parents-fast
+:END:
+
+Just like =eieio-class-parents= except it is a macro and no type checking
+is performed.
+
+* Function: =eieio-class-parent= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-parent
+:END:
+
+Deprecated function which returns the first parent of /class/.
+
+* Function: =eieio-class-children= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-children
+:END:
+
+Return the list of classes inheriting from /class/.
+
+* Function: =eieio-class-children-fast= /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-children-fast
+:END:
+
+Just like =eieio-class-children=, but with no checks.
+
+* Function: =same-class-p= /obj/ /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-same-class-p
+:END:
+
+Returns =t= if /obj/'s class is the same as /class/.
+
+* Function: =object-of-class-p= /obj/ /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-object-of-class-p
+:END:
+
+Returns =t= if /obj/ inherits anything from /class/.  This
+is different from =same-class-p= because it checks for inheritance.
+
+* Function: =child-of-class-p= /child/ /class/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-child-of-class-p
+:END:
+
+Returns =t= if /child/ is a subclass of /class/.
+
+* Function: =generic-p= /method-symbol/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-generic-p
+:END:
+
+Returns =t= if =method-symbol= is a generic function, as
+opposed to a regular Emacs Lisp function.

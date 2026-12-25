@@ -22,7 +22,7 @@
   '("setfilename" "settitle" "syncodeindex" "finalout" "smallbook"
     "afourpaper" "dircategory" "documentencoding" "headings"
     "evenheading" "oddheading" "global" "shortcontents" "contents"
-    "printindex" "insertcopying" "bye" "need" "noindent" "sp"
+    "printindex" "insertcopying" "bye" "need" "noindent" "indent" "sp"
     "page" "cindex" "findex" "vindex" "kindex" "group"
     "fonttextsize" "hyphenation" "flushright" "vskip"
     "synindex" "pindex" "tindex" "summarycontents"
@@ -54,8 +54,9 @@
 (defconst tol-defs
   '(("defun" . "Function") ("defmac" . "Macro") ("defspec" . "Special Form")
     ("defvar" . "Variable") ("defopt" . "User Option") ("deftypefun" . "Function")
-    ("deffn" . nil) ("defvr" . nil) ("deftp" . nil) ("deftypefn" . nil)))
-(defconst tol-lisp-args '("defun" "defmac" "defspec" "deffn"))
+    ("deffn" . nil) ("defvr" . nil) ("deftp" . nil) ("deftypefn" . nil)
+    ("defmethod" . "Method")))
+(defconst tol-lisp-args '("defun" "defmac" "defspec" "deffn" "defmethod"))
 (defconst tol-blocks '("smallexample" "example" "lisp" "smalllisp" "display" "verbatim" "flushleft"))
 (defconst tol-lists '("itemize" "enumerate" "table" "vtable" "ftable"))
 
@@ -84,12 +85,26 @@
   (and (string-match "\\`@\\([a-zA-Z]+\\)" s) (match-string 1 s)))
 
 (defun tol-preprocess (name flags out copying state)
-  "Append the lines Info would see to OUT or COPYING (boxes: (list . nil))."
+  "Append the lines Info would see to OUT or COPYING (boxes: (list . nil)).
+A @macro without parameters, on one line, is expanded where it is used;
+any other @macro stops the build."
   (dolist (line (tol-read-lines name))
     (let* ((s (tol-strip line))
            (cmd (tol-command-of s))
            (stack (plist-get (car state) :stack)))
       (cl-block line
+        (let ((def (plist-get (car state) :macro)))
+          (when def
+            (if (equal s "@end macro")
+                (progn
+                  (unless (= (length (cdr def)) 1)
+                    (tol-die "@macro %s is not one line" (car def)))
+                  (setcar state (plist-put (car state) :macros
+                                           (append (plist-get (car state) :macros)
+                                                   (list (cons (car def) (cadr def))))))
+                  (setcar state (plist-put (car state) :macro nil)))
+              (setcdr def (append (cdr def) (list line))))
+            (cl-return-from line)))
         (when (or (member cmd tol-keep) (member cmd tol-drop) (member cmd '("ifset" "ifclear")))
           (push (cond ((member cmd tol-keep) t)
                       ((member cmd tol-drop) nil)
@@ -123,8 +138,15 @@
         (when (equal cmd "copying")
           (setcar state (plist-put (car state) :copying t))
           (cl-return-from line))
+        (when (equal cmd "macro")
+          (unless (string-match "\\`@macro[ \t\n\r\f\v]+\\([a-zA-Z][a-zA-Z0-9-]*\\)[ \t\n\r\f\v]*{[ \t\n\r\f\v]*}\\'" s)
+            (tol-die "unsupported @macro: %s" s))
+          (setcar state (plist-put (car state) :macro (list (match-string 1 s))))
+          (cl-return-from line))
         (when (or (member cmd tol-drop-line) (equal s "@end group") (equal s "@end flushright"))
           (cl-return-from line))
+        (dolist (m (plist-get (car state) :macros))
+          (setq line (string-replace (concat "@" (car m) "{}") (cdr m) line)))
         (if (plist-get (car state) :copying)
             (push line (car copying))
           (push line (car out)))))))
@@ -419,6 +441,7 @@
          (cat (cdr (assoc base tol-defs)))
          typ)
     (unless cat (setq cat (car toks) toks (cdr toks)))
+    (when (equal base "defmethod") (setq cat (concat "Method on " (car toks)) toks (cdr toks)))
     (when (member base '("deftypefn" "deftypefun")) (setq typ (car toks) toks (cdr toks)))
     (unless toks (tol-die "definition without a name: @%s %s" cmd rest))
     (let* ((name (car toks))

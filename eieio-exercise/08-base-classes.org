@@ -1,0 +1,203 @@
+#+TITLE: 8. Base Classes
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/12-base-classes.org][Base Classes]].
+In Info: [[info:eieio#Base Classes][Base Classes]].
+
+The library =eieio-base= has ready-made parent classes: inherit from
+one and your class gets its behaviour.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 8.1 =eieio-instance-tracker=
+Book: [[file:../eieio-book/12-base-classes.org::#eieio-instance-tracker][eieio-instance-tracker]]
+
+Objects of a tracked class are collected in a list variable.  Declare
+the variable, and name it as the default of the =tracking-symbol=
+slot.  =delete-instance= takes an object off the list.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+(require 'eieio-base)
+
+(defvar ex8-guests nil)
+(defclass ex8-guest (eieio-instance-tracker)
+  ((tracking-symbol :initform 'ex8-guests)
+   (name :initarg :name)))
+
+(setq ex8-guests nil)
+(ex8-guest :name "Ann")
+(ex8-guest :name "Ben")
+(let ((ann (eieio-instance-tracker-find "Ann" 'name 'ex8-guests)))
+  (delete-instance ann)
+  (mapcar (lambda (g) (oref g name)) ex8-guests))
+#+end_src
+
+* 8.2 =eieio-singleton=
+Book: [[file:../eieio-book/12-base-classes.org::#eieio-singleton][eieio-singleton]]
+
+A singleton class has one object.  The first =make-instance= makes
+it; later calls return it again and ignore their arguments.
+
+#+begin_src emacs-lisp
+(defclass ex8-registry (eieio-singleton)
+  ((port :initarg :port :initform 80)))
+
+(let ((a (ex8-registry :port 8080))
+      (b (ex8-registry :port 9999)))
+  (list (eq a b) (oref b port)))
+#+end_src
+
+* 8.3 =eieio-persistent=
+Book: [[file:../eieio-book/12-base-classes.org::#eieio-persistent][eieio-persistent]], [[file:../eieio-book/12-base-classes.org::#def-function-eieio-persistent-read][eieio-persistent-read]]
+
+A persistent object can be written to the file named in its =file=
+slot (=:file=) with =eieio-persistent-save=, and read back with
+=eieio-persistent-read=.  Tell the reader which class you expect: the
+file is Lisp data, so don't load one you don't trust blindly.
+
+#+begin_src emacs-lisp
+(defclass ex8-list (eieio-persistent)
+  ((items :initarg :items :initform nil)))
+
+(let ((file (make-temp-file "ex8-")))
+  (unwind-protect
+      (progn
+        (eieio-persistent-save (ex8-list :file file :items '("tea" "milk")))
+        (oref (eieio-persistent-read file 'ex8-list) items))
+    (delete-file file)))
+#+end_src
+
+* 8.4 =eieio-instance-inheritor=
+Book: [[file:../eieio-book/12-base-classes.org::#eieio-instance-inheritor][eieio-instance-inheritor]]
+
+Here =clone= makes a child /object/ whose slots are empty except those
+you pass.  Reading an empty slot asks the parent object, so later
+changes to the parent show through.
+
+#+begin_src emacs-lisp
+(defclass ex8-config (eieio-instance-inheritor)
+  ((font :initarg :font)
+   (size :initarg :size)))
+
+(let* ((base (ex8-config :font "Mono" :size 12))
+       (big (clone base :size 18)))
+  (oset base font "Serif")
+  (list (oref big font) (oref big size) (oref base size)))
+#+end_src
+
+* Summary
+- =eieio-instance-tracker= keeps a list of the objects made.
+- =eieio-singleton= gives a class exactly one object.
+- =eieio-persistent= saves objects to files and reads them back.
+- =eieio-instance-inheritor= lets a clone borrow its parent's values.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 8.1: Tracked tasks
+Define a variable =ex8-tasks= with =defvar= (value =nil=) and a class
+=ex8-task= with a slot =title= (=:title=), whose objects are all
+collected in =ex8-tasks=.
+
+#+NAME: ex-8.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "8.1")
+#+end_src
+
+** Exercise 8.2: One set of settings
+Define a class =ex8-settings= with a slot =theme= (=:theme=, default
+="light"=) of which there is only ever one object.
+
+#+NAME: ex-8.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "8.2")
+#+end_src
+
+** Exercise 8.3: Saving a note
+Define a persistent class =ex8-note= with a slot =text= (=:text=).
+Define =(ex8-save-note NOTE FILE)=, which saves =NOTE= to =FILE=, and
+=(ex8-load-note FILE)=, which returns the note saved there.  The check
+uses a temporary file and deletes it.
+
+#+NAME: ex-8.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "8.3")
+#+end_src
+
+** Exercise 8.4: Styles that borrow
+Define a class =ex8-style= with slots =colour= (=:colour=) and =size=
+(=:size=) that inherits instance values.  Define =(ex8-bigger STYLE)=,
+which returns a child of =STYLE= whose size is 2 more and whose colour
+follows =STYLE='s.
+
+#+NAME: ex-8.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "8.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-8.1
+#+begin_src emacs-lisp
+(defvar ex8-tasks nil)
+
+(defclass ex8-task (eieio-instance-tracker)
+  ((tracking-symbol :initform 'ex8-tasks)
+   (title :initarg :title)))
+#+end_src
+
+#+NAME: answer-8.2
+#+begin_src emacs-lisp
+(defclass ex8-settings (eieio-singleton)
+  ((theme :initarg :theme :initform "light")))
+#+end_src
+
+#+NAME: answer-8.3
+#+begin_src emacs-lisp
+(defclass ex8-note (eieio-persistent)
+  ((text :initarg :text)))
+
+(defun ex8-save-note (note file)
+  (oset note file file)
+  (eieio-persistent-save note))
+
+(defun ex8-load-note (file)
+  (eieio-persistent-read file 'ex8-note))
+#+end_src
+
+#+NAME: answer-8.4
+#+begin_src emacs-lisp
+(defclass ex8-style (eieio-instance-inheritor)
+  ((colour :initarg :colour)
+   (size :initarg :size)))
+
+(defun ex8-bigger (style)
+  (clone style :size (+ 2 (oref style size))))
+#+end_src

@@ -1,0 +1,72 @@
+#+TITLE: ERT, Emacs Lisp Regression Testing: an Org edition
+#+STARTUP: showall
+
+This is the manual of /ERT/, the testing tool of Emacs Lisp,
+as Org documents: the whole text, one file per chapter, with its
+examples as source blocks where they are plain Lisp.  The original
+is in Info: [[info:ert#Top][ERT]].
+
+* How to use this edition
+- Each chapter opens folded to its headings: =TAB= on a heading
+  unfolds it, and =S-TAB= cycles the whole file.
+- =C-c C-c= in a source block runs it.  Not every block is meant to
+  run on its own: many are fragments, or need a buffer set up first.
+- Each section links to the same node in Info, where the manual's
+  index is: =i= in Info looks a name up.
+- This folder is generated from the manual's Texinfo source by
+  =build/build-ert-book.el= (or =.py=).  Edits here are lost
+  when it is rebuilt; =git checkout ert-book= undoes them.
+
+* Contents
+- [[file:01-introduction.org][1. Introduction]]
+- [[file:02-how-to-run-tests.org][2. How to Run Tests]]
+- [[file:03-how-to-write-tests.org][3. How to Write Tests]]
+- [[file:04-how-to-debug-tests.org][4. How to Debug Tests]]
+- [[file:05-extending-ert.org][5. Extending ERT]]
+- [[file:06-other-testing-concepts.org][6. Other Testing Concepts]]
+- [[file:a-gnu-free-documentation-license.org][Appendix A: GNU Free Documentation License]]
+
+* About this manual
+
+ERT is a tool for automated testing in Emacs Lisp.  Its main features
+are facilities for defining tests, running them and reporting the
+results, and for debugging test failures interactively.
+
+ERT is similar to tools for other environments such as JUnit, but has
+unique features that take advantage of the dynamic and interactive
+nature of Emacs.  Despite its name, it works well both for test-driven
+development (see
+=https://en.wikipedia.org/wiki/Test-driven_development=) and for
+traditional software development methods.
+
+* Copyright and licence
+Copyright © 2008, 2010–2024 Free Software Foundation, Inc.
+
+#+begin_quote
+Permission is granted to copy, distribute and/or modify this document
+under the terms of the GNU Free Documentation License, Version 1.3 or
+any later version published by the Free Software Foundation; with no
+Invariant Sections, with the Front-Cover Texts being “A GNU Manual,”
+and with the Back-Cover Texts as in (a) below.  A copy of the license
+is included in the section entitled “GNU Free Documentation License”.
+
+(a) The FSF's Back-Cover Text is: “You have the freedom to copy and
+modify this GNU manual.”
+#+end_quote
+
+This edition is a /Modified Version/ of the manual, as the GNU Free
+Documentation License defines it, published under the same license
+(version 1.3 or any later version; see [[file:a-gnu-free-documentation-license.org][a-gnu-free-documentation-license.org]]).
+Copyright © 2026 the emacs-exercise project, for the modifications:
+the conversion to Org, which is part of this Modified Version.  It
+has no Invariant Sections; the Front-Cover Text is “A GNU Manual” and
+the Back-Cover Text is as in (a) above.  The original is distributed
+with GNU Emacs and at
+[[https://www.gnu.org/software/emacs/manual/ert.html]].
+
+* History
+- 2026: /ERT, Emacs Lisp Regression Testing: an Org edition/, published by the
+  emacs-exercise project.  Converted to Org from the Texinfo source
+  in the GNU Emacs development tree (commit 489c49e190d): one file per
+  chapter, a heading for each definition, examples made into source
+  blocks.  Authors of the original: Christian Ohler et al.

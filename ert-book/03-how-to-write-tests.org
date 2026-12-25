@@ -1,0 +1,547 @@
+#+TITLE: 3. How to Write Tests
+#+STARTUP: content
+
+Part of /ERT, Emacs Lisp Regression Testing: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:ert#How to Write Tests][How to Write Tests]].
+
+ERT lets you define tests in the same way you define functions.  You
+can type =ert-deftest= forms in a buffer and evaluate them there
+with =eval-defun= or =compile-defun=, or you can save the
+file and load it, optionally byte-compiling it first.
+
+Just like =find-function= is only able to find where a function
+was defined if the function was loaded from a file, ERT is only able
+to find where a test was defined if the test was loaded from a file.
+
+* The =should= Macro
+:PROPERTIES:
+:CUSTOM_ID: the-should-macro
+:END:
+
+In Info: [[info:ert#The should Macro][The should Macro]].
+
+Test bodies can include arbitrary code; but to be useful, they need to
+check whether the code being tested (or /code under test/)
+does what it is supposed to do.  The macro =should= is similar to
+=cl-assert= from the cl package
+(see [[info:cl#Assertions][Assertions]]),
+but analyzes its argument form and records information that ERT can
+display to help debugging.
+
+This test definition
+
+#+begin_src emacs-lisp
+(ert-deftest addition-test ()
+  (should (= (+ 1 2) 4)))
+#+end_src
+
+will produce this output when run via =M-x ert=:
+
+#+begin_example
+F addition-test
+    (ert-test-failed
+     ((should
+       (=
+        (+ 1 2)
+        4))
+      :form
+      (= 3 4)
+      :value nil))
+#+end_example
+
+In this example, =should= recorded the fact that (= (+ 1 2) 4)
+reduced to (= 3 4) before it reduced to =nil=.  When debugging why the
+test failed, it helps to know that the function =+= returned 3
+here.  ERT records the return value for any predicate called directly
+within =should=.
+
+In addition to =should=, ERT provides =should-not=, which
+checks that the predicate returns =nil=, and =should-error=, which
+checks that the form called within it signals an error.  An example
+use of =should-error=:
+
+#+begin_src emacs-lisp
+(ert-deftest test-divide-by-zero ()
+  (should-error (/ 1 0)
+                :type 'arith-error))
+#+end_src
+
+This checks that dividing one by zero signals an error of type
+=arith-error=.  The =:type= argument to =should-error=
+is optional; if absent, any type of error is accepted.
+=should-error= returns an error description of the error that was
+signaled, to allow additional checks to be made.  The error
+description has the format =(ERROR-SYMBOL . DATA)=.
+
+There is no =should-not-error= macro since tests that signal an
+error fail anyway, so =should-not-error= is effectively the
+default.
+
+See [[file:04-how-to-debug-tests.org::#understanding-explanations][Understanding Explanations]], for more details on what
+=should= reports.
+
+* Expected Failures
+:PROPERTIES:
+:CUSTOM_ID: expected-failures
+:END:
+
+In Info: [[info:ert#Expected Failures][Expected Failures]].
+
+Some bugs are complicated to fix, or not very important, and are left as
+/known bugs/.  If there is a test case that triggers the bug and
+fails, ERT will alert you of this failure every time you run all
+tests.  For known bugs, this alert is a distraction.  The way to
+suppress it is to add =:expected-result :failed= to the test
+definition:
+
+#+begin_src emacs-lisp
+(ert-deftest future-bug ()
+  "Test `time-forward' with negative arguments.
+Since this functionality isn't implemented, the test is known to fail."
+  :expected-result :failed
+  (time-forward -1))
+#+end_src
+
+ERT will still display a small =f= in the progress bar as a
+reminder that there is a known bug, and will count the test as failed,
+but it will be quiet about it otherwise.
+
+An alternative to marking the test as a known failure this way is to
+delete the test.  This is a good idea if there is no intent to fix it,
+i.e., if the behavior that was formerly considered a bug has become an
+accepted feature.
+
+In general, however, it can be useful to keep tests that are known to
+fail.  If someone wants to fix the bug, they will have a very good
+starting point: an automated test case that reproduces the bug.  This
+makes it much easier to fix the bug, demonstrate that it is fixed, and
+prevent future regressions.
+
+ERT displays the same kind of alerts for tests that pass unexpectedly
+as it displays for unexpected failures.  This way, if you make code
+changes that happen to fix a bug that you weren't aware of, you will
+know to remove the =:expected-result= clause of that test and
+close the corresponding bug report, if any.
+
+Since =:expected-result= evaluates its argument when the test is
+loaded, tests can be marked as known failures only on certain Emacs
+versions, specific architectures, etc.:
+
+#+begin_src emacs-lisp
+(ert-deftest foo ()
+  "A test that is expected to fail on Emacs 23 but succeed elsewhere."
+  :expected-result (if (string-match "GNU Emacs 23[.]" (emacs-version))
+                       :failed
+                     :passed)
+  ...)
+#+end_src
+
+* Tests and Their Environment
+:PROPERTIES:
+:CUSTOM_ID: tests-and-their-environment
+:END:
+
+In Info: [[info:ert#Tests and Their Environment][Tests and Their Environment]].
+
+Sometimes, it doesn't make sense to run a test due to missing
+preconditions.  A required Emacs feature might not be compiled in, the
+function to be tested could call an external binary which might not be
+available on the test machine, you name it.  In this case, the macros
+=skip-when= or =skip-unless= could be used to skip the
+test.[fn:1]
+
+For example, this test is skipped on MS-Windows and macOS:
+
+#+begin_src emacs-lisp
+(ert-deftest test-gnu-linux ()
+  "A test that is not relevant on MS-Windows and macOS."
+  (skip-when (memq system-type '(windows-nt ns))
+  ...))
+#+end_src
+
+This test is skipped if the feature =dbusbind= is not present in
+the running Emacs:
+
+#+begin_src emacs-lisp
+(ert-deftest test-dbus ()
+  "A test that checks D-BUS functionality."
+  (skip-unless (featurep 'dbusbind))
+  ...)
+#+end_src
+
+The outcome of running a test should not depend on the current state
+of the environment, and each test should leave its environment in the
+same state it found it in.  In particular, a test should not depend on
+any Emacs customization variables or hooks, and if it has to make any
+changes to Emacs's state or state external to Emacs (such as the file
+system), it should undo these changes before it returns, regardless of
+whether it passed or failed.
+
+Tests should not depend on the environment because any such
+dependencies can make the test brittle or lead to failures that occur
+only under certain circumstances and are hard to reproduce.  Of
+course, the code under test may have settings that affect its
+behavior.  In that case, it is best to make the test =let=-bind
+all such setting variables to set up a specific configuration for the
+duration of the test.  The test can also set up a number of different
+configurations and run the code under test with each.
+
+Tests that have side effects on their environment should restore it to
+its original state because any side effects that persist after the
+test can disrupt the workflow of the programmer running the tests.  If
+the code under test has side effects on Emacs's current state, such as
+on the current buffer or window configuration, the test should create
+a temporary buffer for the code to manipulate (using
+=with-temp-buffer=), or save and restore the window configuration
+(using =save-window-excursion=), respectively.  For aspects of
+the state that can not be preserved with such macros, cleanup should
+be performed with =unwind-protect=, to ensure that the cleanup
+occurs even if the test fails.
+
+An exception to this are messages that the code under test prints with
+=message= and similar logging; tests should not bother restoring
+the =*Message*= buffer to its original state.
+
+The above guidelines imply that tests should avoid calling highly
+customizable commands such as =find-file=, except, of course, if
+such commands are what they want to test.  The exact behavior of
+=find-file= depends on many settings such as
+=find-file-wildcards=, =enable-local-variables=, and
+=auto-mode-alist=.  It is difficult to write a meaningful test if
+its behavior can be affected by so many external factors.  Also,
+=find-file= has side effects that are hard to predict and thus
+hard to undo: It may create a new buffer or reuse an existing
+buffer if one is already visiting the requested file; and it runs
+=find-file-hook=, which can have arbitrary side effects.
+
+Instead, it is better to use lower-level mechanisms with simple and
+predictable semantics like =with-temp-buffer=, =insert= or
+=insert-file-contents-literally=, and to activate any desired mode
+by calling the corresponding function directly, after binding the
+hook variables to =nil=.  This avoids the above problems.
+
+* Useful Techniques when Writing Tests
+:PROPERTIES:
+:CUSTOM_ID: useful-techniques
+:END:
+
+In Info: [[info:ert#Useful Techniques][Useful Techniques]].
+
+Testing simple functions that have no side effects and no dependencies
+on their environment is easy.  Such tests often look like this:
+
+#+begin_src emacs-lisp
+(ert-deftest ert-test-mismatch ()
+  (should (eql (cl-mismatch "" "") nil))
+  (should (eql (cl-mismatch "" "a") 0))
+  (should (eql (cl-mismatch "a" "a") nil))
+  (should (eql (cl-mismatch "ab" "a") 1))
+  (should (eql (cl-mismatch "Aa" "aA") 0))
+  (should (eql (cl-mismatch '(a b c) '(a b d)) 2)))
+#+end_src
+
+This test calls the function =cl-mismatch= several times with
+various combinations of arguments and compares the return value to the
+expected return value.  (Some programmers prefer =(should (eql
+EXPECTED ACTUAL))= over the =(should (eql ACTUAL EXPECTED))=
+shown here.  ERT works either way.)
+
+Here's a more complicated test:
+
+#+begin_src emacs-lisp
+(ert-deftest ert-test-record-backtrace ()
+  (let ((test (make-ert-test :body (lambda () (ert-fail "foo")))))
+    (let ((result (ert-run-test test)))
+      (should (ert-test-failed-p result))
+      (with-temp-buffer
+        (ert--print-backtrace (ert-test-failed-backtrace result))
+        (goto-char (point-min))
+        (end-of-line)
+        (let ((first-line (buffer-substring-no-properties
+                           (point-min) (point))))
+          (should (equal first-line
+                         "  signal(ert-test-failed (\"foo\"))")))))))
+#+end_src
+
+This test creates a test object using =make-ert-test= whose body
+will immediately signal failure.  It then runs that test and asserts
+that it fails.  Then, it creates a temporary buffer and invokes
+=ert--print-backtrace= to print the backtrace of the failed test
+to the current buffer.  Finally, it extracts the first line from the
+buffer and asserts that it matches what we expect.  It uses
+=buffer-substring-no-properties= and =equal= to ignore text
+properties; for a test that takes properties into account,
+=buffer-substring= and =equal-including-properties=
+could be used instead.
+
+The reason why this test only checks the first line of the backtrace
+is that the remainder of the backtrace is dependent on ERT's internals
+as well as whether the code is running interpreted or compiled.  By
+looking only at the first line, the test checks a useful property—that
+the backtrace correctly captures the call to =signal= that
+results from the call to ‘ert-fail’—without being brittle.
+
+This example also shows that writing tests is much easier if the code
+under test was structured with testing in mind.
+
+For example, if =ert-run-test= accepted only symbols that name
+tests rather than test objects, the test would need a name for the
+failing test, which would have to be a temporary symbol generated with
+=make-symbol=, to avoid side effects on Emacs's state.  Choosing
+the right interface for =ert-run-tests= allows the test to be
+simpler.
+
+Similarly, if =ert--print-backtrace= printed the backtrace to a
+buffer with a fixed name rather than the current buffer, it would be
+much harder for the test to undo the side effect.  Of course, some
+code somewhere needs to pick the buffer name.  But that logic is
+independent of the logic that prints backtraces, and keeping them in
+separate functions allows us to test them independently.
+
+A lot of code that you will encounter in Emacs was not written with
+testing in mind.  Sometimes, the easiest way to write tests for such
+code is to restructure the code slightly to provide better interfaces
+for testing.  Usually, this makes the interfaces easier to use as
+well.
+
+* erts files
+:PROPERTIES:
+:CUSTOM_ID: erts-files
+:END:
+
+In Info: [[info:ert#erts files][erts files]].
+
+Many relevant Emacs tests depend on comparing the contents of a buffer
+before and after executing a particular function.  These tests can be
+written the normal way—making a temporary buffer, inserting the
+“before” text, running the function, and then comparing with the
+expected “after” text.  However, this often leads to test code
+that's pretty difficult to read and write, especially when the text in
+question is multi-line.
+
+So ert provides a function called =ert-test-erts-file= that takes
+two parameters: the name of a specially-formatted /erts/ file, and
+(optionally) a function that performs the transform.
+
+These erts files can be edited with the =erts-mode= major mode.
+
+An erts file is divided into sections by the (~=-=~) separator.
+
+Here's an example file containing two tests:
+
+#+begin_example
+Name: flet
+
+=-=
+(cl-flet ((bla (x)
+(* x x)))
+(bla 42))
+=-=
+(cl-flet ((bla (x)
+            (* x x)))
+  (bla 42))
+=-=-=
+
+Name: defun
+
+=-=
+(defun x ()
+  (print (quote ( thingy great
+                  stuff))))
+=-=-=
+#+end_example
+
+A test starts with a line containing just ~=-=~ and ends with a
+line containing just ~=-=-=~.  The test may be preceded by
+freeform text (for instance, comments), and also name/value pairs (see
+below for a list of them).
+
+If there is a line with ~=-=~ inside the test, that designates
+the start of the “after” text.  Otherwise, the “before” and
+“after” texts are assumed to be identical, which you typically see
+when writing indentation tests.
+
+=ert-test-erts-file= puts the “before” section into a temporary
+buffer, calls the transform function, and then compares with the
+“after” section.
+
+Here's an example usage:
+
+#+begin_src emacs-lisp
+(ert-test-erts-file "elisp.erts"
+                    (lambda ()
+                      (emacs-lisp-mode)
+                      (indent-region (point-min) (point-max))))
+#+end_src
+
+A list of the name/value specifications that can appear before a test
+follows.  The general syntax is =Name: Value=, but continuation
+lines can be used (along the same lines as in mail—subsequent lines
+that start with a space are part of the value).
+
+#+begin_example
+Name: foo
+Code: (indent-region
+        (point-min) (point-max))
+#+end_example
+
+- =Name= :: All tests should have a name.  This name will appear in ERT output if
+  the test fails, and helps to identify the failing test.
+
+- =Code= :: This is the code that will be run to do the transform.  This can also
+  be passed in via the =ert-test-erts-file= call, but =Code=
+  overrides that.  It's used not only in the following test, but in all
+  subsequent tests in the file (until overridden by another =Code=
+  specification).
+
+- =No-Before-Newline=, =No-After-Newline= :: These specifications say whether the “before” or “after” portions
+  have a newline at the end.  (This would otherwise be impossible to
+  specify.)
+
+- =Point-Char= :: Sometimes it's useful to be able to put point at a specific place
+  before executing the transform function.  =Point-Char: |= will
+  make =ert-test-erts-file= place point where =|= is in the
+  “before” form (and remove that character), and will check that it's
+  where the =|= character is in the “after” form (and issue a
+  test failure if that isn't the case).  (This is used in all subsequent
+  tests, unless overridden by a new =Point-Char= spec.)
+
+- =Skip= :: If this is present and value is a form that evaluates to a
+  non-=nil= value, the test will be skipped.
+
+If you need to use the literal line single line ~=-=~ in a test
+section, you can quote it with a =\= character.
+
+* Syntax Highlighting Tests
+:PROPERTIES:
+:CUSTOM_ID: syntax-highlighting-tests
+:END:
+
+In Info: [[info:ert#Syntax Highlighting Tests][Syntax Highlighting Tests]].
+
+Syntax highlighting is normally provided by the Font Lock minor mode
+that assigns face properties to parts of the buffer.  The
+=ert-font-lock= package makes it possible to introduce unit tests
+checking face assignment.  Test assertions are included in code-level
+comments directly and can be read either from inline strings or files.
+The parser expects the input string to contain at least one assertion.
+
+Test assertion parser extracts tests from comment-only lines.  Every
+comment assertion line starts either with a caret (=^=) or an arrow
+(=<-=).  A single caret/arrow or carets should be followed
+immediately by the name of a face or a list of faces to be checked
+against the =:face= property at point.
+
+The test then checks if the first non-assertion column above the caret
+contains a face expected by the assertion:
+
+#+begin_example
+var variable = 11;
+//   ^ font-lock-variable-name-face
+//             ^ font-lock-literal-face
+//               ^ font-lock-punctuation-face
+// this is not an assertion, it's just a comment
+//   ^ font-lock-comment-face
+
+// multiple carets per line
+// ^^^^     ^    ^ font-lock-comment-face
+#+end_example
+
+Both symbol-only =:face= property values and assertion face values
+are normalized to single element lists so assertions below are
+equivalent:
+
+#+begin_example
+// single
+// ^ font-lock-comment-face
+// single
+// ^ (font-lock-comment-face)
+#+end_example
+
+Assertions can be negated:
+
+#+begin_example
+var variable = 11;
+//  ^ !font-lock-comment-face
+#+end_example
+
+It is possible to specify face lists in assertions:
+
+#+begin_example
+// TODO
+// ^^^^ (font-lock-comment-face hl-todo)
+     var test = 1;
+// ^    ()
+// ^    nil
+//   negation works as expected
+//   ^  !nil
+#+end_example
+
+The arrow (=<-=) means that the first non-empty column of the
+assertion line will be used for the check:
+
+#+begin_example
+var variable = 1;
+// <- font-lock-keyword-face
+  11;
+   // <- font-lock-literal-face
+#+end_example
+
+The =ert-font-lock-test-string= function extracts ERT assertions
+from an inline string.  The =javascript-mode= symbol below
+specifies the major mode used for comments and font locking:
+
+#+begin_src emacs-lisp
+(ert-deftest test-font-lock-test-string--correct ()
+  (ert-font-lock-test-string
+   "
+var abc = function(d) {
+// <- font-lock-keyword-face
+//   ^ font-lock-variable-name-face
+    //        ^ font-lock-keyword-face
+    //             ^ font-lock-variable-name-face
+};
+"
+   'javascript-mode))
+#+end_src
+
+It is also possible to extract test assertions from a file:
+
+#+begin_src emacs-lisp
+(ert-deftest test-font-lock-test-file--correct ()
+  (ert-font-lock-test-file
+   (ert-resource-file "correct.js")
+   'javascript-mode))
+#+end_src
+
+The =ert-font-lock-deftest= macro simplifies inline test
+definition:
+
+#+begin_src emacs-lisp
+(ert-font-lock-deftest test-macro-test--inline
+    emacs-lisp-mode
+  "
+(defun fun ())
+;; ^ font-lock-keyword-face
+;;      ^ font-lock-function-name-face")
+#+end_src
+
+The =ert-font-lock-deftest-file= macro reads assertions from a
+file:
+
+#+begin_src emacs-lisp
+(ert-font-lock-deftest-file test-macro-test--file
+    "Test reading correct assertions from a file"
+  javascript-mode
+  "correct.js")
+#+end_src
+
+The =ert-font-lock-deftest= and =ert-font-lock-deftest-file=
+macros accept the same keyword parameters as =ert-deftest= i.e.,
+=:tag= and =:expected-result=.
+
+* Footnotes
+
+[fn:1] The =skip-when= macro was added in Emacs 30.1.  If
+you need your tests to be compatible with older versions of Emacs, use
+=skip-unless= instead.

@@ -1,0 +1,218 @@
+#+TITLE: 6. The Life of an Object
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/04-making-new-objects.org][Making New Objects]], [[file:../eieio-book/15-default-superclass.org][Default Superclass]].
+In Info: [[info:eieio#Initialization][Initialization]], [[info:eieio#Basic Methods][Basic Methods]].
+
+Every class inherits from =eieio-default-superclass=, which supplies
+generic functions for setting up, copying and printing objects.  You
+can add your own methods to them.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 6.1 =initialize-instance=
+Book: [[file:../eieio-book/15-default-superclass.org::#def-function-initialize-instance][initialize-instance]], [[file:../eieio-book/15-default-superclass.org::#def-function-shared-initialize][shared-initialize]]
+
+=make-instance= calls =initialize-instance= on the new object, which
+fills in the slots.  An =:after= method runs once they are filled, so
+it can compute one slot from others.  Keep the =&rest= argument.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+(require 'cl-lib)
+
+(defclass ex6-user ()
+  ((first :initarg :first)
+   (last :initarg :last)
+   (full)))
+
+(cl-defmethod initialize-instance :after ((u ex6-user) &rest _slots)
+  (oset u full (concat (oref u first) " " (oref u last))))
+
+(oref (ex6-user :first "Ada" :last "Lovelace") full)
+#+end_src
+
+* 6.2 Validating
+Book: [[file:../eieio-book/15-default-superclass.org::#def-function-initialize-instance][initialize-instance]]
+
+The same place can reject bad combinations: signal an error and
+=make-instance= never returns the object.
+
+#+begin_src emacs-lisp
+(defclass ex6-range ()
+  ((low :initarg :low :type number)
+   (high :initarg :high :type number)))
+
+(cl-defmethod initialize-instance :after ((r ex6-range) &rest _slots)
+  (when (> (oref r low) (oref r high))
+    (error "low %s is above high %s" (oref r low) (oref r high))))
+
+(oref (ex6-range :low 1 :high 5) high)
+#+end_src
+
+#+NAME: error-bad-range
+#+begin_src emacs-lisp
+(ex6-range :low 9 :high 5)
+#+end_src
+
+Later =oset= calls are not checked this way.
+
+* 6.3 =clone=
+Book: [[file:../eieio-book/15-default-superclass.org::#def-function-clone][clone]]
+
+=clone= copies an object, then applies any initargs you pass.  The
+copy is shallow: a list in a slot is shared by both.  =clone= does not
+call =initialize-instance=, so computed slots are not recomputed.
+
+#+begin_src emacs-lisp
+(let* ((a (ex6-user :first "Ada" :last "Lovelace"))
+       (b (clone a :first "Byron")))
+  (list (oref a first) (oref b first) (oref b full)))
+#+end_src
+
+* 6.4 Printed form
+Book: [[file:../eieio-book/15-default-superclass.org::#basic-methods][Basic Methods]]; [[info:elisp#Output Functions][Output Functions]]
+
+=cl-prin1= and the functions built on it (the debugger and ERT among
+them) ask =cl-print-object= how to show a value.  A method gets the
+object and a stream to write to.  (=prin1= and =format= ignore it.)
+
+#+begin_src emacs-lisp
+(require 'cl-print)
+
+(cl-defmethod cl-print-object ((u ex6-user) stream)
+  (princ (format "#<user %s>" (oref u full)) stream))
+
+(cl-prin1-to-string (list (ex6-user :first "Ada" :last "Lovelace")))
+#+end_src
+
+* 6.5 =eieio-named=
+Book: [[file:../eieio-book/12-base-classes.org::#eieio-named][eieio-named]]
+
+Inherit from =eieio-named= (in the library =eieio-base=) to give
+objects a name, kept in the =object-name= slot and shown when they
+are printed.
+
+#+begin_src emacs-lisp
+(require 'eieio-base)
+
+(defclass ex6-server (eieio-named) ())
+
+(let ((s (ex6-server :object-name "web")))
+  (list (eieio-object-name-string s)
+        (cl-prin1-to-string s)
+        (eieio-object-name-string (clone s))))
+#+end_src
+
+Cloning a named object gives the copy a numbered name.
+
+* Summary
+- =initialize-instance :after= computes slots and validates.
+- =clone= makes a shallow copy with changes.
+- A =cl-print-object= method sets how an object prints.
+- =eieio-named= gives objects names.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 6.1: A computed area
+Define a class =ex6-rect= with slots =width= and =height= (initargs
+=:width=, =:height=) and =area=, which is filled in when the object is
+made.
+
+#+NAME: ex-6.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "6.1")
+#+end_src
+
+** Exercise 6.2: No negative ages
+Define a class =ex6-person= with a slot =age= (=:age=, default 0).
+Making a person with a negative age must signal an error.
+
+#+NAME: ex-6.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "6.2")
+#+end_src
+
+** Exercise 6.3: Printing money
+Define a class =ex6-money= with a slot =amount= (=:amount=), and make
+=cl-prin1-to-string= show an object with amount 5 as =#<money 5>=.
+
+#+NAME: ex-6.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "6.3")
+#+end_src
+
+** Exercise 6.4: A richer copy
+Define =(ex6-add MONEY N)=, which returns a new =ex6-money= holding =N=
+more than =MONEY=, and leaves =MONEY= unchanged.  (Exercise 6.3 must
+pass first.)
+
+#+NAME: ex-6.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "6.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-6.1
+#+begin_src emacs-lisp
+(defclass ex6-rect ()
+  ((width :initarg :width)
+   (height :initarg :height)
+   (area)))
+
+(cl-defmethod initialize-instance :after ((r ex6-rect) &rest _slots)
+  (oset r area (* (oref r width) (oref r height))))
+#+end_src
+
+#+NAME: answer-6.2
+#+begin_src emacs-lisp
+(defclass ex6-person ()
+  ((age :initarg :age :initform 0)))
+
+(cl-defmethod initialize-instance :after ((p ex6-person) &rest _slots)
+  (when (< (oref p age) 0)
+    (error "Age can't be negative")))
+#+end_src
+
+#+NAME: answer-6.3
+#+begin_src emacs-lisp
+(defclass ex6-money ()
+  ((amount :initarg :amount)))
+
+(cl-defmethod cl-print-object ((m ex6-money) stream)
+  (princ (format "#<money %s>" (oref m amount)) stream))
+#+end_src
+
+#+NAME: answer-6.4
+#+begin_src emacs-lisp
+(defun ex6-add (money n)
+  (clone money :amount (+ (oref money amount) n)))
+#+end_src

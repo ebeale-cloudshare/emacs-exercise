@@ -1,0 +1,64 @@
+#+TITLE: 4. Making New Objects
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Making New Objects][Making New Objects]].
+
+Suppose we have defined a simple class, such as:
+
+#+begin_src emacs-lisp
+(defclass my-class ()
+   ( ) "Doc String")
+#+end_src
+
+It is now possible to create objects of that class type.
+
+Calling =defclass= has defined two new functions.  One is the
+constructor /my-class/, and the other is the predicate,
+/my-class/-p.
+
+* Function: =my-class= /object-name/ &rest /slots/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-my-class
+:END:
+
+This creates and returns a new object.  This object is not assigned to
+anything, and will be garbage collected if not saved.  This object
+will be given the string name /object-name/.  There can be
+multiple objects of the same name, but the name slot provides a handy
+way to keep track of your objects.  /slots/ is just all the slots
+you wish to preset.  Any slot set as such /will not/ get its
+default value, and any side effects from a slot's =:initform=
+that may be a function will not occur.
+
+An example pair would appear simply as =:value 1=.  Of course you
+can do any valid Lispy thing you want with it, such as
+=:value (if (boundp 'special-symbol) special-symbol nil)=
+
+Example of creating an object from a class:
+
+#+begin_src emacs-lisp
+(my-class :value 3 :reference nil)
+#+end_src
+
+To create an object from a class symbol, use =make-instance=.
+
+* Function: =make-instance= /class/ &rest /initargs/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-make-instance
+:END:
+
+<<make-instance>>
+Make a new instance of /class/ based on /initargs/.
+/class/ is a class symbol.  For example:
+
+#+begin_src emacs-lisp
+  (make-instance 'foo)
+#+end_src
+
+/initargs/ is a property list with keywords based on the =:initarg=
+for each slot.  For example:
+
+#+begin_src emacs-lisp
+  (make-instance 'foo :slot1 value1 :slotN valueN)
+#+end_src

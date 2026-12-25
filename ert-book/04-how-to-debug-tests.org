@@ -1,0 +1,124 @@
+#+TITLE: 4. How to Debug Tests
+#+STARTUP: content
+
+Part of /ERT, Emacs Lisp Regression Testing: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:ert#How to Debug Tests][How to Debug Tests]].
+
+This section describes how to use ERT's features to understand why
+a test failed.
+
+* Understanding Explanations
+:PROPERTIES:
+:CUSTOM_ID: understanding-explanations
+:END:
+
+In Info: [[info:ert#Understanding Explanations][Understanding Explanations]].
+
+Failed =should= forms are reported like this:
+
+#+begin_example
+F addition-test
+    (ert-test-failed
+     ((should
+       (=
+        (+ 1 2)
+        4))
+      :form
+      (= 3 4)
+      :value nil))
+#+end_example
+
+ERT shows what the =should= expression looked like and what
+values its subexpressions had: The source code of the assertion was
+~(should (= (+ 1 2) 4))~, which applied the function ~=~ to
+the arguments =3= and =4=, resulting in the value
+=nil=.  In this case, the test is wrong; it should expect 3
+rather than 4.
+
+If a predicate like =equal= is used with =should=, ERT
+provides a so-called /explanation/:
+
+#+begin_example
+F list-test
+    (ert-test-failed
+     ((should
+       (equal
+        (list 'a 'b 'c)
+        '(a b d)))
+      :form
+      (equal
+       (a b c)
+       (a b d))
+      :value nil :explanation
+      (list-elt 2
+                (different-atoms c d))))
+#+end_example
+
+In this case, the function =equal= was applied to the arguments
+=(a b c)= and =(a b d)=.  ERT's explanation shows that
+the item at index 2 differs between the two lists; in one list, it is
+the atom c, in the other, it is the atom d.
+
+In simple examples like the above, the explanation is unnecessary.
+But in cases where the difference is not immediately apparent, it can
+save time:
+
+#+begin_example
+F test1
+    (ert-test-failed
+     ((should
+       (equal x y))
+      :form
+      (equal a a)
+      :value nil :explanation
+      (different-symbols-with-the-same-name a a)))
+#+end_example
+
+ERT only provides explanations for predicates that have an explanation
+function registered.  See [[file:05-extending-ert.org::#defining-explanation-functions][Defining Explanation Functions]].
+
+* Interactive Debugging
+:PROPERTIES:
+:CUSTOM_ID: interactive-debugging
+:END:
+
+In Info: [[info:ert#Interactive Debugging][Interactive Debugging]].
+
+Debugging failed tests essentially works the same way as debugging any
+other problems with Lisp code.  Here are a few tricks specific to
+tests:
+
+- Re-run the failed test a few times to see if it fails in the same way
+  each time.  It's good to find out whether the behavior is
+  deterministic before spending any time looking for a cause.  In the
+  ERT results buffer, =r= re-runs the selected test.
+
+- Use =.= to jump to the source code of the test to find out exactly
+  what it does.  Perhaps the test is broken rather than the code
+  under test.
+
+- If the test contains a series of =should= forms and you can't
+  tell which one failed, use =l=, which shows you the list of all
+  =should= forms executed during the test before it failed.
+
+- Use =b= to view the backtrace.  You can also use =d= to re-run
+  the test with debugging enabled, this will enter the debugger and show
+  the backtrace as well; but the top few frames shown there will not be
+  relevant to you since they are ERT's own debugger hook.  =b=
+  strips them out, so it is more convenient.
+
+- If the test or the code under testing prints messages using
+  =message=, use =m= to see what messages it printed before it
+  failed.  This can be useful to figure out how far it got.
+
+- You can instrument tests for debugging the same way you instrument
+  ‘defun’s for debugging: go to the source code of the test and
+  type =C-u C-M-x=.  Then, go back to the ERT buffer and
+  re-run the test with =r= or =d=.
+
+- If you have been editing and rearranging tests, it is possible that
+  ERT remembers an old test that you have since renamed or removed:
+  renamings or removals of definitions in the source code leave around a
+  stray definition under the old name in the running process (this is a
+  common problem in Lisp).  In such a situation, hit =D= to let ERT
+  forget about the obsolete test.

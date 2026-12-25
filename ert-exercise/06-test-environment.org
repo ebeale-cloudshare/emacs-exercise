@@ -1,0 +1,284 @@
+#+TITLE: 6. The Test's Environment
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]].
+In Info: [[info:ert#Tests and Their Environment][Tests and Their Environment]].
+
+A test should give the same answer in your configured Emacs and in a
+bare one, today and tomorrow, and leave nothing behind.  That means it
+sets up what it needs, and undoes what it changes.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 6.1 Temporary buffers
+Book: [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]]
+
+Code that works on the current buffer gets a buffer of its own from
+=with-temp-buffer=.  It disappears afterwards, pass or fail.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(defun ex6-first-line ()
+  (save-excursion
+    (goto-char (point-min))
+    (buffer-substring (point) (line-end-position))))
+
+(ert-deftest ex6-first-line-test ()
+  (with-temp-buffer
+    (insert "one\ntwo\n")
+    (should (equal (ex6-first-line) "one"))))
+
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex6-first-line-test)))
+#+end_src
+
+* 6.2 Settings
+Book: [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]]
+
+If the code reads a variable, the test must =let=-bind it to the value
+it assumes.  Then a user's customization cannot change the outcome,
+and the old value returns by itself.
+
+#+begin_src emacs-lisp
+(defvar ex6-width 40)
+
+(defun ex6-rule ()
+  (make-string ex6-width ?-))
+
+(ert-deftest ex6-rule-test ()
+  (let ((ex6-width 3))
+    (should (equal (ex6-rule) "---"))))
+
+(let ((ex6-width 70))
+  (ert-test-passed-p (ert-run-test (ert-get-test 'ex6-rule-test))))
+#+end_src
+
+* 6.3 Stubbing functions
+Book: [[file:../ert-book/06-other-testing-concepts.org::#mocks-and-stubs][Mocks and Stubs]]
+
+A function that asks the user, reaches the network or reads the clock
+is replaced by a /stub/ for the length of the test.  =cl-letf= on
+=(symbol-function 'NAME)= does this and restores the original.  A stub
+that records its calls is often called a /mock/.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(defun ex6-delete-if-sure (name)
+  (if (ex6-ask (format "Delete %s? " name)) 'deleted 'kept))
+
+(defun ex6-ask (prompt)
+  (y-or-n-p prompt))
+
+(ert-deftest ex6-delete-test ()
+  (let (asked)
+    (cl-letf (((symbol-function 'ex6-ask)
+               (lambda (prompt) (push prompt asked) t)))
+      (should (eq (ex6-delete-if-sure "a.txt") 'deleted))
+      (should (equal asked '("Delete a.txt? "))))))
+
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex6-delete-test)))
+#+end_src
+
+Stub your own functions where you can.  Replacing a primitive written
+in C affects all of Emacs while the stub is in place, and natively
+compiled code may need extra work to see it.
+
+* 6.4 Temporary files
+Book: [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]]
+
+The library =ert-x= has =ert-with-temp-file= and
+=ert-with-temp-directory=.  They make the file or folder, bind its name
+to your symbol, and delete it afterwards.  =:text= sets a file's
+contents and =:suffix= the end of its name.
+
+#+begin_src emacs-lisp
+(require 'ert-x)
+
+(ert-with-temp-file file
+  :text "alpha\nbeta\n"
+  (with-temp-buffer
+    (insert-file-contents file)
+    (buffer-string)))
+#+end_src
+
+#+begin_src emacs-lisp
+(ert-with-temp-directory dir
+  (write-region "" nil (expand-file-name "new.txt" dir))
+  (directory-files dir nil "txt"))
+#+end_src
+
+* 6.5 Fixtures
+Book: [[file:../ert-book/06-other-testing-concepts.org::#fixtures-and-test-suites][Fixtures and Test Suites]]
+
+ERT has no special setup and teardown: a /fixture/ is a function that
+prepares, calls the test's body, and cleans up in =unwind-protect=, so
+the cleanup runs even when a =should= fails.
+
+#+begin_src emacs-lisp
+(defun ex6-with-scratch (body)
+  "Call BODY with a fresh buffer holding three lines, then kill it."
+  (let ((buffer (generate-new-buffer " *ex6*")))
+    (unwind-protect
+        (with-current-buffer buffer
+          (insert "a\nb\nc\n")
+          (funcall body))
+      (kill-buffer buffer))))
+
+(ert-deftest ex6-scratch-test ()
+  (ex6-with-scratch
+   (lambda ()
+     (should (= (count-lines (point-min) (point-max)) 3)))))
+
+(ert-test-passed-p (ert-run-test (ert-get-test 'ex6-scratch-test)))
+#+end_src
+
+* Summary
+- =with-temp-buffer= for buffer work.
+- =let= the variables the code reads.
+- =cl-letf= on =symbol-function= stubs a function and restores it.
+- =ert-with-temp-file= and =ert-with-temp-directory= for files.
+- =unwind-protect= in a fixture function cleans up after failures.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 6.1: A test with its own buffer
+=ex6-count-todos= counts the word =TODO= in the whole current buffer.
+Write =ex6-count-test=: fill a temporary buffer (=with-temp-buffer=)
+and check the count.
+
+#+begin_src emacs-lisp
+(defun ex6-count-todos ()
+  (save-excursion
+    (goto-char (point-min))
+    (let ((n 0))
+      (while (search-forward "TODO" nil t)
+        (setq n (1+ n)))
+      n)))
+#+end_src
+
+One mutant counts only from point onwards: where is point after you
+=insert=?
+
+#+NAME: ex-6.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "6.1")
+#+end_src
+
+** Exercise 6.2: A test that owns its settings
+=ex6-greeting= depends on the variable =ex6-polite=.  Write
+=ex6-greeting-test=, checking both settings.  The check runs it with
+the global value set either way: it must not matter.
+
+#+begin_src emacs-lisp
+(defvar ex6-polite nil)
+
+(defun ex6-greeting ()
+  (if ex6-polite "Good day" "Hi"))
+#+end_src
+
+#+NAME: ex-6.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "6.2")
+#+end_src
+
+** Exercise 6.3: Stubbing a slow function
+=ex6-title= returns the first line of a page.  =ex6-fetch= would
+download the page, which a test must not do.
+
+#+begin_src emacs-lisp
+(defun ex6-fetch (id)
+  (error "No network: cannot fetch page %s" id))
+
+(defun ex6-title (id)
+  (car (split-string (ex6-fetch id) "\n")))
+#+end_src
+
+Write =ex6-title-test=.  Stub =ex6-fetch= with =cl-letf= so that it
+returns a page of several lines which mentions the =id= it was asked
+for, then check the title.
+
+#+NAME: ex-6.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "6.3")
+#+end_src
+
+** Exercise 6.4: A temporary file
+=ex6-lines= counts the lines of a file.  Write =ex6-lines-test= with
+=ert-with-temp-file= (load =ert-x= first).
+
+#+begin_src emacs-lisp
+(defun ex6-lines (file)
+  (with-temp-buffer
+    (insert-file-contents file)
+    (count-lines (point-min) (point-max))))
+#+end_src
+
+#+NAME: ex-6.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "6.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-6.1
+#+begin_src emacs-lisp
+(ert-deftest ex6-count-test ()
+  (with-temp-buffer
+    (insert "TODO a\nTODO b\n")
+    (should (= (ex6-count-todos) 2))))
+#+end_src
+
+#+NAME: answer-6.2
+#+begin_src emacs-lisp
+(ert-deftest ex6-greeting-test ()
+  (let ((ex6-polite t))
+    (should (equal (ex6-greeting) "Good day")))
+  (let ((ex6-polite nil))
+    (should (equal (ex6-greeting) "Hi"))))
+#+end_src
+
+#+NAME: answer-6.3
+#+begin_src emacs-lisp
+(ert-deftest ex6-title-test ()
+  (cl-letf (((symbol-function 'ex6-fetch)
+             (lambda (id) (format "Page %d\nbody\nend" id))))
+    (should (equal (ex6-title 7) "Page 7"))))
+#+end_src
+
+#+NAME: answer-6.4
+#+begin_src emacs-lisp
+(require 'ert-x)
+
+(ert-deftest ex6-lines-test ()
+  (ert-with-temp-file file
+    :text "a\nb\nc\n"
+    (should (= (ex6-lines file) 3))))
+#+end_src

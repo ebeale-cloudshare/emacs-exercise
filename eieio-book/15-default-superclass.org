@@ -1,0 +1,226 @@
+#+TITLE: 15. Default Superclass
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Default Superclass][Default Superclass]].
+
+All defined classes, if created with no specified parent class, will
+inherit from a special class stored in
+=eieio-default-superclass=.  This superclass is quite simple, but
+with it, certain default methods or attributes can be added to all
+objects.  In CLOS, this would be named =STANDARD-CLASS=, and that
+symbol is an alias to =eieio-default-superclass=.
+
+Currently, the default superclass is defined as follows:
+
+#+begin_src emacs-lisp
+(defclass eieio-default-superclass nil
+  nil
+  "Default parent class for classes with no specified parent class.
+Its slots are automatically adopted by classes with no specified
+parents.  This class is not stored in the `parent' slot of a class object."
+  :abstract t)
+#+end_src
+
+The default superclass implements several methods providing a default
+behavior for all objects created by /EIEIO/.
+
+* Initialization
+:PROPERTIES:
+:CUSTOM_ID: initialization
+:END:
+
+In Info: [[info:eieio#Initialization][Initialization]].
+
+When creating an object of any type, you can use its constructor, or
+=make-instance=.  This, in turns calls the method
+=initialize-instance=, which then calls the method
+=shared-initialize=.
+
+These methods are all implemented on the default superclass so you do
+not need to write them yourself, unless you need to override one of
+their behaviors.
+
+Users should not need to call =initialize-instance= or
+=shared-initialize=, as these are used by =make-instance= to
+initialize the object.  They are instead provided so that users can
+augment these behaviors.
+
+** Function: =initialize-instance= /obj/ &rest /slots/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-initialize-instance
+:END:
+
+Initialize /obj/.  Sets slots of /obj/ with /slots/ which
+is a list of name/value pairs.  These are actually just passed to
+=shared-initialize=.
+
+** Function: =shared-initialize= /obj/ &rest /slots/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-shared-initialize
+:END:
+
+Sets slots of /obj/ with /slots/ which is a list of name/value
+pairs.
+
+This is called from the default constructor.
+
+* Basic Methods
+:PROPERTIES:
+:CUSTOM_ID: basic-methods
+:END:
+
+In Info: [[info:eieio#Basic Methods][Basic Methods]].
+
+Additional useful methods defined on the base subclass are:
+
+** Function: =clone= /obj/ &rest /params/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-clone
+:END:
+
+<<clone>>
+Make a copy of /obj/, and then apply /params/.
+/params/ is a parameter list of the same form as /initialize-instance/
+which are applied to change the object.  When overloading /clone/, be
+sure to call /cl-call-next-method/ first and modify the returned object.
+
+** Function: =object-print= /this/ &rest /strings/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-object-print
+:END:
+
+<<object-print>>
+Pretty printer for object /this/.  Call function /eieio-object-name/ with /strings/.
+The default method for printing object /this/ is to use the
+function /eieio-object-name/.
+
+It is sometimes useful to put a summary of the object into the
+default #<notation> string when using eieio browsing tools.
+
+Implement this function and specify /strings/ in a call to
+/cl-call-next-method/ to provide additional summary information.
+When passing in extra strings from child classes, always remember
+to prepend a space.
+
+#+begin_src emacs-lisp
+(defclass data-object ()
+   (value)
+   "Object containing one data slot.")
+
+(cl-defmethod object-print ((this data-object) &optional strings)
+  "Return a string with a summary of the data object as part of the name."
+  (apply #'cl-call-next-method this
+         (format " value: %s" (render this))
+         strings))
+#+end_src
+
+Here is what some output could look like:
+#+begin_example
+(object-print test-object)
+   => #<data-object test-object value: 3>
+#+end_example
+
+** Function: =object-write= /obj/ &optional /comment/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-object-write
+:END:
+
+Write /obj/ onto a stream in a readable fashion.  The resulting
+output will be Lisp code which can be used with =read= and
+=eval= to recover the object.  Only slots with ‘:initarg’s
+are written to the stream.
+
+* Signal Handling
+:PROPERTIES:
+:CUSTOM_ID: signal-handling
+:END:
+
+In Info: [[info:eieio#Signal Handling][Signal Handling]].
+
+The default superclass defines methods for managing error conditions.
+These methods all throw a signal for a particular error condition.
+
+By implementing one of these methods for a class, you can change the
+behavior that occurs during one of these error cases, or even ignore
+the error by providing some behavior.
+
+** Function: =slot-missing= /object/ /slot-name/ /operation/ &optional /new-value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-slot-missing
+:END:
+
+<<slot-missing>>
+Method invoked when an attempt to access a slot in /object/ fails.
+/slot-name/ is the name of the failed slot, /operation/ is the type of access
+that was requested, and optional /new-value/ is the value that was desired
+to be set.
+
+This method is called from =slot-value=, =set-slot-value=,
+and other functions which directly reference slots in EIEIO objects.
+
+The default method signals an error of type =invalid-slot-name=.
+See [[file:16-signals.org][Signals]].
+
+You may override this behavior, but it is not expected to return in the
+current implementation.
+
+This function takes arguments in a different order than in CLOS.
+
+** Function: =slot-unbound= /object/ /class/ /slot-name/ /fn/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-slot-unbound
+:END:
+
+<<slot-unbound>>
+Slot unbound is invoked during an attempt to reference an unbound slot.
+/object/ is the instance of the object being reference.  /class/ is the
+class of /object/, and /slot-name/ is the offending slot.  This function
+throws the signal =unbound-slot=.  You can overload this function and
+return the value to use in place of the unbound value.
+Argument /fn/ is the function signaling this error.
+Use /slot-boundp/ to determine if a slot is bound or not.
+
+In /clos/, the argument list is (/class/ /object/ /slot-name/), but
+/eieio/ can only dispatch on the first argument, so the first two are swapped.
+
+** Function: =cl-no-applicable-method= /generic/ &rest /args/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-no-applicable-method
+:END:
+
+<<cl-no-applicable-method>>
+Called if there are no methods applicable for /args/ in the generic
+function /generic/.
+/args/ are the arguments that were passed to /generic/.
+
+Implement this for a class to block this signal.  The return
+value becomes the return value of the original method call.
+
+** Function: =cl-no-primary-method= /generic/ &rest /args/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-no-primary-method
+:END:
+
+<<cl-no-primary-method>>
+Called if there are methods applicable for /args/ in the generic
+function /generic/ but they are all qualified.
+/args/ are the arguments that were passed to /generic/.
+
+Implement this for a class to block this signal.  The return
+value becomes the return value of the original method call.
+
+** Function: =cl-no-next-method= /generic/ /method/ &rest /args/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-cl-no-next-method
+:END:
+
+<<cl-no-next-method>>
+Called from /cl-call-next-method/ when no additional methods are available.
+/generic/ is the generic function being called on
+/cl-call-next-method/, /method/ is the method where
+/cl-call-next-method/ was called, and
+/args/ are the arguments it is called by.
+This method signals /cl-no-next-method/ by default.  Override this
+method to not throw an error, and its return value becomes the
+return value of /cl-call-next-method/.

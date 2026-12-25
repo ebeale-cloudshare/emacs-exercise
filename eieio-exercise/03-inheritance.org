@@ -1,0 +1,184 @@
+#+TITLE: 3. Inheritance
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/03-building-classes.org::#inheritance][Inheritance]], [[file:../eieio-book/08-predicates.org][Predicates and Utilities]].
+In Info: [[info:eieio#Inheritance][Inheritance]].
+
+A class can name parent classes.  It gets their slots and their
+methods, adds its own, and can change what it inherited.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 3.1 Parent classes
+Book: [[file:../eieio-book/03-building-classes.org::#inheritance][Inheritance]]
+
+The second argument of =defclass= lists the parents.  The child has
+every slot of the parent, with the same initargs.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+
+(defclass ex3-shape ()
+  ((name :initarg :name :initform "shape")
+   (colour :initarg :colour :initform "black")))
+
+(defclass ex3-circle (ex3-shape)
+  ((radius :initarg :radius :initform 1)))
+
+(let ((c (ex3-circle :radius 2 :colour "red")))
+  (list (oref c name) (oref c colour) (oref c radius)))
+#+end_src
+
+With more than one parent, as in =(defclass NAME (A B) ...)=, the
+child gets the slots of both.
+
+* 3.2 Overriding slots
+Book: [[file:../eieio-book/03-building-classes.org::#inheritance][Inheritance]]
+
+A child may declare a parent's slot again to change an option, most
+often the =:initform=.
+
+#+begin_src emacs-lisp
+(defclass ex3-square (ex3-shape)
+  ((name :initform "square")
+   (side :initarg :side :initform 1)))
+
+(list (oref (ex3-square) name) (oref (ex3-square) colour))
+#+end_src
+
+* 3.3 Asking about the family
+Book: [[file:../eieio-book/08-predicates.org::#def-function-child-of-class-p][child-of-class-p]], [[file:../eieio-book/08-predicates.org::#def-function-object-of-class-p][object-of-class-p]], [[file:../eieio-book/08-predicates.org::#def-function-same-class-p][same-class-p]]
+
+=child-of-class-p= compares two classes.  =object-of-class-p= and
+=cl-typep= ask whether an object belongs to a class or any child of
+it.  =same-class-p= wants exactly that class.
+
+#+begin_src emacs-lisp
+(let ((c (ex3-circle)))
+  (list (child-of-class-p 'ex3-circle 'ex3-shape)
+        (object-of-class-p c 'ex3-shape)
+        (cl-typep c 'ex3-shape)
+        (ex3-shape-p c)
+        (same-class-p c 'ex3-shape)))
+#+end_src
+
+=ex3-shape-p= is also true only for objects whose class is exactly
+=ex3-shape= or a child of it, as the list shows.
+
+* 3.4 Abstract classes
+Book: [[file:../eieio-book/03-building-classes.org::#class-options][Class Options]]
+
+A class with the option =:abstract t= exists only to be inherited
+from: calling its constructor function signals an error.  (In Emacs
+30, =make-instance= does not check this.)  Options like this go after
+the slot list.
+
+#+begin_src emacs-lisp
+(defclass ex3-document ()
+  ((title :initarg :title :initform "untitled"))
+  "Anything with a title."
+  :abstract t)
+
+(defclass ex3-memo (ex3-document) ())
+
+(oref (ex3-memo :title "hi") title)
+#+end_src
+
+#+NAME: error-abstract
+#+begin_src emacs-lisp
+(ex3-document)
+#+end_src
+
+* Summary
+- =(defclass CHILD (PARENT...) ...)= inherits slots and methods.
+- Declaring an inherited slot again overrides its options.
+- =child-of-class-p= compares classes; =object-of-class-p= and
+  =cl-typep= accept subclasses; =same-class-p= does not.
+- =:abstract t= makes the class's constructor signal an error.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 3.1: Vehicles
+Define a class =ex3-vehicle= with slots =name= (=:name=, default
+="vehicle"=) and =wheels= (=:wheels=, default 4).  Define =ex3-bike=,
+a child of it, whose =wheels= default is 2.
+
+#+NAME: ex-3.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "3.1")
+#+end_src
+
+** Exercise 3.2: An abstract animal
+Define an abstract class =ex3-animal= with a slot =name= (=:name=),
+and two children of it, =ex3-dog= and =ex3-cat=, each with a slot
+=sound= whose default is ="woof"= and ="meow"=.  Calling
+=(ex3-animal)= must signal an error.
+
+#+NAME: ex-3.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "3.2")
+#+end_src
+
+** Exercise 3.3: Counting vehicles
+Define =(ex3-count-vehicles LIST)=, which returns how many elements of
+=LIST= are vehicles of any kind.  The list may hold other things too.
+(Exercise 3.1 must pass first.)
+
+#+NAME: ex-3.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "3.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-3.1
+#+begin_src emacs-lisp
+(defclass ex3-vehicle ()
+  ((name :initarg :name :initform "vehicle")
+   (wheels :initarg :wheels :initform 4)))
+
+(defclass ex3-bike (ex3-vehicle)
+  ((wheels :initform 2)))
+#+end_src
+
+#+NAME: answer-3.2
+#+begin_src emacs-lisp
+(defclass ex3-animal ()
+  ((name :initarg :name))
+  :abstract t)
+
+(defclass ex3-dog (ex3-animal)
+  ((sound :initform "woof")))
+
+(defclass ex3-cat (ex3-animal)
+  ((sound :initform "meow")))
+#+end_src
+
+#+NAME: answer-3.3
+#+begin_src emacs-lisp
+(defun ex3-count-vehicles (list)
+  (cl-count-if (lambda (x) (cl-typep x 'ex3-vehicle)) list))
+#+end_src

@@ -1,0 +1,171 @@
+#+TITLE: 5. Sequences
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/10-sequences.org::#sequence-basics][Sequence Basics]], [[file:../cl-lib-book/10-sequences.org::#sequence-functions][Sequence Functions]], [[file:../cl-lib-book/10-sequences.org::#searching-sequences][Searching]], [[file:../cl-lib-book/10-sequences.org::#sorting-sequences][Sorting]].
+In Info: [[info:cl#Sequences][Sequences]].
+
+A /sequence/ is a list, vector or string.  The =cl-= sequence
+functions work on all three and share a set of keyword arguments, so
+learning them once serves for dozens of functions.
+
+* 5.1 The common keywords
+Book: [[file:../cl-lib-book/10-sequences.org::#sequence-basics][Sequence Basics]]
+
+- =:test= how to compare (default =eql=)
+- =:key= a function applied to each element before comparing
+- =:start= and =:end= limit the work to part of the sequence
+- =:from-end= search from the end
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(let ((pairs '((1 . "one") (2 . "two") (3 . "three"))))
+  (list (cl-find "two" pairs :key #'cdr :test #'equal)
+        (cl-position ?a "banana" :start 2)
+        (cl-position ?a "banana" :from-end t)
+        (cl-count 1 [1 2 1 1] :end 3)))
+#+end_src
+
+* 5.2 Finding, counting, removing
+Book: [[file:../cl-lib-book/10-sequences.org::#def-function-cl-find][cl-find]], [[file:../cl-lib-book/10-sequences.org::#def-function-cl-position][cl-position]], [[file:../cl-lib-book/10-sequences.org::#def-function-cl-remove][cl-remove]]
+
+The =-if= and =-if-not= forms take a predicate instead of an item.
+=cl-remove= and friends return a new sequence; the =cl-delete= forms
+may destroy the original.
+
+#+begin_src emacs-lisp
+(list (cl-remove-if #'cl-evenp '(1 2 3 4))
+      (cl-remove-if-not #'cl-evenp [1 2 3 4])
+      (cl-remove ?l "hello")
+      (cl-find-if #'stringp '(1 "a" "b"))
+      (cl-position-if #'cl-plusp '(-1 0 5))
+      (cl-count-if #'null '(a nil b nil)))
+#+end_src
+
+* 5.3 =cl-reduce=
+Book: [[file:../cl-lib-book/10-sequences.org::#def-function-cl-reduce][cl-reduce]]
+
+Combines the elements two at a time, from the left.  =:initial-value=
+is where it starts; with it, an empty sequence gives that value, and
+with =:key= the initial value is not passed through the key.
+
+#+begin_src emacs-lisp
+(list (cl-reduce #'+ '(1 2 3 4))
+      (cl-reduce #'max [3 9 2])
+      (cl-reduce #'+ '("ab" "cde") :key #'length :initial-value 0)
+      (cl-reduce (lambda (acc x) (cons x acc)) '(1 2 3) :initial-value nil))
+#+end_src
+
+* 5.4 Pieces and matches
+Book: [[file:../cl-lib-book/10-sequences.org::#def-function-cl-subseq][cl-subseq]], [[file:../cl-lib-book/10-sequences.org::#def-function-cl-mismatch][cl-mismatch]], [[file:../cl-lib-book/10-sequences.org::#def-function-cl-search][cl-search]]
+
+=cl-subseq= copies part of a sequence; negative indices count from the
+end.  =cl-mismatch= gives the first position where two sequences
+differ (nil if they don't); =cl-search= finds one inside another.
+
+#+begin_src emacs-lisp
+(list (cl-subseq '(a b c d e) 1 3)
+      (cl-subseq "emacs-lisp" -4)
+      (cl-mismatch "config" "confer")
+      (cl-search "lisp" "emacs-lisp"))
+#+end_src
+
+* 5.5 Sorting
+Book: [[file:../cl-lib-book/10-sequences.org::#def-function-cl-sort][cl-sort]], [[file:../cl-lib-book/10-sequences.org::#def-function-cl-stable-sort][cl-stable-sort]]
+
+=cl-sort= takes a "less than" predicate and =:key=.  It is
+*destructive*: pass a copy if you still need the original, and always
+use the returned value.  =cl-stable-sort= also keeps equal elements in
+their old order.
+
+#+begin_src emacs-lisp
+(let* ((words (list "ccc" "a" "bb" "d"))
+       (sorted (cl-stable-sort (copy-sequence words) #'< :key #'length)))
+  (list words sorted))
+#+end_src
+
+* Summary
+- =:test=, =:key=, =:start=, =:end=, =:from-end= work across the
+  family.
+- =-if= / =-if-not= variants take predicates.
+- =cl-reduce= folds a sequence into one value.
+- =cl-sort= destroys its argument; copy it first if you need it.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 5.1: Adults, youngest first
+People are conses =(NAME . AGE)=.  Define =(ex5-adults PEOPLE)=,
+returning the /names/ of those aged 18 or more, youngest first;
+people of the same age stay in their original order.  Do not change
+the list you are given.
+#+NAME: ex-5.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "5.1")
+#+end_src
+
+** Exercise 5.2: Order total
+Each order line is a plist such as =(:qty 2 :price 5)=.  Define
+=(ex5-total LINES)=, the sum of quantity times price, using
+=cl-reduce=.  No lines total 0.
+#+NAME: ex-5.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "5.2")
+#+end_src
+
+** Exercise 5.3: Last occurrence
+Define =(ex5-last-index CHAR STRING)=: the position of the last
+occurrence of =CHAR= in =STRING=, ignoring upper and lower case, or
+nil.
+#+NAME: ex-5.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "5.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-5.1
+#+begin_src emacs-lisp
+(defun ex5-adults (people)
+  (mapcar #'car
+          (cl-stable-sort (cl-remove-if (lambda (p) (< (cdr p) 18)) (copy-sequence people))
+                          #'< :key #'cdr)))
+#+end_src
+
+#+NAME: answer-5.2
+#+begin_src emacs-lisp
+(defun ex5-total (lines)
+  (cl-reduce #'+ lines
+             :key (lambda (l) (* (plist-get l :qty) (plist-get l :price)))
+             :initial-value 0))
+#+end_src
+
+#+NAME: answer-5.3
+#+begin_src emacs-lisp
+(defun ex5-last-index (char string)
+  (cl-position (downcase char) string :key #'downcase :from-end t))
+#+end_src

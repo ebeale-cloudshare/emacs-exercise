@@ -1,0 +1,179 @@
+#+TITLE: 8. Numbers and Predicates
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/09-numbers.org::#predicates-on-numbers][Predicates on Numbers]], [[file:../cl-lib-book/09-numbers.org::#numerical-functions][Numerical Functions]], [[file:../cl-lib-book/04-predicates.org::#type-predicates][Type Predicates]], [[file:../cl-lib-book/13-assertions.org][Assertions]].
+In Info: [[info:cl#Numbers][Numbers]], [[info:cl#Assertions][Assertions]].
+
+Number helpers, type tests, and two macros that stop with an error
+when something is not as it should be.
+
+* 8.1 Number predicates
+Book: [[file:../cl-lib-book/09-numbers.org::#def-function-cl-evenp][cl-evenp]], [[file:../cl-lib-book/09-numbers.org::#def-function-cl-plusp][cl-plusp]]
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(list (cl-evenp 4) (cl-oddp 4) (cl-plusp 0) (cl-minusp -2))
+#+end_src
+
+* 8.2 Division with a remainder
+Book: [[file:../cl-lib-book/09-numbers.org::#def-function-cl-floor][cl-floor]], [[file:../cl-lib-book/09-numbers.org::#def-function-cl-truncate][cl-truncate]], [[file:../cl-lib-book/09-numbers.org::#def-function-cl-round][cl-round]]
+
+Each returns a list =(QUOTIENT REMAINDER)=, which is how =cl-lib=
+stands in for Common Lisp's multiple values.  They differ in which way
+the quotient is rounded: down, toward zero, or to the nearest integer
+(halves go to the even one).  =cl-multiple-value-bind= names the two
+parts.
+
+#+begin_src emacs-lisp
+(list (cl-floor 7 2) (cl-floor -7 2) (cl-truncate -7 2)
+      (cl-round 5 2) (cl-round 7 2))
+#+end_src
+
+#+begin_src emacs-lisp
+(cl-multiple-value-bind (quotient remainder) (cl-floor 130 60)
+  (format "%d min %d s" quotient remainder))
+#+end_src
+
+* 8.3 Parsing and integer arithmetic
+Book: [[file:../cl-lib-book/09-numbers.org::#def-function-cl-parse-integer][cl-parse-integer]], [[file:../cl-lib-book/09-numbers.org::#def-function-cl-gcd][cl-gcd]], [[file:../cl-lib-book/09-numbers.org::#def-function-cl-isqrt][cl-isqrt]]
+
+=cl-parse-integer= is strict where =string-to-number= is forgiving:
+junk is an error unless =:junk-allowed= is given.  It takes =:start=,
+=:end= and =:radix=.
+
+#+begin_src emacs-lisp
+(list (cl-parse-integer "42")
+      (cl-parse-integer "ff" :radix 16)
+      (cl-parse-integer "10px" :junk-allowed t)
+      (cl-gcd 12 18) (cl-lcm 4 6) (cl-isqrt 17))
+#+end_src
+
+#+NAME: error-junk
+#+begin_src emacs-lisp
+(cl-parse-integer "10px")
+#+end_src
+
+* 8.4 =cl-typep=
+Book: [[file:../cl-lib-book/04-predicates.org::#def-function-cl-typep][cl-typep]]
+
+Tests a value against a type specifier, which may be compound:
+ranges, =or=, =and=, =member=, =satisfies=.
+
+#+begin_src emacs-lisp
+(list (cl-typep 5 '(integer 0 10))
+      (cl-typep "a" '(or string symbol))
+      (cl-typep 'red '(member red green))
+      (cl-typep 4 '(and integer (satisfies cl-evenp))))
+#+end_src
+
+* 8.5 =cl-assert= and =cl-check-type=
+Book: [[file:../cl-lib-book/13-assertions.org::#def-macro-cl-assert][cl-assert]], [[file:../cl-lib-book/13-assertions.org::#def-macro-cl-check-type][cl-check-type]]
+
+=cl-assert= signals =cl-assertion-failed= unless a form is true.
+=cl-check-type= signals =wrong-type-argument= unless a value has a
+type.  Use the second for checking arguments.
+
+#+begin_src emacs-lisp
+(defun ex8-half (n)
+  (cl-check-type n integer)
+  (cl-assert (cl-evenp n))
+  (/ n 2))
+
+(ex8-half 10)
+#+end_src
+
+#+NAME: error-type
+#+begin_src emacs-lisp
+(ex8-half "10")
+#+end_src
+
+#+NAME: error-assert
+#+begin_src emacs-lisp
+(ex8-half 7)
+#+end_src
+
+* Summary
+- =cl-evenp=, =cl-oddp=, =cl-plusp=, =cl-minusp= test numbers.
+- =cl-floor= and friends return =(QUOTIENT REMAINDER)=.
+- =cl-parse-integer= rejects junk.
+- =cl-typep= understands compound types; =cl-check-type= and
+  =cl-assert= signal when a condition fails.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 8.1: Splitting seconds
+Define =(ex8-hms SECONDS)=, returning =(HOURS MINUTES SECONDS)= for a
+non-negative integer: =3725= gives =(1 2 5)=.
+#+NAME: ex-8.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "8.1")
+#+end_src
+
+** Exercise 8.2: Reducing a ratio
+Define =(ex8-ratio STRING)=: from a string such as ="12:8"= return the
+ratio in lowest terms as a list, here =(3 2)=.  Both numbers are
+positive integers.  A string with anything else in it, such as
+="12:8px"=, must signal an error.
+#+NAME: ex-8.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "8.2")
+#+end_src
+
+** Exercise 8.3: Checking an argument
+Define =(ex8-volume N)=, which returns =N= if it is an integer from 0
+to 100, and otherwise signals =wrong-type-argument=.
+#+NAME: ex-8.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "8.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-8.1
+#+begin_src emacs-lisp
+(defun ex8-hms (seconds)
+  (cl-destructuring-bind (hours rest) (cl-floor seconds 3600)
+    (cons hours (cl-floor rest 60))))
+#+end_src
+
+#+NAME: answer-8.2
+#+begin_src emacs-lisp
+(defun ex8-ratio (string)
+  (cl-destructuring-bind (a b)
+      (mapcar #'cl-parse-integer (split-string string ":"))
+    (let ((g (cl-gcd a b)))
+      (list (/ a g) (/ b g)))))
+#+end_src
+
+#+NAME: answer-8.3
+#+begin_src emacs-lisp
+(defun ex8-volume (n)
+  (cl-check-type n (integer 0 100))
+  n)
+#+end_src

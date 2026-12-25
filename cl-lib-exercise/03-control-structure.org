@@ -1,0 +1,238 @@
+#+TITLE: 3. Control Structure
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/05-control-structure.org::#conditionals][Conditionals]], [[file:../cl-lib-book/05-control-structure.org::#blocks-and-exits][Blocks and Exits]], [[file:../cl-lib-book/05-control-structure.org::#function-bindings][Function Bindings]].
+In Info: [[info:cl#Control Structure][Control Structure]].
+
+This chapter covers choosing by value or type, leaving a construct
+early, local functions, and taking a list apart into variables.
+
+* 3.1 =cl-case=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-case][cl-case]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-ecase][cl-ecase]]
+
+Compares one value against constants, with =eql=.  A clause may list
+several constants; =t= or =otherwise= catches the rest.  The keys are
+not evaluated, and =eql= means strings never match: use =pcase= or
+=cond= for those.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(defun ex3-day-type (day)
+  (cl-case day
+    ((sat sun) 'weekend)
+    ((mon tue wed thu fri) 'workday)
+    (t 'unknown)))
+
+(mapcar #'ex3-day-type '(sun tue someday))
+#+end_src
+
+=cl-ecase= has no catch-all: no match is an error.
+
+#+NAME: error-ecase
+#+begin_src emacs-lisp
+(cl-ecase 'blue
+  (red 1)
+  (green 2))
+#+end_src
+
+* 3.2 =cl-typecase=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-typecase][cl-typecase]]
+
+The same shape, but each clause names a type: =integer=, =float=,
+=string=, =symbol=, =list=, =vector=, =null= and so on.  The first
+match wins, so put narrow types first (nil is also a =symbol= and a
+=list=).
+
+#+begin_src emacs-lisp
+(mapcar (lambda (x)
+          (cl-typecase x
+            (null "empty")
+            (integer "integer")
+            (string "string")
+            (t "other")))
+        (list nil 3 "s" 1.5))
+#+end_src
+
+* 3.3 Blocks and early exit
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-block][cl-block]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-return-from][cl-return-from]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-return][cl-return]]
+
+=(cl-block NAME BODY...)= can be left at any point with
+=(cl-return-from NAME VALUE)=.  =cl-defun= wraps its body in a block
+named after the function.  =cl-return= leaves a block named nil, which
+=cl-loop=, =cl-dolist= and =cl-dotimes= provide.
+
+#+begin_src emacs-lisp
+(cl-defun ex3-first-long (words)
+  (dolist (w words)
+    (when (> (length w) 4)
+      (cl-return-from ex3-first-long w)))
+  "none")
+
+(list (ex3-first-long '("a" "lambda" "form"))
+      (cl-dolist (x '(1 2 3))
+        (when (= x 2) (cl-return (* x 100)))))
+#+end_src
+
+* 3.4 =cl-flet= and =cl-labels=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-flet][cl-flet]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-labels][cl-labels]]
+
+Both define functions that exist only inside their body, and are
+called like any other function.  Unlike =let= with a =lambda=, no
+=funcall= is needed.
+
+#+begin_src emacs-lisp
+(cl-flet ((twice (x) (* 2 x)))
+  (list (twice 4) (twice (twice 1))))
+#+end_src
+
+In =cl-labels= the functions can call themselves and each other; in
+=cl-flet= they cannot.
+
+#+begin_src emacs-lisp
+(cl-labels ((total (tree)
+              (cond ((numberp tree) tree)
+                    ((consp tree) (+ (total (car tree)) (total (cdr tree))))
+                    (t 0))))
+  (total '(1 (2 3) (4 (5)))))
+#+end_src
+
+* 3.5 =cl-destructuring-bind=
+Book: [[file:../cl-lib-book/06-macros.org::#def-macro-cl-destructuring-bind][cl-destructuring-bind]]
+
+Binds the variables of an argument list to the parts of a list.
+=&optional=, =&rest=, =&key= and nesting all work.  A list of the
+wrong shape is an error.
+
+#+begin_src emacs-lisp
+(cl-destructuring-bind (name (x y) &key (color "red"))
+    '("dot" (3 4) :color "blue")
+  (list name (+ x y) color))
+#+end_src
+
+#+NAME: error-shape
+#+begin_src emacs-lisp
+(cl-destructuring-bind (a b) '(1 2 3)
+  (list a b))
+#+end_src
+
+* Summary
+- =cl-case= matches constants, =cl-typecase= types; the =e= forms
+  signal when nothing matches.
+- =cl-block= / =cl-return-from= leave early; =cl-defun= makes a block.
+- =cl-flet= and =cl-labels= define local functions; only =cl-labels=
+  allows recursion.
+- =cl-destructuring-bind= unpacks a list by shape.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 3.1: Naming the type
+Define =(ex3-kind X)= returning the symbol =nothing= for nil, =whole=
+for an integer, =decimal= for a float, =text= for a string, =pair= for
+any other list, and =other= for everything else.
+#+NAME: ex-3.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "3.1")
+#+end_src
+
+** Exercise 3.2: How deep?
+Define =(ex3-depth TREE)= with a local recursive function made by
+=cl-labels=.  An atom (nil included) has depth 0; a non-empty list is
+one deeper than its deepest element.  =(a (b (c)) d)= has depth 3.
+#+NAME: ex-3.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "3.2")
+#+end_src
+
+** Exercise 3.3: Leaving early
+Define =(ex3-first-negative ROWS)=, where =ROWS= is a list of lists of
+numbers.  Return the first negative number, reading row by row, or nil
+if there is none.  Stop as soon as you find it.  Items after it may
+not even be numbers, so looking at them is an error.
+#+NAME: ex-3.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "3.3")
+#+end_src
+
+** Exercise 3.4: Unpacking a record
+A record looks like =("Ada" "Lovelace" :title "Countess")=, where
+=:title= may be left out.  Define =(ex3-full-name RECORD)= with
+=cl-destructuring-bind=: it returns ="Ada Lovelace"=, or
+="Countess Ada Lovelace"= when there is a title.
+#+NAME: ex-3.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "3.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-3.1
+#+begin_src emacs-lisp
+(defun ex3-kind (x)
+  (cl-typecase x
+    (null 'nothing)
+    (integer 'whole)
+    (float 'decimal)
+    (string 'text)
+    (list 'pair)
+    (t 'other)))
+#+end_src
+
+#+NAME: answer-3.2
+#+begin_src emacs-lisp
+(defun ex3-depth (tree)
+  (cl-labels ((depth (x)
+                (if (consp x)
+                    (1+ (apply #'max (mapcar #'depth x)))
+                  0)))
+    (depth tree)))
+#+end_src
+
+#+NAME: answer-3.3
+#+begin_src emacs-lisp
+(cl-defun ex3-first-negative (rows)
+  (dolist (row rows)
+    (dolist (n row)
+      (when (< n 0)
+        (cl-return-from ex3-first-negative n))))
+  nil)
+#+end_src
+
+#+NAME: answer-3.4
+#+begin_src emacs-lisp
+(defun ex3-full-name (record)
+  (cl-destructuring-bind (first last &key title) record
+    (if title
+        (format "%s %s %s" title first last)
+      (format "%s %s" first last))))
+#+end_src

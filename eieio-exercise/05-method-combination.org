@@ -1,0 +1,201 @@
+#+TITLE: 5. Method Combination
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'eieio-course (expand-file-name "eieio-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../eieio-book/07-method-invocation.org][Method Invocation]], [[file:../eieio-book/06-writing-methods.org][Writing Methods]].
+In Info: [[info:eieio#Method Invocation][Method Invocation]], [[info:elisp#Generic Functions][Generic Functions]].
+
+When several methods fit a call, they can cooperate.  A method can
+hand on to the next most specific one, and /qualifiers/ add code to
+run before, after or around the main method.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 5.1 =cl-call-next-method=
+Book: [[file:../eieio-book/06-writing-methods.org][Writing Methods]]
+
+Inside a method, =(cl-call-next-method)= runs the method that would
+have run if this one did not exist, with the same arguments, and
+returns its value.
+
+#+begin_src emacs-lisp
+(require 'eieio)
+(require 'cl-lib)
+
+(defclass ex5-animal () ())
+(defclass ex5-duck (ex5-animal) ())
+
+(cl-defgeneric ex5-describe (x))
+(cl-defmethod ex5-describe ((_x ex5-animal)) "an animal")
+(cl-defmethod ex5-describe ((_x ex5-duck))
+  (concat "a duck, which is " (cl-call-next-method)))
+
+(ex5-describe (ex5-duck))
+#+end_src
+
+* 5.2 Is there a next method?
+Book: [[file:../eieio-book/15-default-superclass.org::#def-function-cl-no-next-method][cl-no-next-method]]
+
+=(cl-next-method-p)= says whether there is one to call.  It has been
+marked obsolete since Emacs 25.1, so you will see a warning; new code
+usually just arranges for a default method to exist.
+
+#+begin_src emacs-lisp
+(cl-defgeneric ex5-chain (x))
+(cl-defmethod ex5-chain ((_x ex5-animal))
+  (if (cl-next-method-p) (cl-call-next-method) 'end-of-chain))
+
+(ex5-chain (ex5-duck))
+#+end_src
+
+Calling on when there is nothing left signals an error:
+
+#+NAME: error-no-next
+#+begin_src emacs-lisp
+(cl-defgeneric ex5-alone (x))
+(cl-defmethod ex5-alone ((_x ex5-animal)) (cl-call-next-method))
+(ex5-alone (ex5-animal))
+#+end_src
+
+* 5.3 =:before= and =:after=
+Book: [[info:elisp#Generic Functions][Generic Functions]]
+
+A =:before= method runs ahead of the main (/primary/) method and an
+=:after= method behind it.  Their values are thrown away, and they
+don't call the next method: every one that fits runs.  =:before=
+methods run from most specific to least; =:after= methods the other
+way round.
+
+#+begin_src emacs-lisp
+(defvar ex5-trace nil)
+
+(cl-defgeneric ex5-feed (x))
+(cl-defmethod ex5-feed ((_x ex5-animal)) (push 'eat ex5-trace) 'fed)
+(cl-defmethod ex5-feed :before ((_x ex5-animal)) (push 'before-animal ex5-trace))
+(cl-defmethod ex5-feed :before ((_x ex5-duck)) (push 'before-duck ex5-trace))
+(cl-defmethod ex5-feed :after ((_x ex5-animal)) (push 'after-animal ex5-trace))
+(cl-defmethod ex5-feed :after ((_x ex5-duck)) (push 'after-duck ex5-trace))
+
+(setq ex5-trace nil)
+(list (ex5-feed (ex5-duck)) (reverse ex5-trace))
+#+end_src
+
+* 5.4 =:around=
+Book: [[info:elisp#Generic Functions][Generic Functions]]
+
+An =:around= method wraps all the rest.  It runs first, and only
+=cl-call-next-method= inside it lets the =:before=, primary and
+=:after= methods happen.  It decides what the call returns, and may
+skip them entirely.
+
+#+begin_src emacs-lisp
+(cl-defmethod ex5-feed :around ((_x ex5-duck))
+  (push 'around-in ex5-trace)
+  (let ((result (cl-call-next-method)))
+    (push 'around-out ex5-trace)
+    (list 'wrapped result)))
+
+(setq ex5-trace nil)
+(list (ex5-feed (ex5-duck)) (reverse ex5-trace))
+#+end_src
+
+* Summary
+- =cl-call-next-method= runs the next most specific method.
+- Order: =:around=, then =:before= (specific first), primary,
+  =:after= (general first), then the rest of =:around=.
+- Only primary and =:around= methods give the call its value.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 5.1: Speaking up
+Define a class =ex5-base= and a child =ex5-loud=, and a generic
+=(ex5-speak OBJ)=.  For =ex5-base= it returns ="hello"=.  For
+=ex5-loud= it takes what the parent's method returns, upcases it and
+adds ="!"=.
+
+#+NAME: ex-5.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "5.1")
+#+end_src
+
+** Exercise 5.2: A door with a log
+Define a variable =ex5-log= with =defvar=, a class =ex5-door=, and a
+generic =(ex5-open DOOR)=.  The primary method pushes the symbol =open=
+onto =ex5-log= and returns =opened=.  A =:before= method pushes
+=unlock=, and an =:after= method pushes =creak=.
+
+#+NAME: ex-5.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "5.2")
+#+end_src
+
+** Exercise 5.3: No overdrafts
+Define a class =ex5-account= with a slot =balance= (=:balance=, default
+0) and a generic =(ex5-withdraw ACCOUNT AMOUNT)=.  The primary method
+subtracts =AMOUNT= and returns the new balance.  An =:around= method
+returns the symbol =refused=, without running the primary one, when
+=AMOUNT= is more than the balance.
+
+#+NAME: ex-5.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "eieio" "5.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-5.1
+#+begin_src emacs-lisp
+(defclass ex5-base () ())
+(defclass ex5-loud (ex5-base) ())
+
+(cl-defgeneric ex5-speak (obj))
+(cl-defmethod ex5-speak ((_obj ex5-base)) "hello")
+(cl-defmethod ex5-speak ((_obj ex5-loud))
+  (concat (upcase (cl-call-next-method)) "!"))
+#+end_src
+
+#+NAME: answer-5.2
+#+begin_src emacs-lisp
+(defvar ex5-log nil)
+(defclass ex5-door () ())
+
+(cl-defgeneric ex5-open (door))
+(cl-defmethod ex5-open ((_door ex5-door)) (push 'open ex5-log) 'opened)
+(cl-defmethod ex5-open :before ((_door ex5-door)) (push 'unlock ex5-log))
+(cl-defmethod ex5-open :after ((_door ex5-door)) (push 'creak ex5-log))
+#+end_src
+
+#+NAME: answer-5.3
+#+begin_src emacs-lisp
+(defclass ex5-account () ((balance :initarg :balance :initform 0)))
+
+(cl-defgeneric ex5-withdraw (account amount))
+(cl-defmethod ex5-withdraw ((account ex5-account) amount)
+  (cl-decf (oref account balance) amount))
+(cl-defmethod ex5-withdraw :around ((account ex5-account) amount)
+  (if (> amount (oref account balance))
+      'refused
+    (cl-call-next-method)))
+#+end_src

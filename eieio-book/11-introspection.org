@@ -1,0 +1,18 @@
+#+TITLE: 11. Introspection
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Introspection][Introspection]].
+
+Introspection permits a programmer to peek at the contents of a class
+without any previous knowledge of that class.  While /EIEIO/ implements
+objects on top of records, and thus everything is technically visible,
+some functions have been provided.  None of these functions are a part
+of CLOS.
+
+* Function: =eieio-class-slots= /obj/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-eieio-class-slots
+:END:
+
+Return the list of public slots for /obj/.

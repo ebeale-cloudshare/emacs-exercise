@@ -1,0 +1,180 @@
+#+TITLE: 4. Selectors and Tags
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/02-how-to-run-tests.org::#test-selectors][Test Selectors]].
+In Info: [[info:ert#Test Selectors][Test Selectors]].
+
+With many tests you rarely want all of them.  A /selector/ is a Lisp
+value that picks tests: by name, by tag or by their last result.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 4.1 Tags
+Book: [[file:../ert-book/06-other-testing-concepts.org::#fixtures-and-test-suites][Fixtures and Test Suites]]
+
+=:tags= gives a test a list of symbols of your choosing.  It comes
+after the docstring and before the body, and is quoted.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(ert-deftest ex4-list-test ()
+  :tags '(ex4-quick)
+  (should (equal (list 1 2) '(1 2))))
+
+(ert-deftest ex4-sleep-test ()
+  :tags '(ex4-lazy)
+  (sleep-for 0.01)
+  (should t))
+
+(ert-deftest ex4-broken-test ()
+  :tags '(ex4-quick)
+  (should (= 1 2)))
+
+(ert-test-tags (ert-get-test 'ex4-list-test))
+#+end_src
+
+* 4.2 Selecting by name and tag
+Book: [[file:../ert-book/02-how-to-run-tests.org::#test-selectors][Test Selectors]]
+
+=ert-select-tests= returns the tests a selector picks from a
+/universe/: a list of tests, or =t= for every test defined.  The
+selector =t= picks the whole universe, a string is a regexp on names, a
+symbol names one test, and =(tag TAG)= picks by tag.
+
+#+begin_src emacs-lisp
+(defun ex4-names (selector)
+  "The names of the tests SELECTOR picks."
+  (mapcar #'ert-test-name (ert-select-tests selector t)))
+
+(list (ex4-names "^ex4-")
+      (ex4-names 'ex4-list-test)
+      (ex4-names '(tag ex4-quick)))
+#+end_src
+
+* 4.3 Combining selectors
+Book: [[file:../ert-book/02-how-to-run-tests.org::#test-selectors][Test Selectors]]
+
+=(and A B)= picks tests in both, =(or A B)= in either, =(not A)= the
+rest of the universe.
+
+#+begin_src emacs-lisp
+(list (ex4-names '(and "^ex4-" (not (tag ex4-lazy))))
+      (ex4-names '(or ex4-list-test (tag ex4-lazy))))
+#+end_src
+
+* 4.4 Selecting by result
+Book: [[file:../ert-book/02-how-to-run-tests.org::#test-selectors][Test Selectors]]
+
+Each test remembers its latest result.  =:passed= and =:failed= select
+on it, =:new= picks tests never run.  =(and "^ex4-" :failed)= is the
+way to re-run only what broke.
+
+#+begin_src emacs-lisp
+(ert-run-tests-batch "^ex4-")
+
+(list (ex4-names '(and "^ex4-" :passed))
+      (ex4-names '(and "^ex4-" :failed)))
+#+end_src
+
+The same selectors work at the =M-x ert= prompt, typed as Lisp:
+
+#+NAME: manual-selector
+#+begin_src emacs-lisp
+(ert '(and "^ex4-" (not (tag ex4-lazy))))
+#+end_src
+
+* Summary
+- =:tags '(a b)= labels a test.
+- Selectors: =t=, a regexp string, a test name, =(tag TAG)=, =:passed=,
+  =:failed=, =:new=.
+- Combine them with =and=, =or= and =not=.
+- =ert-select-tests= shows what a selector picks.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 4.1: A tagged test
+Write =ex4-add-test= for =ex4-add=, and give it the tag =ex4-fast=.
+
+#+begin_src emacs-lisp
+(defun ex4-add (a b)
+  (+ a b))
+#+end_src
+
+#+NAME: ex-4.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "4.1")
+#+end_src
+
+** Exercise 4.2: Writing a selector
+Suppose these tests exist:
+
+| name              | tags              |
+|-------------------+-------------------|
+| ex4-db-read-test  | ex4-fast          |
+| ex4-db-write-test | ex4-slow ex4-disk |
+| ex4-db-close-test |                   |
+| ex4-ui-draw-test  | ex4-fast          |
+
+Put in the block one quoted selector that picks the =ex4-db-= tests
+that are not tagged =ex4-slow=.  The check defines these tests and tries
+your selector on them.
+
+#+NAME: ex-4.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "4.2")
+#+end_src
+
+** Exercise 4.3: Listing tests by tag
+Define =(ex4-tagged TAG)=, which returns the names (symbols) of all
+defined tests that carry =TAG=, sorted alphabetically.  =sort= with
+=#'string<= orders symbols by name.
+
+#+NAME: ex-4.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "4.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-4.1
+#+begin_src emacs-lisp
+(ert-deftest ex4-add-test ()
+  :tags '(ex4-fast)
+  (should (= (ex4-add 2 3) 5)))
+#+end_src
+
+#+NAME: answer-4.2
+#+begin_src emacs-lisp
+'(and "^ex4-db-" (not (tag ex4-slow)))
+#+end_src
+
+#+NAME: answer-4.3
+#+begin_src emacs-lisp
+(defun ex4-tagged (tag)
+  (sort (mapcar #'ert-test-name (ert-select-tests (list 'tag tag) t))
+        #'string<))
+#+end_src

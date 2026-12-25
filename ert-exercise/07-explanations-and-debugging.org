@@ -1,0 +1,209 @@
+#+TITLE: 7. Explanations and Debugging
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/04-how-to-debug-tests.org][How to Debug Tests]], [[file:../ert-book/05-extending-ert.org::#defining-explanation-functions][Defining Explanation Functions]].
+In Info: [[info:ert#How to Debug Tests][How to Debug Tests]].
+
+A failure is only useful if you can tell why it happened.  ERT explains
+some comparisons by itself, lets you explain your own, and lets a test
+attach notes to its failures.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 7.1 Explanations of equal
+Book: [[file:../ert-book/04-how-to-debug-tests.org::#understanding-explanations][Understanding Explanations]]
+
+When =(should (equal A B))= fails, the data includes =:explanation=,
+which points at the first difference.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(ert-deftest ex7-list-test ()
+  (should (equal (list 'a 'b 'c) '(a b d))))
+
+(ert-test-result-with-condition-condition
+ (ert-run-test (ert-get-test 'ex7-list-test)))
+#+end_src
+
+=(list-elt 2 (different-atoms c d))= reads: at index 2, one list has
+=c= and the other =d=.  =string-equal= is explained too:
+
+#+begin_src emacs-lisp
+(funcall (get 'string-equal 'ert-explainer) "color" "colon")
+#+end_src
+
+* 7.2 Writing an explainer
+Book: [[file:../ert-book/05-extending-ert.org::#defining-explanation-functions][Defining Explanation Functions]]
+
+An /explainer/ takes the same arguments as your predicate and returns
+a description of why they do not match, or =nil= when there is nothing
+to explain.  =put= it on the predicate's symbol under =ert-explainer=.
+
+#+begin_src emacs-lisp
+(defun ex7-same-length-p (a b)
+  (= (length a) (length b)))
+
+(defun ex7-explain-same-length (a b)
+  (unless (ex7-same-length-p a b)
+    (list 'lengths (length a) (length b))))
+
+(put 'ex7-same-length-p 'ert-explainer 'ex7-explain-same-length)
+
+(ert-deftest ex7-length-test ()
+  (should (ex7-same-length-p "abc" "ab")))
+
+(ert-test-result-with-condition-condition
+ (ert-run-test (ert-get-test 'ex7-length-test)))
+#+end_src
+
+* 7.3 Context with ert-info
+Book: [[file:../ert-book/03-how-to-write-tests.org::#useful-techniques][Useful Techniques]]
+
+A =should= inside a loop fails without saying which round it was.
+=(ert-info (MESSAGE) BODY...)= keeps =MESSAGE= with any failure inside
+=BODY=.
+
+#+begin_src emacs-lisp
+(ert-deftest ex7-loop-test ()
+  (dolist (n '(2 4 5 6))
+    (ert-info ((format "n = %d" n))
+      (should (= (% n 2) 0)))))
+
+(ert-test-result-with-condition-infos
+ (ert-run-test (ert-get-test 'ex7-loop-test)))
+#+end_src
+
+In the results buffer the line appears above the failure as
+=Info: n = 5=.
+
+* 7.4 Debugging in the results buffer
+Book: [[file:../ert-book/04-how-to-debug-tests.org::#interactive-debugging][Interactive Debugging]]
+
+Run the failing tests and try the keys on a test's name:
+
+#+NAME: manual-results
+#+begin_src emacs-lisp
+(ert "^ex7-")
+#+end_src
+
+| key | what it does                                          |
+|-----+-------------------------------------------------------|
+| =.= | go to the test's definition                           |
+| =r= | run this test again                                   |
+| =d= | run it again, entering the debugger at the failure    |
+| =b= | show its backtrace                                    |
+| =l= | list the =should= forms it ran                        |
+| =m= | show the messages it printed                          |
+| =h= | show its docstring                                    |
+| =D= | delete the test, say after renaming it                |
+
+=C-u C-M-x= on a test's source instruments it for Edebug; then =r=
+steps through it.  =.= needs a test loaded from a file, so it cannot
+find one defined by =C-c C-c= in Org.
+
+* Summary
+- =equal= and =string-equal= explain where values differ.
+- =(put 'PRED 'ert-explainer 'FN)= explains your own predicate.
+- =ert-info= adds context to failures.
+- In the results buffer: =.= =r= =d= =b= =l= =m=.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 7.1: An explainer of your own
+=ex7-near-p= says whether two numbers are less than 0.5 apart.
+
+#+begin_src emacs-lisp
+(defun ex7-near-p (a b)
+  (< (abs (- a b)) 0.5))
+#+end_src
+
+Define =(ex7-explain-near A B)=: return =nil= when they are near, else
+=(off-by D)= where =D= is their distance.  Register it as the
+explainer of =ex7-near-p=.
+
+#+NAME: ex-7.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "7.1")
+#+end_src
+
+** Exercise 7.2: Saying which case failed
+=ex7-slug= turns a title into a slug.  Write =ex7-slug-test= that loops
+over these cases, wrapping each round in =ert-info= with a message that
+contains the input:
+
+| input         | expected      |
+|---------------+---------------|
+| "Hello World" | "hello-world" |
+| "A B C"       | "a-b-c"       |
+
+#+begin_src emacs-lisp
+(defun ex7-slug (title)
+  (downcase (string-replace " " "-" title)))
+#+end_src
+
+#+NAME: ex-7.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "7.2")
+#+end_src
+
+** Exercise 7.3: Fetching the explanation
+Define =(ex7-why NAME)=: run the test =NAME=, which fails on a
+=should=, and return the =:explanation= of the failure.  The condition
+of the result looks like =(ert-test-failed (FORM . PLIST))=.
+
+#+NAME: ex-7.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "7.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-7.1
+#+begin_src emacs-lisp
+(defun ex7-explain-near (a b)
+  (unless (ex7-near-p a b)
+    (list 'off-by (abs (- a b)))))
+
+(put 'ex7-near-p 'ert-explainer 'ex7-explain-near)
+#+end_src
+
+#+NAME: answer-7.2
+#+begin_src emacs-lisp
+(ert-deftest ex7-slug-test ()
+  (dolist (case '(("Hello World" "hello-world")
+                  ("A B C" "a-b-c")))
+    (ert-info ((format "input: %s" (car case)))
+      (should (equal (ex7-slug (car case)) (cadr case))))))
+#+end_src
+
+#+NAME: answer-7.3
+#+begin_src emacs-lisp
+(defun ex7-why (name)
+  (let* ((result (ert-run-test (ert-get-test name)))
+         (condition (ert-test-result-with-condition-condition result)))
+    (plist-get (cdr (cadr condition)) :explanation)))
+#+end_src

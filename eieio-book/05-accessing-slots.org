@@ -1,0 +1,151 @@
+#+TITLE: 5. Accessing Slots
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Accessing Slots][Accessing Slots]].
+
+There are several ways to access slot values in an object.
+The following accessors are defined by CLOS to reference or modify
+slot values, and use the previously mentioned set/ref routines.
+
+* Function: =slot-value= /object/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-slot-value
+:END:
+
+<<slot-value>>
+This function retrieves the value of /slot/ from /object/.
+It can also be used on objects defined by =cl-defstruct=.
+
+This is a generalized variable that can be used with =setf= to
+modify the value stored in /slot/.
+See [[info:elisp#Generalized Variables][Generalized Variables]].
+
+* Function: =set-slot-value= /object/ /slot/ /value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-set-slot-value
+:END:
+
+<<set-slot-value>>
+This function sets the value of /slot/ from /object/.
+
+This is not a CLOS function.  It is therefore
+recommended to use =(setf (slot-value OBJECT SLOT)
+VALUE)= instead.
+
+* Function: =slot-makeunbound= /object/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-slot-makeunbound
+:END:
+
+This function unbinds /slot/ in /object/.  Referencing an
+unbound slot can signal an error.
+
+The following accessors follow a naming and argument-order conventions
+are similar to those used for referencing vectors
+(see [[info:elisp#Vectors][Vectors]]).
+
+* Macro: =oref= /obj/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-oref
+:END:
+
+<<oref>>
+This macro retrieves the value stored in /obj/ in the named
+/slot/.  Unlike =slot-value=, the symbol for /slot/ must
+not be quoted.
+
+This is a generalized variable that can be used with =setf= to
+modify the value stored in /slot/.  See [[info:elisp#Generalized Variables][Generalized Variables]].
+
+* Macro: =oref-default= /class/ /slot/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-oref-default
+:END:
+
+<<oref-default>>
+This macro returns the value of the class-allocated /slot/ from
+/class/.
+
+This is a generalized variable that can be used with =setf= to
+modify the value stored in /slot/.  See [[info:elisp#Generalized Variables][Generalized Variables]].
+
+* Macro: =oset= /object/ /slot/ /value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-oset
+:END:
+
+This macro sets the value behind /slot/ to /value/ in
+/object/.  It returns /value/.
+
+* Macro: =oset-default= /class/ /slot/ /value/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-macro-oset-default
+:END:
+
+This macro sets the value for the class-allocated /slot/ in /class/ to
+/value/.
+
+For example, if a user wanted all =data-objects= (see [[file:03-building-classes.org][Building Classes]]) to inform a special object of his own devising when they
+changed, this can be arranged by simply executing this bit of code:
+
+#+begin_src emacs-lisp
+(oset-default data-object reference (list my-special-object))
+#+end_src
+
+* Function: =object-add-to-list= /object/ /slot/ /item/ &optional /append/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-object-add-to-list
+:END:
+
+<<object-add-to-list>>
+In OBJECT's /slot/, add /item/ to the list of elements.
+Optional argument /append/ indicates we need to append to the list.
+If /item/ already exists in the list in /slot/, then it is not added.
+Comparison is done with /equal/ through the /member/ function call.
+If /slot/ is unbound, bind it to the list containing /item/.
+
+* Function: =object-remove-from-list= /object/ /slot/ /item/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-object-remove-from-list
+:END:
+
+<<object-remove-from-list>>
+In OBJECT's /slot/, remove occurrences of /item/.
+Deletion is done with /delete/, which deletes by side effect
+and comparisons are done with /equal/.
+If /slot/ is unbound, do nothing.
+
+* Function: =with-slots= /spec-list/ /object/ &rest /body/ :def:
+:PROPERTIES:
+:CUSTOM_ID: def-function-with-slots
+:END:
+
+<<with-slots>>
+Bind /spec-list/ lexically to slot values in /object/, and execute /body/.
+This establishes a lexical environment for referring to the slots in
+the instance named by the given slot-names as though they were
+variables.  Within such a context the value of the slot can be
+specified by using its slot name, as if it were a lexically bound
+variable.  Both =setf= and =setq= can be used to set the value of the
+slot.
+
+/spec-list/ is of a form similar to /let/.  For example:
+
+#+begin_example
+  ((VAR1 SLOT1)
+    SLOT2
+    SLOTN
+   (VARN+1 SLOTN+1))
+#+end_example
+
+Where each /var/ is the local variable given to the associated
+/slot/.  A slot specified without a variable name is given a
+variable name of the same name as the slot.
+
+#+begin_example
+(defclass myclass () ((x :initform 1)))
+(setq mc (make-instance 'myclass))
+(with-slots (x) mc x)                      => 1
+(with-slots ((something x)) mc something)  => 1
+#+end_example

@@ -1,0 +1,199 @@
+#+TITLE: 4. The Loop Macro
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/05-control-structure.org::#loop-facility][Loop Facility]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-loop][cl-loop]].
+In Info: [[info:cl#Loop Facility][Loop Facility]].
+
+=cl-loop= is a small language of its own: after the macro name come
+/clauses/ made of plain words, which say what to step through, what to
+do and what to return.
+
+* 4.1 Stepping: =for=
+Book: [[file:../cl-lib-book/05-control-structure.org::#for-clauses][For Clauses]]
+
+=for VAR in LIST= takes each element; =on= takes each successive tail;
+=across= takes each element of a vector or string; =from=, =to=,
+=below= and =by= count.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(list (cl-loop for x in '(a b c) collect x)
+      (cl-loop for tail on '(a b c) collect tail)
+      (cl-loop for c across "hi" collect c)
+      (cl-loop for i from 0 to 10 by 5 collect i)
+      (cl-loop for i below 3 collect i))
+#+end_src
+
+Several =for= clauses step together, and the loop ends with the
+shortest.  The variable may be a pattern:
+
+#+begin_src emacs-lisp
+(cl-loop for i from 1
+         for (name . age) in '(("Ada" . 36) ("Alan" . 41))
+         collect (format "%d. %s (%d)" i name age))
+#+end_src
+
+* 4.2 Collecting and counting
+Book: [[file:../cl-lib-book/05-control-structure.org::#accumulation-clauses][Accumulation Clauses]]
+
+=collect= builds a list, =append= joins lists, =sum= adds, =count=
+counts the non-nil values, =maximize= and =minimize= keep the extreme.
+
+#+begin_src emacs-lisp
+(let ((ns '(3 1 4 1 5)))
+  (list (cl-loop for n in ns sum n)
+        (cl-loop for n in ns count (= n 1))
+        (cl-loop for n in ns maximize n)
+        (cl-loop for n in ns append (list n n))))
+#+end_src
+
+* 4.3 Conditions
+Book: [[file:../cl-lib-book/05-control-structure.org::#other-clauses][Other Clauses]]
+
+=when=, =unless= and =if ... else= control the clause after them.
+=and= attaches a second clause to the same condition.
+
+#+begin_src emacs-lisp
+(cl-loop for n from 1 to 10
+         when (cl-evenp n) collect n into evens
+         else collect n into odds
+         finally return (list evens odds))
+#+end_src
+
+* 4.4 =with=, =while= and =until=
+Book: [[file:../cl-lib-book/05-control-structure.org::#other-clauses][Other Clauses]]
+
+=with= binds a variable once, before looping.  =while= and =until=
+end the loop on a condition; =repeat N= runs it N times.
+
+#+begin_src emacs-lisp
+(list (cl-loop with step = 3
+               for i from 0 by step
+               while (< i 10)
+               collect i)
+      (let ((stack (list 1 2 3)))
+        (cl-loop until (null stack)
+                 collect (pop stack))))
+#+end_src
+
+* 4.5 =into= and =finally return=
+Book: [[file:../cl-lib-book/05-control-structure.org::#accumulation-clauses][Accumulation Clauses]], [[file:../cl-lib-book/05-control-structure.org::#other-clauses][Other Clauses]]
+
+=into VAR= names an accumulation, so one loop can build several.
+=finally return EXPR= chooses the loop's value.  =thereis=, =always=
+and =never= answer yes/no questions and stop early.
+
+#+begin_src emacs-lisp
+(list (cl-loop for n in '(2 4 9)
+               sum n into total
+               count t into size
+               finally return (/ (float total) size))
+      (cl-loop for n in '(2 4 9) always (> n 0))
+      (cl-loop for n in '(2 4 9) thereis (and (cl-oddp n) n)))
+#+end_src
+
+* Summary
+- =for ... in / on / across / from= steps through things.
+- =collect=, =append=, =sum=, =count=, =maximize= accumulate; =into=
+  names the result.
+- =when=, =unless=, =while=, =until= control what happens.
+- =finally return= sets the value of the whole loop.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 4.1: Squares of the evens
+Define =(ex4-even-squares NUMBERS)= with =cl-loop=: the squares of the
+even numbers in =NUMBERS=, in order.
+#+NAME: ex-4.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "4.1")
+#+end_src
+
+** Exercise 4.2: Word statistics
+Define =(ex4-word-stats WORDS)= with a single =cl-loop=, for a
+non-empty list of strings: return =(TOTAL LONGEST)=, the sum of their
+lengths and the length of the longest.
+#+NAME: ex-4.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "4.2")
+#+end_src
+
+** Exercise 4.3: Doubling
+Define =(ex4-powers LIMIT)= with =cl-loop=: the powers of two, 1 2 4
+8 ..., that are smaller than =LIMIT=.
+#+NAME: ex-4.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "4.3")
+#+end_src
+
+** Exercise 4.4: Turning an alist around
+Define =(ex4-invert ALIST)= with =cl-loop=: from
+=((a . 1) (b . 2))= make =((1 . a) (2 . b))=.
+#+NAME: ex-4.4
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "4.4")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-4.1
+#+begin_src emacs-lisp
+(defun ex4-even-squares (numbers)
+  (cl-loop for n in numbers
+           when (cl-evenp n) collect (* n n)))
+#+end_src
+
+#+NAME: answer-4.2
+#+begin_src emacs-lisp
+(defun ex4-word-stats (words)
+  (cl-loop for w in words
+           sum (length w) into total
+           maximize (length w) into longest
+           finally return (list total longest)))
+#+end_src
+
+#+NAME: answer-4.3
+#+begin_src emacs-lisp
+(defun ex4-powers (limit)
+  (cl-loop for p = 1 then (* 2 p)
+           while (< p limit)
+           collect p))
+#+end_src
+
+#+NAME: answer-4.4
+#+begin_src emacs-lisp
+(defun ex4-invert (alist)
+  (cl-loop for (key . value) in alist
+           collect (cons value key)))
+#+end_src

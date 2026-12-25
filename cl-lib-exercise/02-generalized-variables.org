@@ -1,0 +1,189 @@
+#+TITLE: 2. Generalized Variables
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/05-control-structure.org::#generalized-variables][Generalized Variables]], [[file:../cl-lib-book/05-control-structure.org::#modify-macros][Modify Macros]].
+In Info: [[info:cl#Generalized Variables][Generalized Variables]].
+
+A /place/ is anything you can read and also store into: a variable,
+the =car= of a list, a slot of a vector, an entry of a hash table.
+=setf= (built into Emacs) stores into any of them: you write the
+expression that reads the value, and =setf= works out how to set it.
+=cl-lib= adds macros that change a place in other ways.
+
+* 2.1 =setf= on places
+Book: [[file:../cl-lib-book/05-control-structure.org::#setf-extensions][Setf Extensions]]
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(let ((l (list 1 2 3))
+      (v (vector 'a 'b 'c))
+      (h (make-hash-table))
+      (al (list (cons 'x 1)))
+      (pl (list :a 1)))
+  (setf (car l) 10
+        (nth 2 l) 30
+        (aref v 0) 'z
+        (gethash 'k h) "value"
+        (alist-get 'y al) 2
+        (plist-get pl :b) 2)
+  (list l v (gethash 'k h) al pl))
+#+end_src
+
+* 2.2 =cl-incf= and =cl-decf=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-incf][cl-incf]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-decf][cl-decf]]
+
+They add to or subtract from a place, by 1 or by a given amount, and
+return the new value.  A place with a default, such as
+=(gethash KEY TABLE 0)=, lets you count from nothing.
+
+#+begin_src emacs-lisp
+(let ((n 5)
+      (counts (make-hash-table :test #'equal)))
+  (cl-incf n)
+  (cl-decf n 10)
+  (cl-incf (gethash "apple" counts 0))
+  (cl-incf (gethash "apple" counts 0))
+  (list n (gethash "apple" counts)))
+#+end_src
+
+* 2.3 =cl-pushnew=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-pushnew][cl-pushnew]]
+
+=push= adds to the front of the list in a place.  =cl-pushnew= does so
+only if the item is not already there.  It compares with =eql=, so
+for strings or lists give it a =:test=.
+
+#+begin_src emacs-lisp
+(let ((tags (list "lisp")))
+  (cl-pushnew "lisp" tags)                  ; eql: added again
+  (cl-pushnew "emacs" tags :test #'equal)
+  (cl-pushnew "emacs" tags :test #'equal)   ; already there
+  tags)
+#+end_src
+
+* 2.4 =cl-callf=: apply a function to a place
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-callf][cl-callf]]
+
+=(cl-callf FUNC PLACE ARGS...)= stores =(FUNC PLACE ARGS...)= back in
+=PLACE=.  =cl-callf2= puts the place second, after one argument.
+
+#+begin_src emacs-lisp
+(let ((words (vector "hello" "world")))
+  (cl-callf upcase (aref words 0))
+  (cl-callf concat (aref words 1) "!")
+  words)
+#+end_src
+
+* 2.5 =cl-letf=: change a place for a while
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-letf][cl-letf]]
+
+Like =let=, but for places: the old value comes back when the body
+ends, even through an error.  A common use is replacing a function
+for a moment in a test.
+
+#+begin_src emacs-lisp
+(defun ex2-now () (float-time))
+
+(cl-letf (((symbol-function 'ex2-now) (lambda () 0.0)))
+  (ex2-now))
+#+end_src
+
+* 2.6 =cl-rotatef= and =cl-shiftf=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-rotatef][cl-rotatef]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-shiftf][cl-shiftf]]
+
+=cl-rotatef= moves each place's value to the place before it, and the
+first to the last: with two places, a swap.  =cl-shiftf= also moves
+values left, but takes a new value for the last place and returns the
+old first one.
+
+#+begin_src emacs-lisp
+(let ((a 1) (b 2) (c 3))
+  (cl-rotatef a b c)
+  (let ((old (cl-shiftf a b c 99)))
+    (list old a b c)))
+#+end_src
+
+* Summary
+- =setf= stores into any place; =cl-incf= / =cl-decf= adjust numbers.
+- =cl-pushnew= adds to a list only once; mind =:test=.
+- =cl-callf= replaces a place's value with a function of it.
+- =cl-letf= changes a place temporarily.
+- =cl-rotatef= and =cl-shiftf= move values between places.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 2.1: Counting
+Define =(ex2-bump TABLE KEY)=: add 1 to the number stored under =KEY=
+in the hash table =TABLE=, counting a missing key as 0, and return the
+new number.
+#+NAME: ex-2.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "2.1")
+#+end_src
+
+** Exercise 2.2: Tags, once each
+An /entry/ is a list =(NAME TAG...)=, all strings.  Define
+=(ex2-add-tag ENTRY TAG)=: add =TAG= to the tags of =ENTRY= (its
+=cdr=) unless an equal string is already there, changing the entry
+itself, and return it.
+#+NAME: ex-2.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "2.2")
+#+end_src
+
+** Exercise 2.3: Rotating seats
+Define =(ex2-rotate VECTOR)=, for a vector of at least three elements:
+the second element moves to position 0, the third to position 1, and
+the first to position 2.  Change the vector itself and return it.
+#+NAME: ex-2.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "2.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-2.1
+#+begin_src emacs-lisp
+(defun ex2-bump (table key)
+  (cl-incf (gethash key table 0)))
+#+end_src
+
+#+NAME: answer-2.2
+#+begin_src emacs-lisp
+(defun ex2-add-tag (entry tag)
+  (cl-pushnew tag (cdr entry) :test #'equal)
+  entry)
+#+end_src
+
+#+NAME: answer-2.3
+#+begin_src emacs-lisp
+(defun ex2-rotate (vector)
+  (cl-rotatef (aref vector 0) (aref vector 1) (aref vector 2))
+  vector)
+#+end_src

@@ -1,0 +1,191 @@
+#+TITLE: 9. Macros and Declarations
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/03-program-structure.org::#def-macro-cl-defmacro][cl-defmacro]], [[file:../cl-lib-book/05-control-structure.org::#macro-bindings][Macro Bindings]], [[file:../cl-lib-book/05-control-structure.org::#macro-writing-macros][Macro-Writing Macros]], [[file:../cl-lib-book/07-declarations.org][Declarations]].
+In Info: [[info:cl#Macro Bindings][Macro Bindings]], [[info:cl#Declarations][Declarations]].
+
+A macro receives code, unevaluated, and returns other code to run in
+its place.  This chapter assumes you have met =defmacro= and backquote
+(=`= with =,= and =,@=).
+
+* 9.1 =cl-defmacro=
+Book: [[file:../cl-lib-book/03-program-structure.org::#def-macro-cl-defmacro][cl-defmacro]]
+
+Its argument list is as rich as =cl-defun='s, and can also
+/destructure/: a list in the argument list matches a list in the call.
+=&body= is =&rest= that also tells Emacs how to indent.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(cl-defmacro ex9-with-pair ((a b) pair &body body)
+  `(cl-destructuring-bind (,a ,b) ,pair
+     ,@body))
+
+(ex9-with-pair (x y) (list 3 4)
+  (* x y))
+#+end_src
+
+* 9.2 Evaluate once
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-with-gensyms][cl-with-gensyms]], [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-once-only][cl-once-only]]
+
+Writing =,x= twice in an expansion runs the caller's expression twice.
+Bind it once to a fresh symbol that can't clash with the caller's
+names: =cl-with-gensyms= makes such symbols.
+
+#+begin_src emacs-lisp
+(defmacro ex9-square (x)
+  (cl-with-gensyms (v)
+    `(let ((,v ,x))
+       (* ,v ,v))))
+
+(let ((n 2))
+  (list (ex9-square (cl-incf n)) n))
+#+end_src
+
+Recent Emacs versions also have =cl-once-only=, which writes that
+=let= for you.  =(fboundp 'cl-once-only)= tells whether yours does:
+
+#+begin_src emacs-lisp
+(fboundp 'cl-once-only)
+#+end_src
+
+* 9.3 =cl-macrolet=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-macrolet][cl-macrolet]]
+
+Defines macros that exist only inside its body, for shortening
+repetitive code.
+
+#+begin_src emacs-lisp
+(cl-macrolet ((pair (name) `(cons ',name ,name)))
+  (let ((width 80) (height 24))
+    (list (pair width) (pair height))))
+#+end_src
+
+* 9.4 =cl-symbol-macrolet=
+Book: [[file:../cl-lib-book/05-control-structure.org::#def-macro-cl-symbol-macrolet][cl-symbol-macrolet]]
+
+Makes a plain symbol stand for a form.  If the form is a place,
+assigning to the symbol (=setf=, =setq=, =cl-incf=) changes the place.
+
+#+begin_src emacs-lisp
+(let ((config (list :size 10)))
+  (cl-symbol-macrolet ((size (plist-get config :size)))
+    (cl-incf size 5))
+  config)
+#+end_src
+
+* 9.5 =cl-the= and =cl-declaim=
+Book: [[file:../cl-lib-book/07-declarations.org::#def-macro-cl-the][cl-the]], [[file:../cl-lib-book/07-declarations.org::#def-macro-cl-declaim][cl-declaim]]
+
+Emacs does little with type declarations.  =(cl-the TYPE FORM)=
+returns the value of =FORM=, and by default checks that it has that
+type.
+
+#+begin_src emacs-lisp
+(cl-the integer (+ 1 2))
+#+end_src
+
+#+NAME: error-the
+#+begin_src emacs-lisp
+(cl-the integer "three")
+#+end_src
+
+=cl-declaim= records file-wide advice for the byte compiler, such as
+=(cl-declaim (inline NAME))= to expand a function into its callers, or
+=(optimize ...)= and =(warn ...)= settings.  Declarations it does not
+understand, =type= among them, are ignored.  Such settings can stay in
+effect after your file is loaded, so use them sparingly.
+
+#+begin_src emacs-lisp
+(cl-declaim (inline ex9-twice))
+(defun ex9-twice (x) (* 2 x))
+
+(ex9-twice 21)
+#+end_src
+
+* Summary
+- =cl-defmacro= destructures its arguments; =&body= indents well.
+- Evaluate each argument once, using fresh symbols.
+- =cl-macrolet= and =cl-symbol-macrolet= are local macros.
+- =cl-the= checks a value's type; =cl-declaim= advises the compiler.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 9.1: A counting loop
+Write a macro =ex9-for= used as =(ex9-for (VAR FROM TO) BODY...)=: run
+=BODY= with =VAR= bound to each integer from =FROM= to =TO=, both
+included.  =TO= must be evaluated only once.
+#+NAME: ex-9.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "9.1")
+#+end_src
+
+** Exercise 9.2: A local shorthand
+Define the function =(ex9-page TITLE TEXT)=, returning
+="<h1>TITLE</h1><p>TEXT</p>"= with the two strings filled in.  Inside
+it, use =cl-macrolet= to define a local macro that wraps a string in a
+tag, and use it twice.
+#+NAME: ex-9.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "9.2")
+#+end_src
+
+** Exercise 9.3: A short name for a place
+Define =(ex9-score-up GAME POINTS)=, where =GAME= is a hash table.
+Add =POINTS= to what is stored under the symbol =score= (0 if
+missing) and return the new score.  Use =cl-symbol-macrolet= so that
+the body can simply say =score=.
+#+NAME: ex-9.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "9.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-9.1
+#+begin_src emacs-lisp
+(cl-defmacro ex9-for ((var from to) &body body)
+  `(cl-loop for ,var from ,from to ,to
+            do (progn ,@body)))
+#+end_src
+
+#+NAME: answer-9.2
+#+begin_src emacs-lisp
+(defun ex9-page (title text)
+  (cl-macrolet ((tag (name string)
+                  `(format "<%s>%s</%s>" ,name ,string ,name)))
+    (concat (tag "h1" title) (tag "p" text))))
+#+end_src
+
+#+NAME: answer-9.3
+#+begin_src emacs-lisp
+(defun ex9-score-up (game points)
+  (cl-symbol-macrolet ((score (gethash 'score game 0)))
+    (cl-incf score points)))
+#+end_src

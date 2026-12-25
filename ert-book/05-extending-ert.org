@@ -1,0 +1,47 @@
+#+TITLE: 5. Extending ERT
+#+STARTUP: content
+
+Part of /ERT, Emacs Lisp Regression Testing: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:ert#Extending ERT][Extending ERT]].
+
+There are several ways to add functionality to ERT.
+
+* Defining Explanation Functions
+:PROPERTIES:
+:CUSTOM_ID: defining-explanation-functions
+:END:
+
+In Info: [[info:ert#Defining Explanation Functions][Defining Explanation Functions]].
+
+The explanation function for a predicate is a function that takes the
+same arguments as the predicate and returns an /explanation/.
+The explanation should explain why the predicate, when invoked with
+the arguments given to the explanation function, returns the value
+that it returns.  The explanation can be any object but should have a
+comprehensible printed representation.  If the return value of the
+predicate needs no explanation for a given list of arguments, the
+explanation function should return =nil=.
+
+To associate an explanation function with a predicate, add the
+property =ert-explainer= to the symbol that names the predicate.
+The value of the property should be the symbol that names the
+explanation function.
+
+* Low-Level Functions for Working with Tests
+:PROPERTIES:
+:CUSTOM_ID: low-level-functions-for-working-with-tests
+:END:
+
+In Info: [[info:ert#Low-Level Functions for Working with Tests][Low-Level Functions for Working with Tests]].
+
+Both =ert-run-tests-interactively= and =ert-run-tests-batch=
+are implemented on top of the lower-level test handling code in the
+sections of =ert.el= labeled “Facilities for running a single test”,
+“Test selectors”, and “Facilities for running a whole set of tests”.
+
+If you want to write code that works with ERT tests, you should take a
+look at this lower-level code.  Symbols that start with =ert--=
+are internal to ERT, whereas those that start with =ert-= are
+meant to be usable by other code.  But there is no mature API yet.
+
+Contributions to ERT are welcome.

@@ -1,0 +1,24 @@
+#+TITLE: 13. Browsing class trees
+#+STARTUP: content
+
+Part of /EIEIO: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:eieio#Browsing][Browsing]].
+
+The command =M-x eieio-browse= displays a buffer listing all the
+currently loaded classes in Emacs.  The classes are listed in an
+indented tree structure, starting from =eieio-default-superclass=
+(see [[file:15-default-superclass.org][Default Superclass]]).
+
+With a prefix argument, this command prompts for a class name; it then
+lists only that class and its subclasses.
+
+Here is a sample tree from our current example:
+
+#+begin_src emacs-lisp
+eieio-default-superclass
+  +--data-object
+       +--data-object-symbol
+#+end_src
+
+Note: new classes are consed into the inheritance lists, so the tree
+comes out upside-down.

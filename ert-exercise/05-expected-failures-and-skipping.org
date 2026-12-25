@@ -1,0 +1,198 @@
+#+TITLE: 5. Expected Failures and Skipping
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'ert-course (expand-file-name "ert-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../ert-book/03-how-to-write-tests.org::#expected-failures][Expected Failures]], [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]].
+In Info: [[info:ert#Expected Failures][Expected Failures]].
+
+Not every test can pass today.  A bug may wait for a fix, or a program
+the test needs may be missing.  ERT lets a test say so, and keeps its
+report for surprises.
+
+=C-c C-c= runs a block; =C-x C-e= after a closing parenthesis
+evaluates one expression.  The exercises are at the end.
+
+* 5.1 Expected failures
+Book: [[file:../ert-book/03-how-to-write-tests.org::#expected-failures][Expected Failures]]
+
+=:expected-result :failed= records a known bug.  Write the test for the
+/right/ behaviour; it fails until someone fixes the code.
+
+#+begin_src emacs-lisp
+(require 'ert)
+
+(defun ex5-plural (word)
+  (concat word "s"))
+
+(ert-deftest ex5-plural-box-test ()
+  :expected-result :failed
+  (should (equal (ex5-plural "box") "boxes")))
+#+end_src
+
+* 5.2 Unexpected results
+Book: [[file:../ert-book/03-how-to-write-tests.org::#expected-failures][Expected Failures]]
+
+A result is /unexpected/ when it differs from what the test declares:
+a failure of an ordinary test, but also a /pass/ of a test marked
+=:failed=.  =ert-test-result-expected-p= answers this.
+
+#+begin_src emacs-lisp
+(let* ((test (ert-get-test 'ex5-plural-box-test))
+       (result (ert-run-test test)))
+  (list (ert-test-passed-p result)
+        (ert-test-result-expected-p test result)))
+#+end_src
+
+Failed, and expected.  Now "fix" the bug for a moment: the test passes,
+and that is the surprise, telling you to drop the mark.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(cl-letf (((symbol-function 'ex5-plural) (lambda (w) (concat w "es"))))
+  (let* ((test (ert-get-test 'ex5-plural-box-test))
+         (result (ert-run-test test)))
+    (list (ert-test-passed-p result)
+          (ert-test-result-expected-p test result))))
+#+end_src
+
+* 5.3 skip-unless
+Book: [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]]
+
+=(skip-unless CONDITION)= at the start of a test stops it when the
+condition is =nil=.  The result is /skipped/: neither passed nor
+failed, and never unexpected.
+
+#+begin_src emacs-lisp
+(ert-deftest ex5-sqlite-test ()
+  (skip-unless (executable-find "ex5-no-such-program"))
+  (should nil))
+
+(ert-test-skipped-p (ert-run-test (ert-get-test 'ex5-sqlite-test)))
+#+end_src
+
+=skip-unless= is only defined inside =ert-deftest=.
+
+* 5.4 ert-skip
+Book: [[file:../ert-book/03-how-to-write-tests.org::#tests-and-their-environment][Tests and Their Environment]]
+
+=(ert-skip REASON)= skips at once, with a reason of your own.  Use it
+when the decision needs more than one expression.
+
+#+begin_src emacs-lisp
+(ert-deftest ex5-weekend-test ()
+  (when (> 3 2)
+    (ert-skip "not on this machine"))
+  (should nil))
+
+(ert-test-result-with-condition-condition
+ (ert-run-test (ert-get-test 'ex5-weekend-test)))
+#+end_src
+
+* Summary
+- =:expected-result :failed= marks a known bug.
+- /Unexpected/ means the result differs from the declared one, either
+  way.
+- =skip-unless= and =ert-skip= make a test skipped rather than failed.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 5.1: Recording a known bug
+=ex5-half= should return half of =N=, but it rounds down: for 7 it
+gives 3 instead of 3.5.
+
+#+begin_src emacs-lisp
+(defun ex5-half (n)
+  (/ n 2))
+#+end_src
+
+Write =ex5-half-test=, which expects the correct answer for 7, and
+mark it as an expected failure.
+
+#+NAME: ex-5.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "5.1")
+#+end_src
+
+** Exercise 5.2: Skipping without the tool
+=ex5-tool-p= says whether an outside tool is installed, and
+=ex5-tool-version= asks it for its version, which should be 2.
+
+#+begin_src emacs-lisp
+(defun ex5-tool-p () nil)
+
+(defun ex5-tool-version ()
+  (error "The tool is not installed"))
+#+end_src
+
+Write =ex5-tool-test=: skip it when the tool is missing, and otherwise
+check the version.  The check tries it with and without the tool.
+
+#+NAME: ex-5.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "5.2")
+#+end_src
+
+** Exercise 5.3: Skipping with a reason
+When the variable =ex5-offline= is non-=nil=, =ex5-ping= cannot work.
+
+#+begin_src emacs-lisp
+(defvar ex5-offline t)
+
+(defun ex5-ping ()
+  (if ex5-offline (error "No network") "pong"))
+#+end_src
+
+Write =ex5-ping-test=: when offline, skip with =ert-skip= and a reason
+containing the word =offline=; otherwise check that the answer is
+="pong"=.
+
+#+NAME: ex-5.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+#+begin_src emacs-lisp
+(course-check "ert" "5.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-5.1
+#+begin_src emacs-lisp
+(ert-deftest ex5-half-test ()
+  :expected-result :failed
+  (should (= (ex5-half 7) 3.5)))
+#+end_src
+
+#+NAME: answer-5.2
+#+begin_src emacs-lisp
+(ert-deftest ex5-tool-test ()
+  (skip-unless (ex5-tool-p))
+  (should (= (ex5-tool-version) 2)))
+#+end_src
+
+#+NAME: answer-5.3
+#+begin_src emacs-lisp
+(ert-deftest ex5-ping-test ()
+  (when ex5-offline
+    (ert-skip "offline"))
+  (should (equal (ex5-ping) "pong")))
+#+end_src

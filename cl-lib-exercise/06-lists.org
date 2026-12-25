@@ -1,0 +1,170 @@
+#+TITLE: 6. Lists
+#+STARTUP: overview
+#+PROPERTY: header-args:emacs-lisp :course-setup (require 'cl-lib-course (expand-file-name "cl-lib-course.el"))
+
+* About this chapter
+:PROPERTIES:
+:VISIBILITY: all
+:END:
+
+Book: [[file:../cl-lib-book/11-lists.org::#list-functions][List Functions]], [[file:../cl-lib-book/11-lists.org::#lists-as-sets][Lists as Sets]], [[file:../cl-lib-book/11-lists.org::#association-lists][Association Lists]].
+In Info: [[info:cl#Lists][Lists]].
+
+Besides the sequence functions of chapter 5, =cl-lib= has functions
+for lists in particular: names for positions, property lists, sets,
+association lists and mapping.
+
+* 6.1 Positions and building
+Book: [[file:../cl-lib-book/11-lists.org::#def-function-cl-first][cl-first]], [[file:../cl-lib-book/11-lists.org::#def-function-cl-rest][cl-rest]], [[file:../cl-lib-book/11-lists.org::#def-function-cl-list_2a][cl-list*]]
+
+=cl-first= to =cl-tenth= read the Nth element; =cl-rest= is =cdr=.
+=cl-list*= is like =list=, but its last argument becomes the tail.
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+
+(let ((l (cl-list* 'a 'b '(c d e))))
+  (list l (cl-first l) (cl-third l) (cl-rest l)))
+#+end_src
+
+* 6.2 Property lists
+Book: [[file:../cl-lib-book/08-symbols.org::#def-function-cl-getf][cl-getf]], [[file:../cl-lib-book/08-symbols.org::#def-macro-cl-remf][cl-remf]]
+
+=cl-getf= reads a key from a plist, with an optional default, and is a
+place.  =cl-remf= removes a key from the plist in a place.
+
+#+begin_src emacs-lisp
+(let ((pl (list :name "Ada" :lang "lisp")))
+  (cl-incf (cl-getf pl :visits 0))
+  (cl-remf pl :lang)
+  (list pl (cl-getf pl :email "none")))
+#+end_src
+
+* 6.3 Lists as sets
+Book: [[file:../cl-lib-book/11-lists.org::#def-function-cl-union][cl-union]], [[file:../cl-lib-book/11-lists.org::#def-function-cl-intersection][cl-intersection]], [[file:../cl-lib-book/11-lists.org::#def-function-cl-set-difference][cl-set-difference]], [[file:../cl-lib-book/11-lists.org::#def-function-cl-subsetp][cl-subsetp]]
+
+These take =:test= (default =eql=) and =:key=.  The order of the
+result is not promised, so don't rely on it.
+
+#+begin_src emacs-lisp
+(let ((a '(1 2 3))
+      (b '(3 4)))
+  (list (cl-union a b)
+        (cl-intersection a b)
+        (cl-set-difference a b)
+        (cl-subsetp '("x") '("x" "y") :test #'equal)))
+#+end_src
+
+* 6.4 =cl-assoc= and =cl-rassoc=
+Book: [[file:../cl-lib-book/11-lists.org::#def-function-cl-assoc][cl-assoc]], [[file:../cl-lib-book/11-lists.org::#def-function-cl-rassoc][cl-rassoc]]
+
+Like =assoc= and =rassoc=, with =:test= and =:key=.
+
+#+begin_src emacs-lisp
+(let ((al '(("Emacs" . 1976) ("Vim" . 1991))))
+  (list (cl-assoc "emacs" al :test #'string-equal-ignore-case)
+        (cl-rassoc 1980 al :test #'<)))
+#+end_src
+
+=:test= is called with your item first and the list's element second,
+so the second call finds the first year above 1980.
+
+* 6.5 Mapping over several lists
+Book: [[file:../cl-lib-book/10-sequences.org::#def-function-cl-mapcar][cl-mapcar]], [[file:../cl-lib-book/10-sequences.org::#def-function-cl-mapcan][cl-mapcan]]
+
+=cl-mapcar= passes one element from each sequence to the function, and
+stops at the shortest.  =cl-mapcan= joins the lists the function
+returns (destructively, so return fresh ones).
+
+#+begin_src emacs-lisp
+(list (cl-mapcar #'+ '(1 2 3) '(10 20 30))
+      (cl-mapcar #'list '(a b c) [1 2])
+      (cl-mapcan (lambda (n) (and (cl-oddp n) (list n n))) '(1 2 3)))
+#+end_src
+
+* 6.6 Comparing trees
+Book: [[file:../cl-lib-book/11-lists.org::#def-function-cl-tree-equal][cl-tree-equal]]
+
+=cl-tree-equal= compares two trees of conses, applying =:test= to the
+leaves, including the nil at the end of each list.  Here =cl-equalp=,
+which ignores case in strings, does the comparing.
+
+#+begin_src emacs-lisp
+(cl-tree-equal '("a" ("b" "c")) '("A" ("B" "C"))
+               :test #'cl-equalp)
+#+end_src
+
+* Summary
+- =cl-first= ... =cl-tenth= and =cl-list*= name positions and tails.
+- =cl-getf= and =cl-remf= work on property lists.
+- =cl-union=, =cl-intersection=, =cl-set-difference=, =cl-subsetp=
+  treat lists as sets.
+- =cl-mapcar= walks several sequences at once; =cl-mapcan= splices.
+
+* Exercises
+For each exercise: write your code in the block under it, then run the
+check block below that with =C-c C-c=.  The check says PASS, or what is
+still wrong.  [[file:index.org][index.org]] keeps track of what you have passed.
+
+** Exercise 6.1: Have and missing
+Define =(ex6-compare WANTED HAVE)=, both lists of package names
+without repeats.  Return =(PRESENT MISSING)=: the names in =WANTED=
+that are in =HAVE=, and those that are not.  Ignore upper and lower
+case.  The order inside each list does not matter.
+#+NAME: ex-6.1
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "6.1")
+#+end_src
+
+** Exercise 6.2: Dot product
+Define =(ex6-dot A B)=: multiply the lists =A= and =B= element by
+element and add up the products.  Use =cl-mapcar=.
+#+NAME: ex-6.2
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "6.2")
+#+end_src
+
+** Exercise 6.3: Forgiving lookup
+Define =(ex6-lookup NAME ALIST)=: the value stored under the string
+=NAME= in =ALIST=, ignoring case, or nil.
+#+NAME: ex-6.3
+#+begin_src emacs-lisp
+;; Write your code here.
+#+end_src
+
+
+#+begin_src emacs-lisp
+(course-check "cl-lib" "6.3")
+#+end_src
+
+* Answers                                                          :noexport:
+Spoilers.  Other answers can pass too.
+
+#+NAME: answer-6.1
+#+begin_src emacs-lisp
+(defun ex6-compare (wanted have)
+  (list (cl-intersection wanted have :test #'string-equal-ignore-case)
+        (cl-set-difference wanted have :test #'string-equal-ignore-case)))
+#+end_src
+
+#+NAME: answer-6.2
+#+begin_src emacs-lisp
+(defun ex6-dot (a b)
+  (cl-reduce #'+ (cl-mapcar #'* a b) :initial-value 0))
+#+end_src
+
+#+NAME: answer-6.3
+#+begin_src emacs-lisp
+(defun ex6-lookup (name alist)
+  (cdr (cl-assoc name alist :test #'string-equal-ignore-case)))
+#+end_src

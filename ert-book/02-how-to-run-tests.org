@@ -1,0 +1,263 @@
+#+TITLE: 2. How to Run Tests
+#+STARTUP: content
+
+Part of /ERT, Emacs Lisp Regression Testing: an Org edition/; see [[file:index.org][index.org]] for the copyright and licence.
+In Info: [[info:ert#How to Run Tests][How to Run Tests]].
+
+You can run tests either in the Emacs you are working in, or on the
+command line in a separate Emacs process in batch mode (i.e., with no
+user interface).  The former mode is convenient during interactive
+development, the latter is useful to make sure that tests pass
+independently of your customizations; and it allows you to invoke
+tests from makefiles, and to write scripts that run tests in several
+different Emacs versions.
+
+* Running Tests Interactively
+:PROPERTIES:
+:CUSTOM_ID: running-tests-interactively
+:END:
+
+In Info: [[info:ert#Running Tests Interactively][Running Tests Interactively]].
+
+You can run the tests that are currently defined in your Emacs with the
+command =M-x ert RET t RET= (which is an alias of
+=ert-run-tests-interactively=).  The =t= argument means to run
+all the defined tests, see [[#test-selectors][Test Selectors]], which also explains how
+to run only some specific part of the tests.  ERT will pop up a new
+buffer, the ERT results buffer, showing the results of the tests run.
+It looks like this:
+
+#+begin_example
+Selector: t
+Passed:  31
+Skipped: 0
+Failed:  2 (2 unexpected)
+Total:   33/33
+
+Started at:   2008-09-11 08:39:25-0700
+Finished.
+Finished at:  2008-09-11 08:39:27-0700
+
+FF...............................
+
+F addition-test
+    (ert-test-failed
+     ((should
+       (=
+        (+ 1 2)
+        4))
+      :form
+      (= 3 4)
+      :value nil))
+
+F list-test
+    (ert-test-failed
+     ((should
+       (equal
+        (list 'a 'b 'c)
+        '(a b d)))
+      :form
+      (equal
+       (a b c)
+       (a b d))
+      :value nil :explanation
+      (list-elt 2
+                (different-atoms c d))))
+#+end_example
+
+At the top, there is a summary of the results: we ran all tests defined
+in the current Emacs (=Selector: t=), 31 of them passed, and 2
+failed unexpectedly.  See [[file:03-how-to-write-tests.org::#expected-failures][Expected Failures]], for an explanation of
+the term /unexpected/ in this context.
+
+The line of dots and ‘F’s is a progress bar where each character
+represents one test; it fills while the tests are running.  A dot
+means that the test passed, an =F= means that it failed.  Below
+the progress bar, ERT shows details about each test that had an
+unexpected result.  In the example above, there are two failures, both
+due to failed =should= forms.  See [[file:04-how-to-debug-tests.org::#understanding-explanations][Understanding Explanations]],
+for more details.
+
+The following key bindings are available in the ERT results buffer:
+
+- =RET= :: Each name of a function or macro in this buffer is a button; moving
+  point to it and typing =RET= jumps to its definition.
+
+- =TAB=, =S-TAB= :: Cycle between buttons forward (=forward-button=) and backward
+  (=backward-button=).
+
+- =r= :: Re-run the test near point on its own
+  (=ert-results-rerun-test-at-point=).
+
+- =d= :: Re-run the test near point on its own with the debugger enabled
+  (=ert-results-rerun-test-at-point-debugging-errors=).
+
+- =R= :: Re-run all tests (=ert-results-rerun-all-tests=).
+
+- =.= :: Jump to the definition of the test near point
+  (=ert-results-find-test-at-point-other-window=).  This has the
+  same effect as =RET=, but does not require point to be on
+  the name of the test.
+
+- =b= :: Show the backtrace of a failed test
+  (=ert-results-pop-to-backtrace-for-test-at-point=).
+  See [[info:elisp#Debugging][Backtraces]],
+  for more information about backtraces.
+
+- =l= :: Show the list of =should= forms executed in the test
+  (=ert-results-pop-to-should-forms-for-test-at-point=).
+
+- =m= :: Show any messages that were generated (with the Lisp function
+  =message=) in a test or any of the code that it invoked
+  (=ert-results-pop-to-messages-for-test-at-point=).
+
+- =L= :: By default, long expressions in the failure details are abbreviated
+  using =print-length= and =print-level=.  Increase the limits
+  to show more of the expression by moving point to a test failure with
+  this command (=ert-results-toggle-printer-limits-for-test-at-point=).
+
+- =D= :: Delete a test from the running Emacs session (=ert-delete-test=).
+
+- =h= :: Show the documentation of a test (=ert-describe-test=).
+
+- =T= :: Display test timings for the last run (=ert-results-pop-to-timings=).
+
+- =M-x ert-delete-all-tests= :: Delete all tests from the running session.
+
+- =M-x ert-describe-test= :: Prompt for a test and then show its documentation.
+
+* Running Tests in Batch Mode
+:PROPERTIES:
+:CUSTOM_ID: running-tests-in-batch-mode
+:END:
+
+In Info: [[info:ert#Running Tests in Batch Mode][Running Tests in Batch Mode]].
+
+ERT supports automated invocations from the command line or from
+scripts or makefiles.  There are two functions for this purpose,
+=ert-run-tests-batch= and =ert-run-tests-batch-and-exit=.
+They can be used like this:
+
+#+begin_example
+emacs -batch -l ert -l my-tests.el -f ert-run-tests-batch-and-exit
+#+end_example
+
+This command will start up Emacs in batch mode, load ERT, load
+=my-tests.el=, and run all tests defined in it.  It will exit
+with a zero exit status if all tests passed, or nonzero if any tests
+failed or if anything else went wrong.  It will also print progress
+messages and error diagnostics to standard output.
+
+You can also redirect the above output to a log file, say
+=output.log=, and use the
+=ert-summarize-tests-batch-and-exit= function to produce a neat
+summary as shown below:
+
+#+begin_example
+emacs -batch -l ert -f ert-summarize-tests-batch-and-exit output.log
+#+end_example
+
+ERT attempts to limit the output size for failed tests by choosing
+conservative values for =print-level= and =print-length=
+when printing Lisp values.  This can in some cases make it difficult
+to see which portions of those values are incorrect.  Use
+=ert-batch-print-level= and =ert-batch-print-length=
+to customize that:
+
+#+begin_example
+emacs -batch -l ert -l my-tests.el \
+      --eval "(let ((ert-batch-print-level 10) \
+                    (ert-batch-print-length 120)) \
+                (ert-run-tests-batch-and-exit))"
+#+end_example
+
+Even modest settings for =print-level= and =print-length=
+can produce extremely long lines in backtraces, however, with
+attendant pauses in execution progress.  Set
+=ert-batch-backtrace-line-length= to =t= to use the value of
+=backtrace-line-length=, =nil= to stop any limitations on
+backtrace line lengths (that is, to get full backtraces), or a
+positive integer to limit backtrace line length to that number.
+
+By default, ERT in batch mode is quite verbose, printing a line with
+result after each test.  This gives you progress information: how many
+tests have been executed and how many there are.  However, in some
+cases this much output may be undesirable.  In this case, set
+=ert-quiet= variable to a non-=nil= value:
+
+#+begin_example
+emacs -batch -l ert -l my-tests.el \
+      --eval "(let ((ert-quiet t)) (ert-run-tests-batch-and-exit))"
+#+end_example
+
+In quiet mode ERT prints only unexpected results and summary.
+
+You can specify selectors to only run a subset of your tests
+(see [[#test-selectors][Test Selectors]]).  For example, the following would run all
+tests where the name of the test matches the regular expression
+“to-match”.
+
+#+begin_example
+emacs -batch -l ert -l my-tests.el \
+      -eval '(ert-run-tests-batch-and-exit "to-match")'
+#+end_example
+
+By default, ERT test failure summaries are quite brief in batch
+mode—only the names of the failed tests are listed.  If the
+=EMACS_TEST_VERBOSE= environment variable is set and is non-empty,
+the failure summaries will also include the data from the failing
+test.
+
+ERT can produce JUnit test reports in batch mode.  If the environment
+variable =EMACS_TEST_JUNIT_REPORT= is set, ERT will produce for
+every test package =my-tests.el= a corresponding JUnit test
+report =my-tests.xml=.  The function
+=ert-summarize-tests-batch-and-exit= collects all these package
+test reports into a new JUnit test report, with the respective name of
+that environment variable.
+
+* Test Selectors
+:PROPERTIES:
+:CUSTOM_ID: test-selectors
+:END:
+
+In Info: [[info:ert#Test Selectors][Test Selectors]].
+
+Functions like =ert= accept a /test selector/, a Lisp
+expression specifying a set of tests.  Test selector syntax is similar
+to Common Lisp's type specifier syntax:
+
+- =nil= selects no tests.
+- =t= selects all tests.
+- =:new= selects all tests that have not been run yet.
+- =:failed= and =:passed= select tests according to their most recent result.
+- =:expected=, =:unexpected= select tests according to their most recent result.
+- A string is a regular expression that selects all tests with matching names.
+- A test (i.e., an object of =ert-test= data type, see its doc string for details) selects that test.
+- A symbol selects the test that the symbol names.
+- =(member TESTS...)= selects the elements of
+  /tests/, a list of tests or symbols naming tests.
+- =(eql TEST)= selects /test/, a test or a symbol
+  naming a test.
+- =(and SELECTORS…)= selects the tests that match
+  all /selectors/.
+- =(or SELECTORS…)= selects the tests that match
+  any of the /selectors/.
+- =(not SELECTOR)= selects all tests that do not match
+  /selector/.
+- =(tag TAG)= selects all tests that have /tag/ on
+  their tags list.
+  (Tags are optional labels you can apply to tests when you define them.)
+- =(satisfies PREDICATE)= selects all tests that
+  satisfy /predicate/, a function that takes a test as argument and
+  returns non-=nil= if it is selected.
+
+Selectors that are frequently useful when selecting tests to run
+include =t= to run all tests that are currently defined in Emacs,
+="^foo-"= to run all tests in package =foo= (this assumes
+that package =foo= uses the prefix =foo-= for its test names),
+result-based selectors such as =(or :new :unexpected)= to
+run all tests that have either not run yet or that had an unexpected
+result in the last run, and tag-based selectors such as =(not
+(tag :causes-redisplay))= to run all tests that are not tagged
+=:causes-redisplay=.
